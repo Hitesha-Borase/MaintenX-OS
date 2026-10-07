@@ -116,7 +116,8 @@ export function ShipmentTracking() {
       await fetchTracking();
     } catch (err) {
       console.error("Failed to update tracking:", err);
-      addToast("Failed to update tracking in database", "error");
+      const errMsg = err.response?.data?.message || err.message || "Failed to update tracking in database";
+      addToast(errMsg, "error");
     } finally {
       setSubmitting(false);
     }

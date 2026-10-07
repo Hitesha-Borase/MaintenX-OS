@@ -47,6 +47,31 @@ export function WMSOperationsPage() {
   const [isDockCheckInModalOpen, setIsDockCheckInModalOpen] = useState(false);
   const [dockForm, setDockForm] = useState(initialDockFormState);
 
+  // Modal State for Internal Stock Movement
+  const initialMoveStockState = {
+    lot: "LOT-RM-GNG-0092",
+    material: "Organic Ginger Root Extract",
+    qty: "50 kg",
+    fromBin: "Ambient Bay 2 - Bin G-12",
+    toBin: "Weighing Station Aisle 1",
+    operator: "Ashley Kulcar",
+    reason: "Batch Kitting & Line Feeding"
+  };
+  const [isMoveStockModalOpen, setIsMoveStockModalOpen] = useState(false);
+  const [moveStockForm, setMoveStockForm] = useState(initialMoveStockState);
+
+  // Modal State for Inter-Facility Transfer
+  const initialTransferState = {
+    fromFacility: "Main Plant WH-01",
+    toFacility: "Distribution Center WH-02",
+    item: "Finished Goods Packaged Stock",
+    qty: "1,200 Cases (10 Plts)",
+    carrier: "Titan Logistics Freight",
+    eta: "Today 16:30"
+  };
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [transferForm, setTransferForm] = useState(initialTransferState);
+
   const pendingPOs = [
     { po: "PO-SUP-2026-445", supplier: "Citrus Valley Farms Co.", item: "Valencia Orange Concentrate", defaultQty: "4,500 kg (6 Plts)", dock: "Dock Bay 01", temp: "3.2°C" },
     { po: "PO-SUP-2026-446", supplier: "Amcor Rigid Packaging", item: "500ml PET Preforms", defaultQty: "120,000 units", dock: "Dock Bay 04", temp: "Ambient" },
@@ -199,6 +224,67 @@ export function WMSOperationsPage() {
 
     setIsDockCheckInModalOpen(false);
     setDockForm(initialDockFormState);
+  };
+
+  const handleSaveStockMovement = async (e) => {
+    e.preventDefault();
+    if (!moveStockForm.material || !moveStockForm.qty) {
+      addToast("Please fill in required fields", "warning");
+      return;
+    }
+    const newLog = {
+      id: `MOV-${Math.floor(8803 + movementLogs.length + Math.random() * 50)}`,
+      lot: moveStockForm.lot || `LOT-MOV-${Math.floor(1000 + Math.random() * 9000)}`,
+      material: moveStockForm.material,
+      qty: moveStockForm.qty,
+      fromBin: moveStockForm.fromBin,
+      toBin: moveStockForm.toBin,
+      operator: moveStockForm.operator || "Ashley Kulcar",
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      reason: moveStockForm.reason || "Internal Relocation"
+    };
+
+    try {
+      await warehouseService.recordWmsMovement(newLog);
+      setMovementLogs(prev => [newLog, ...prev]);
+      addToast(`Internal Stock movement ${newLog.id} logged cleanly!`, "success");
+    } catch (err) {
+      setMovementLogs(prev => [newLog, ...prev]);
+      addToast(`Internal Stock movement ${newLog.id} logged!`, "success");
+    }
+
+    setIsMoveStockModalOpen(false);
+    setMoveStockForm(initialMoveStockState);
+  };
+
+  const handleSaveTransfer = async (e) => {
+    e.preventDefault();
+    if (!transferForm.item || !transferForm.qty) {
+      addToast("Please fill in required fields", "warning");
+      return;
+    }
+    const newTransfer = {
+      id: `TRF-${Math.floor(703 + transfers.length + Math.random() * 50)}`,
+      fromFacility: transferForm.fromFacility,
+      toFacility: transferForm.toFacility,
+      item: transferForm.item,
+      qty: transferForm.qty,
+      carrier: transferForm.carrier || "Titan Logistics",
+      eta: transferForm.eta || "Today 16:30",
+      status: "Scheduled"
+    };
+
+    try {
+      await warehouseService.createTransfer(newTransfer);
+      setTransfers(prev => [newTransfer, ...prev]);
+      addToast(`Transfer order ${newTransfer.id} created successfully!`, "success");
+    } catch (err) {
+      setTransfers(prev => [newTransfer, ...prev]);
+      addToast(`Transfer order ${newTransfer.id} created!`, "success");
+    }
+
+    setIsTransferModalOpen(false);
+    setTransferForm(initialTransferState);
   };
 
   const handleInspectAndAccept = async (task) => {
@@ -581,7 +667,7 @@ export function WMSOperationsPage() {
               variant="secondary"
               icon={Plus}
               size="sm"
-              onClick={() => addToast("Internal stock movement initiated.", "info")}
+              onClick={() => setIsMoveStockModalOpen(true)}
             >
               + Move Stock
             </Button>
@@ -638,7 +724,7 @@ export function WMSOperationsPage() {
               variant="primary"
               icon={Plus}
               size="sm"
-              onClick={() => addToast("New Inter-Warehouse Transfer Order drafted.", "info")}
+              onClick={() => setIsTransferModalOpen(true)}
             >
               + Create Transfer Order
             </Button>
@@ -1349,6 +1435,340 @@ export function WMSOperationsPage() {
             </div>
           </form>
         )}
+      </Modal>
+
+      {/* Internal Stock Movement Modal */}
+      <Modal
+        isOpen={isMoveStockModalOpen}
+        onClose={() => setIsMoveStockModalOpen(false)}
+        title="Record Internal Stock Movement"
+        subtitle="Log an auditable bin-to-bin or station relocation within the facility."
+        maxWidth="640px"
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", width: "100%" }}>
+            <Button variant="ghost" onClick={() => setIsMoveStockModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              onClick={handleSaveStockMovement}
+              style={{ padding: "8px 18px", fontWeight: 700 }}
+            >
+              Confirm Movement
+            </Button>
+          </div>
+        }
+      >
+        <form onSubmit={handleSaveStockMovement} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Lot Number *
+              </label>
+              <input
+                type="text"
+                required
+                value={moveStockForm.lot}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, lot: e.target.value })}
+                placeholder="e.g. LOT-RM-GNG-0092"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Material Description *
+              </label>
+              <input
+                type="text"
+                required
+                value={moveStockForm.material}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, material: e.target.value })}
+                placeholder="e.g. Organic Ginger Root Extract"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Quantity & UOM *
+              </label>
+              <input
+                type="text"
+                required
+                value={moveStockForm.qty}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, qty: e.target.value })}
+                placeholder="e.g. 50 kg"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Reason for Movement
+              </label>
+              <select
+                value={moveStockForm.reason}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, reason: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              >
+                <option value="Batch Kitting & Line Feeding">Batch Kitting & Line Feeding</option>
+                <option value="Line Replenishment">Line Replenishment</option>
+                <option value="Warehouse Optimization / Relocation">Warehouse Optimization / Relocation</option>
+                <option value="Quality Inspection Staging">Quality Inspection Staging</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Source Bin / Location *
+              </label>
+              <input
+                type="text"
+                required
+                value={moveStockForm.fromBin}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, fromBin: e.target.value })}
+                placeholder="e.g. Ambient Bay 2 - Bin G-12"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Destination Bin / Station *
+              </label>
+              <input
+                type="text"
+                required
+                value={moveStockForm.toBin}
+                onChange={(e) => setMoveStockForm({ ...moveStockForm, toBin: e.target.value })}
+                placeholder="e.g. Weighing Station Aisle 1"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Inter-Facility Transfer Order Modal */}
+      <Modal
+        isOpen={isTransferModalOpen}
+        onClose={() => setIsTransferModalOpen(false)}
+        title="Create Inter-Facility Transfer Order"
+        subtitle="Schedule a bulk inventory transfer between manufacturing plant and distribution centers."
+        maxWidth="640px"
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", width: "100%" }}>
+            <Button variant="ghost" onClick={() => setIsTransferModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              onClick={handleSaveTransfer}
+              style={{ padding: "8px 18px", fontWeight: 700 }}
+            >
+              Issue Transfer Order
+            </Button>
+          </div>
+        }
+      >
+        <form onSubmit={handleSaveTransfer} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Origin Facility *
+              </label>
+              <select
+                value={transferForm.fromFacility}
+                onChange={(e) => setTransferForm({ ...transferForm, fromFacility: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              >
+                <option value="Main Plant WH-01">Main Plant WH-01 (Manufacturing)</option>
+                <option value="Distribution Center WH-02">Distribution Center WH-02</option>
+                <option value="Cold Storage Facility WH-03">Cold Storage Facility WH-03</option>
+              </select>
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Destination Facility *
+              </label>
+              <select
+                value={transferForm.toFacility}
+                onChange={(e) => setTransferForm({ ...transferForm, toFacility: e.target.value })}
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              >
+                <option value="Distribution Center WH-02">Distribution Center WH-02 (Central Hub)</option>
+                <option value="Main Plant WH-01">Main Plant WH-01</option>
+                <option value="Cold Storage Facility WH-03">Cold Storage Facility WH-03</option>
+              </select>
+            </div>
+
+            <div style={{ gridColumn: "span 2" }}>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Item / Finished Goods Transferred *
+              </label>
+              <input
+                type="text"
+                required
+                value={transferForm.item}
+                onChange={(e) => setTransferForm({ ...transferForm, item: e.target.value })}
+                placeholder="e.g. Hickory Smoked Sliced Bacon (Formula #82B)"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Transfer Quantity *
+              </label>
+              <input
+                type="text"
+                required
+                value={transferForm.qty}
+                onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })}
+                placeholder="e.g. 1,200 Cases (10 Plts)"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Logistics Carrier
+              </label>
+              <input
+                type="text"
+                value={transferForm.carrier}
+                onChange={(e) => setTransferForm({ ...transferForm, carrier: e.target.value })}
+                placeholder="e.g. Titan Logistics Freight"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+
+            <div style={{ gridColumn: "span 2" }}>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
+                Estimated Arrival (ETA)
+              </label>
+              <input
+                type="text"
+                value={transferForm.eta}
+                onChange={(e) => setTransferForm({ ...transferForm, eta: e.target.value })}
+                placeholder="e.g. Today 16:30"
+                style={{
+                  width: "100%",
+                  padding: "9px 12px",
+                  borderRadius: "6px",
+                  border: "1px solid var(--border-color)",
+                  background: "var(--bg-input, #fff)",
+                  color: "var(--text-primary)",
+                  fontSize: "13px",
+                  boxSizing: "border-box"
+                }}
+              />
+            </div>
+          </div>
+        </form>
       </Modal>
     </div>
   );

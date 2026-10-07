@@ -370,6 +370,18 @@ export const warehouseService = {
   },
 
   // Picking & Cargo Handling
+  async calculateFefoPicking(payload) {
+    return apiClient.post("/warehouse/picking/fefo/calculate", payload);
+  },
+
+  async allocateLots(payload) {
+    return apiClient.post("/warehouse/picking/allocate", payload);
+  },
+
+  async getActiveAllocations() {
+    return apiClient.get("/warehouse/picking/allocations");
+  },
+
   async getPickingLists() {
     return apiClient.get("/warehouse/picking/lists");
   },
@@ -487,6 +499,34 @@ export const warehouseService = {
 
   async dispatchShipmentOrder(id) {
     return apiClient.post(`/warehouse/shipping/orders/${id}/dispatch`, {});
+  },
+
+  async getShipmentOrder(id) {
+    return apiClient.get(`/warehouse/shipping/orders/${id}`);
+  },
+
+  async linkShipmentToCustomerOrder(id, data) {
+    return apiClient.post(`/warehouse/shipping/orders/${id}/link-order`, data);
+  },
+
+  async getShipmentTraceability(id) {
+    return apiClient.get(`/warehouse/shipping/orders/${id}/traceability`);
+  },
+
+  async getShipmentExecution(id) {
+    return apiClient.get(`/warehouse/shipping/execution/${id}`);
+  },
+
+  async executeShipmentPick(data) {
+    return apiClient.post("/warehouse/shipping/execution/pick", data);
+  },
+
+  async executeShipmentPack(data) {
+    return apiClient.post("/warehouse/shipping/execution/pack", data);
+  },
+
+  async executeShipmentReady(id, data = {}) {
+    return apiClient.post("/warehouse/shipping/execution/ready", { shipmentId: id, ...data });
   },
 
   async dispatchShipment(payload) {
