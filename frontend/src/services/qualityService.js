@@ -453,6 +453,7 @@ export const qualityService = {
   async deleteProductCheck(id) {
     return apiClient.delete(`/quality/checks/product/${id}`);
   },
+
   async getDeviationCategories() {
     return apiClient.get("/quality/deviation-categories");
   },
