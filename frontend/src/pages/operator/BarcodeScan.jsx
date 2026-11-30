@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { QrCode, Camera, ShieldCheck, AlertCircle, Scan, Sparkles, Keyboard, CheckCircle2, Link, Send } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { QrCode, Camera, ShieldCheck, AlertCircle, Scan, Sparkles, Keyboard, CheckCircle2, Link, Send, Video, VideoOff } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import { Card } from "../../components/common/Card";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
@@ -15,9 +16,91 @@ export function BarcodeScan() {
   const [attachingLot, setAttachingLot] = useState(false);
   const [scannerReady, setScannerReady] = useState(true);
   const [scannerStatus, setScannerStatus] = useState("READY");
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
+  const scannerRef = useRef(null);
+  const lastScannedRef = useRef("");
 
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [activeBatchId, setActiveBatchId] = useState("BAT-2026-001 (Juice Run A - Line 1)");
+
+  const detectCodeType = (code) => {
+    const upper = String(code || "").toUpperCase();
+    if (upper.startsWith("PAL")) return "pallet";
+    if (upper.startsWith("FM-") || upper.startsWith("AST-")) return "asset";
+    return "lot";
+  };
+
+  const stopCamera = async () => {
+    const instance = scannerRef.current;
+    scannerRef.current = null;
+    if (instance) {
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        await instance.clear();
+      } catch (err) {
+        console.warn("[BarcodeScan] Error stopping camera:", err?.message || err);
+      }
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (!cameraActive) return;
+
+    let cancelled = false;
+    const startScanner = async () => {
+      setCameraError(null);
+      try {
+        const html5QrCode = new Html5Qrcode("qr-reader-container");
+        scannerRef.current = html5QrCode;
+
+        const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+        const onScanSuccess = async (decodedText) => {
+          if (cancelled || !decodedText || decodedText === lastScannedRef.current) return;
+          lastScannedRef.current = decodedText;
+          setTimeout(() => {
+            lastScannedRef.current = "";
+          }, 2500);
+
+          await stopCamera();
+          await simulateScan(decodedText, detectCodeType(decodedText));
+        };
+
+        try {
+          await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, () => {});
+        } catch {
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || cameras.length === 0) {
+            throw new Error("No camera device found on this system.");
+          }
+          await html5QrCode.start(cameras[0].id, config, onScanSuccess, () => {});
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const msg = err?.message || "Camera access denied or unavailable.";
+          setCameraError(msg);
+          setCameraActive(false);
+          addToast(`Camera error: ${msg}`, "error");
+        }
+      }
+    };
+
+    startScanner();
+
+    return () => {
+      cancelled = true;
+      if (scannerRef.current) {
+        const inst = scannerRef.current;
+        scannerRef.current = null;
+        if (inst.isScanning) {
+          inst.stop().then(() => inst.clear()).catch(() => {});
+        }
+      }
+    };
+  }, [cameraActive]);
 
   // Fetch scanner status on mount
   useEffect(() => {
@@ -141,44 +224,92 @@ export function BarcodeScan() {
           overflow: "hidden"
         }}
       >
-        <div
-          style={{
-            width: "200px",
-            height: "200px",
-            border: "3px solid #C89547",
-            borderRadius: "16px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            position: "relative",
-            backgroundColor: "rgba(200, 149, 71, 0.06)",
-            boxShadow: "0 0 20px rgba(200, 149, 71, 0.15)"
-          }}
-        >
-          {scanning && (
-            <div
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                height: "3px",
-                backgroundColor: "#EF4444",
-                boxShadow: "0 0 12px #EF4444",
-                animation: "scanLine 2s linear infinite"
-              }}
-            />
-          )}
-          <Camera size={52} color="#C89547" />
-        </div>
+        {cameraActive ? (
+          <div
+            id="qr-reader-container"
+            style={{
+              width: "100%",
+              maxWidth: "360px",
+              borderRadius: "12px",
+              overflow: "hidden",
+              border: "2px solid #C89547",
+              backgroundColor: "#000000"
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              width: "200px",
+              height: "200px",
+              border: "3px solid #C89547",
+              borderRadius: "16px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              position: "relative",
+              backgroundColor: "rgba(200, 149, 71, 0.06)",
+              boxShadow: "0 0 20px rgba(200, 149, 71, 0.15)"
+            }}
+          >
+            {scanning && (
+              <div
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  height: "3px",
+                  backgroundColor: "#EF4444",
+                  boxShadow: "0 0 12px #EF4444",
+                  animation: "scanLine 2s linear infinite"
+                }}
+              />
+            )}
+            <Camera size={52} color="#C89547" />
+          </div>
+        )}
 
         <div style={{ textAlign: "center" }}>
           <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>
-            {scanning ? "Aligning laser scanner optical lens..." : scannerReady ? "Camera ready. Position barcode inside frame." : `Scanner status: ${scannerStatus}`}
+            {cameraActive
+              ? "Live camera active. Hold barcode or QR code inside the frame."
+              : scanning
+                ? "Aligning laser scanner optical lens..."
+                : scannerReady
+                  ? "Camera ready. Click Start Live Camera or use manual/simulate scan."
+                  : `Scanner status: ${scannerStatus}`}
           </span>
           <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
             Supports 1D Barcodes, DataMatrix, and GS1-128 QR Standards
           </span>
         </div>
+
+        {cameraError && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              backgroundColor: "rgba(239, 68, 68, 0.1)",
+              border: "1px solid #EF4444",
+              color: "#DC2626",
+              fontSize: "12px",
+              fontWeight: 600
+            }}
+          >
+            <AlertCircle size={16} />
+            <span>{cameraError}</span>
+          </div>
+        )}
+
+        <Button
+          variant={cameraActive ? "secondary" : "primary"}
+          icon={cameraActive ? VideoOff : Video}
+          onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
+        >
+          {cameraActive ? "Stop Camera" : "Start Live Camera"}
+        </Button>
       </Card>
 
       {/* 2. Quick Scan Actions Card (Full Width Stacked Below) */}

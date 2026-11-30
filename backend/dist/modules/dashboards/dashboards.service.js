@@ -1715,6 +1715,19 @@ class DashboardsService {
             message: `RCA 2.0 Evidence file attached to Escalation #${id}.`
         };
     }
+    async deleteEscalation(tenantId, id) {
+        try {
+            await database_js_1.db.delete(plantManager_js_1.pmExceptions).where((0, drizzle_orm_1.eq)(plantManager_js_1.pmExceptions.id, id));
+        }
+        catch (e) {
+            console.warn("deleteEscalation pmExceptions error:", e.message);
+        }
+        return {
+            id,
+            deleted: true,
+            message: `Escalation #${id} deleted successfully.`
+        };
+    }
     // ─── Line Lead Notifications ──────────────────────────────────────────────
     async getNotifications(tenantId, role = "LINELEAD") {
         const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
@@ -3954,7 +3967,7 @@ class DashboardsService {
                 .limit(10);
             const lineMap = new Map(lines.map(l => [l.id, l]));
             const activeSchedules = dbOrders.slice(0, 4).map(ord => {
-                const ln = lineMap.get(ord.lineId);
+                const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
                 return {
                     id: ord.id,
                     line: ln ? `${ln.name} (${ln.code})` : "Production Line",
@@ -4004,7 +4017,7 @@ class DashboardsService {
             }
             // 2. Fetch Packaging Line Runs from PostgreSQL
             const packagingRuns = dbOrders.map(ord => {
-                const ln = lineMap.get(ord.lineId);
+                const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
                 return {
                     id: ord.id,
                     orderNumber: ord.orderNumber,
@@ -4179,7 +4192,7 @@ class DashboardsService {
             const linesCovered = new Set();
             // First add all real production orders stored in DB
             for (const ord of dbOrders) {
-                const ln = lineMap.get(ord.lineId);
+                const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
                 const shiftPart = ord.notes?.split("•")[0]?.trim() || "Shift A (Day)";
                 results.push({
                     id: ord.id,
@@ -4268,7 +4281,9 @@ class DashboardsService {
             const [order] = await database_js_1.db.select().from(production_js_1.productionOrders).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
             if (order) {
                 await database_js_1.db.update(production_js_1.productionOrders).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
-                await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                if (order.lineId) {
+                    await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                }
             }
             else {
                 await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, id));
@@ -4285,7 +4300,9 @@ class DashboardsService {
             const [order] = await database_js_1.db.select().from(production_js_1.productionOrders).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
             if (order) {
                 await database_js_1.db.update(production_js_1.productionOrders).set({ status: "PAUSED" }).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
-                await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "DOWNTIME" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                if (order.lineId) {
+                    await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "DOWNTIME" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                }
             }
             else {
                 await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "DOWNTIME" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, id));
@@ -4302,7 +4319,9 @@ class DashboardsService {
             const [order] = await database_js_1.db.select().from(production_js_1.productionOrders).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
             if (order) {
                 await database_js_1.db.update(production_js_1.productionOrders).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(production_js_1.productionOrders.id, id));
-                await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                if (order.lineId) {
+                    await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, order.lineId));
+                }
             }
             else {
                 await database_js_1.db.update(masterData_js_1.productionLines).set({ status: "RUNNING" }).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.id, id));

@@ -1804,9 +1804,12 @@ export class DashboardsService {
     return [];
   }
 
-  async dispatchEscalation(tenantId: string, payload: { targetRole: string; subject: string; details: string }) {
+  async dispatchEscalation(tenantId: string, payload: { targetRole: string; severity?: string; subject: string; details: string }) {
     const validTenant = isValidUuid(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
     const id = `EXC-2026-${Math.floor(100 + Math.random() * 900)}`;
+    const sev = ["P1", "P2", "P3", "P4"].includes((payload.severity || "").toUpperCase())
+      ? payload.severity!.toUpperCase()
+      : "P1";
 
     try {
       await db.insert(pmExceptions).values({
@@ -1814,11 +1817,11 @@ export class DashboardsService {
         tenantId: validTenant,
         plantId: "PLT-01",
         title: `Escalation to ${payload.targetRole || 'Manager'}: ${payload.subject || 'Critical Issue'}`,
-        severity: "P1",
+        severity: sev,
         category: "Line Escalation",
         impactDescription: payload.details || "Escalation logged from Line Lead Control Tower",
         owner: payload.targetRole || "Plant Manager",
-        escalationLevel: "Immediate Dispatch",
+        escalationLevel: sev === "P1" ? "Immediate Dispatch" : sev === "P2" ? "High Priority" : "Standard Review",
         status: "Active",
         createdAt: new Date(),
         updatedAt: new Date()
@@ -1826,10 +1829,10 @@ export class DashboardsService {
 
       // Automatically push live notification to PostgreSQL
       await this.createNotification(validTenant, {
-        title: `P1 Escalation Dispatched: ${payload.subject || 'Critical Issue'}`,
+        title: `${sev} Escalation Dispatched: ${payload.subject || 'Critical Issue'}`,
         message: `Escalation #${id} sent to ${payload.targetRole || 'Manager'}: ${payload.details || ''}`,
         category: "SYSTEM",
-        severity: "CRITICAL",
+        severity: sev === "P1" ? "CRITICAL" : sev === "P2" ? "HIGH" : "INFO",
         targetRole: "LINELEAD"
       });
     } catch (e: any) {
@@ -1838,11 +1841,11 @@ export class DashboardsService {
 
     return {
       id,
-      severity: "P1",
+      severity: sev,
       title: `Escalation to ${payload.targetRole}: ${payload.subject}`,
       owner: payload.targetRole,
       details: payload.details,
-      message: `Critical Escalation #${id} dispatched to ${payload.targetRole} and saved in PostgreSQL (public.pm_exceptions).`
+      message: `${sev} Escalation #${id} dispatched to ${payload.targetRole} and saved in PostgreSQL (public.pm_exceptions).`
     };
   }
 
@@ -1851,6 +1854,19 @@ export class DashboardsService {
       id,
       evidenceNote: payload.evidenceNote,
       message: `RCA 2.0 Evidence file attached to Escalation #${id}.`
+    };
+  }
+
+  async deleteEscalation(tenantId: string, id: string) {
+    try {
+      await db.delete(pmExceptions).where(eq(pmExceptions.id, id));
+    } catch (e: any) {
+      console.warn("deleteEscalation pmExceptions error:", e.message);
+    }
+    return {
+      id,
+      deleted: true,
+      message: `Escalation #${id} deleted successfully.`
     };
   }
 
@@ -4235,7 +4251,7 @@ export class DashboardsService {
 
       const lineMap = new Map(lines.map(l => [l.id, l]));
       const activeSchedules = dbOrders.slice(0, 4).map(ord => {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         return {
           id: ord.id,
           line: ln ? `${ln.name} (${ln.code})` : "Production Line",
@@ -4286,7 +4302,7 @@ export class DashboardsService {
 
       // 2. Fetch Packaging Line Runs from PostgreSQL
       const packagingRuns = dbOrders.map(ord => {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         return {
           id: ord.id,
           orderNumber: ord.orderNumber,
@@ -4466,7 +4482,7 @@ export class DashboardsService {
 
       // First add all real production orders stored in DB
       for (const ord of dbOrders) {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         const shiftPart = ord.notes?.split("•")[0]?.trim() || "Shift A (Day)";
         results.push({
           id: ord.id,
@@ -4564,7 +4580,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "RUNNING" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, id));
       }
@@ -4581,7 +4599,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "PAUSED" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, id));
       }
@@ -4598,7 +4618,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "RUNNING" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, id));
       }

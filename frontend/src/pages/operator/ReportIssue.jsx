@@ -5,12 +5,14 @@ import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { useExceptions } from "../../context/ExceptionContext";
 import { useCMMS } from "../../context/CMMSContext";
+import { useMasterData } from "../../context/MasterDataContext";
 import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 
 export function ReportIssue() {
   const { addException } = useExceptions();
   const { assets } = useCMMS();
+  const { workCenters = [], lines = [] } = useMasterData() || {};
   const { addToast } = useApp();
 
   const [issueType, setIssueType] = useState("Mechanical breakdown");
@@ -30,6 +32,30 @@ export function ReportIssue() {
   const [hazardType, setHazardType] = useState("Major Pneumatic Leak / High Pressure Hazard");
 
   const [dbEquipmentList, setDbEquipmentList] = useState([]);
+
+  // Build unified station/equipment options: DB assets -> CMMS assets -> Master Data work centers & lines
+  const availableAssets = React.useMemo(() => {
+    if (dbEquipmentList.length > 0) return dbEquipmentList;
+    if (Array.isArray(assets) && assets.length > 0) return assets;
+    const wcOptions = (Array.isArray(workCenters) ? workCenters : []).map((wc) => ({
+      id: wc.id || wc.workCenterId || wc.code,
+      name: wc.name || wc.code,
+      assetCode: wc.code || wc.workCenterCode || wc.id,
+    }));
+    if (wcOptions.length > 0) return wcOptions;
+    return (Array.isArray(lines) ? lines : []).map((ln) => ({
+      id: ln.id || ln.lineId || ln.lineCode || ln.code,
+      name: ln.name || ln.lineCode,
+      assetCode: ln.lineCode || ln.code || ln.id,
+    }));
+  }, [dbEquipmentList, assets, workCenters, lines]);
+
+  // Keep assetId synced with the first available option
+  useEffect(() => {
+    if (availableAssets.length > 0 && !availableAssets.some((a) => a.id === assetId)) {
+      setAssetId(availableAssets[0].id);
+    }
+  }, [availableAssets, assetId]);
 
   // Loading states
   const [submittingIssue, setSubmittingIssue] = useState(false);
@@ -61,7 +87,6 @@ export function ReportIssue() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const availableAssets = dbEquipmentList.length > 0 ? dbEquipmentList : assets;
     const selectedAsset = availableAssets.find((a) => a.id === assetId) || availableAssets[0] || { name: assetId, id: assetId };
 
     setSubmittingIssue(true);
@@ -181,11 +206,15 @@ export function ReportIssue() {
                 onChange={(e) => setAssetId(e.target.value)}
                 className="input-field"
               >
-                {(dbEquipmentList.length > 0 ? dbEquipmentList : assets).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.assetCode || a.id})
-                  </option>
-                ))}
+                {availableAssets.length === 0 ? (
+                  <option value="">No stations/equipment found (Add Assets or Lines in Master Data)</option>
+                ) : (
+                  availableAssets.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} ({a.assetCode || a.id})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

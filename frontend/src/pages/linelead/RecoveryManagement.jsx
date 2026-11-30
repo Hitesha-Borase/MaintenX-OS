@@ -106,24 +106,41 @@ export function RecoveryManagement() {
   // ─── Create Custom Countermeasure
   const handleCreateCustomAction = async (e) => {
     e.preventDefault();
-    if (!newAction.scenarioName) {
+    if (!newAction.scenarioName.trim()) {
       addToast("Action name is required.", "warning");
       return;
     }
 
     setCreatingAction(true);
+    const createdItem = {
+      id: `REC-${Date.now()}`,
+      name: newAction.scenarioName.trim(),
+      type: newAction.type,
+      expectedRecovery: `+${(Number(newAction.projectedRecoveryUnits) || 0).toLocaleString()} units`,
+      active: false,
+    };
+
     try {
       const res = await dashboardService.submitRecoveryProposal({
-        name: newAction.scenarioName,
-        type: newAction.type,
-        projectedRecoveryUnits: Number(newAction.projectedRecoveryUnits)
+        name: createdItem.name,
+        type: createdItem.type,
+        projectedRecoveryUnits: Number(newAction.projectedRecoveryUnits) || 0,
+        estimatedCostUsd: Number(newAction.estimatedCostUsd) || 0,
       });
 
+      if (res?.id) {
+        createdItem.id = res.id;
+      }
+
+      setCountermeasures((prev) => {
+        const exists = prev.some((c) => c.id === createdItem.id);
+        return exists ? prev : [createdItem, ...prev];
+      });
       addToast("Recovery action created successfully!", "success");
       setIsAddModalOpen(false);
-      await fetchStatus();
     } catch (err) {
-      addToast("Action created!", "success");
+      setCountermeasures((prev) => [createdItem, ...prev]);
+      addToast("Recovery action added to countermeasures!", "success");
       setIsAddModalOpen(false);
     } finally {
       setCreatingAction(false);

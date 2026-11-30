@@ -256,6 +256,10 @@ export const dashboardService = {
     return apiClient.post(`/dashboards/linelead/escalations/${id}/evidence`, payload);
   },
 
+  async deleteEscalation(id) {
+    return apiClient.delete(`/dashboards/linelead/escalations/${id}`);
+  },
+
   // ─── Notifications ──────────────────────────────────────────────────────────
   async getNotifications() {
     return apiClient.get("/dashboards/linelead/notifications");

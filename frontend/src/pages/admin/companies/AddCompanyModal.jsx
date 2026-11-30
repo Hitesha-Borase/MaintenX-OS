@@ -3,7 +3,7 @@ import { Modal } from "../../../components/common/Modal";
 import { Button } from "../../../components/common/Button";
 import { useMasterAdmin } from "../../../context/MasterAdminContext";
 import { useApp } from "../../../context/AppContext";
-import { Building2, User, Mail, Phone, CreditCard, AlertCircle } from "lucide-react";
+import { Building2, User, Mail, Phone, CreditCard, AlertCircle, Lock, Eye, EyeOff } from "lucide-react";
 
 export function AddCompanyModal({ isOpen, onClose }) {
   const { addCompany, plans } = useMasterAdmin();
@@ -25,9 +25,11 @@ export function AddCompanyModal({ isOpen, onClose }) {
     admin: "",
     adminEmail: "",
     adminPhone: "",
+    password: "",
     subscription: planOptions[0]?.value || "Plant Pilot",
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -50,8 +52,14 @@ export function AddCompanyModal({ isOpen, onClose }) {
   };
 
   const handleCreate = async () => {
-    if (!formData.name || !formData.admin || !formData.adminEmail) {
-      const msg = "Company name, company owner name, and email are required";
+    if (!formData.name || !formData.admin || !formData.adminEmail || !formData.password) {
+      const msg = "Company name, company owner name, email, and password are required";
+      setErrorMessage(msg);
+      addToast(msg, "warning");
+      return;
+    }
+    if (formData.password.trim().length < 6) {
+      const msg = "Password must be at least 6 characters";
       setErrorMessage(msg);
       addToast(msg, "warning");
       return;
@@ -62,7 +70,8 @@ export function AddCompanyModal({ isOpen, onClose }) {
       await addCompany(formData);
       addToast(`${formData.name} created successfully!`, "success");
       onClose();
-      setFormData({ name: "", admin: "", adminEmail: "", adminPhone: "", subscription: planOptions[0]?.value || "Plant Pilot" });
+      setFormData({ name: "", admin: "", adminEmail: "", adminPhone: "", password: "", subscription: planOptions[0]?.value || "Plant Pilot" });
+      setShowPassword(false);
     } catch (err) {
       const msg = err.message || "Failed to create company";
       setErrorMessage(msg);
@@ -196,6 +205,43 @@ export function AddCompanyModal({ isOpen, onClose }) {
                   onChange={set("adminPhone")}
                   className="form-input"
                 />
+              </div>
+            </div>
+            {/* Row 3: Owner Login Password */}
+            <div>
+              <label style={fieldLabelStyle}>
+                <Lock size={12} style={{ display: "inline", marginRight: "4px" }} />
+                Owner Password *
+              </label>
+              <div style={{ position: "relative" }}>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Minimum 6 characters (e.g. Password@123)"
+                  value={formData.password}
+                  onChange={set("password")}
+                  className="form-input"
+                  style={{ paddingRight: "38px" }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  style={{
+                    position: "absolute",
+                    right: "10px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: "var(--text-muted)",
+                    display: "flex",
+                    alignItems: "center",
+                    padding: 0,
+                  }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
           </div>

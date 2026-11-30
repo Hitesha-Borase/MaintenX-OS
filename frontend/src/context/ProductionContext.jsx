@@ -167,6 +167,20 @@ export function ProductionProvider({ children }) {
     }
   };
 
+  const updateProductionOrder = async (orderId, orderData) => {
+    try {
+      const res = await productionService.updateOrder(orderId, orderData);
+      const updated = res?.data || res;
+      setProductionOrders((prev) =>
+        prev.map((o) => (o.id === orderId || o.orderNumber === orderId ? { ...o, ...updated } : o))
+      );
+      return updated;
+    } catch (err) {
+      console.warn("Failed to update order on backend:", err.message);
+      throw err;
+    }
+  };
+
   const advanceBatchStep = async (batchId, nextStepName, progress, stepNumber = 1) => {
     setBatches((prev) =>
       prev.map((b) =>
@@ -249,6 +263,7 @@ export function ProductionProvider({ children }) {
         deleteProductionOrder,
         updateOrderQuantity,
         createProductionOrder,
+        updateProductionOrder,
         batches,
         advanceBatchStep,
         recordOperatorEntry,

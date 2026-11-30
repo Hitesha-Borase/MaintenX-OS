@@ -1054,9 +1054,12 @@ export function Sidebar() {
 
           {!sidebarCollapsed && (
             <button
-              onClick={() => {
-                logout();
-                addToast("Logged out of simulation session.", "info");
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (logout) logout();
+                addToast("Logged out successfully.", "info");
+                navigate("/login");
               }}
               style={{
                 background: "transparent",
