@@ -12,10 +12,18 @@ const migrate_qa_release_js_1 = require("./db/migrate-qa-release.js");
 const migrate_qa_disposition_js_1 = require("./db/migrate-qa-disposition.js");
 const migrate_qa_governance_js_1 = require("./db/migrate-qa-governance.js");
 const migrate_maintenance_js_1 = require("./db/migrate-maintenance.js");
+const migrate_production_orders_js_1 = require("./db/migrate-production-orders.js");
 async function start() {
     const app = await (0, app_js_1.buildApp)();
     // Check database connection
     await (0, database_js_1.checkDatabaseConnection)();
+    // Ensure Production Orders DB schema is verified
+    try {
+        await (0, migrate_production_orders_js_1.runProductionOrdersMigration)();
+    }
+    catch (err) {
+        console.warn("⚠️ Production Orders auto-migration check warning:", err.message);
+    }
     // Ensure Maintenance DB schema (assets columns, spare_parts, pm_schedules, notifications) are verified
     try {
         await (0, migrate_maintenance_js_1.runMaintenanceMigration)();

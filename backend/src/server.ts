@@ -10,12 +10,21 @@ import { runQaReleaseMigration } from "./db/migrate-qa-release.js";
 import { runQaDispositionMigration } from "./db/migrate-qa-disposition.js";
 import { runQaGovernanceMigration } from "./db/migrate-qa-governance.js";
 import { runMaintenanceMigration } from "./db/migrate-maintenance.js";
+import { runProductionOrdersMigration } from "./db/migrate-production-orders.js";
+import { runTask34Migration } from "./db/migrate-task34-ccp-evaluation.js";
 
 async function start() {
   const app = await buildApp();
 
   // Check database connection
   await checkDatabaseConnection();
+
+  // Ensure Production Orders DB schema is verified
+  try {
+    await runProductionOrdersMigration();
+  } catch (err: any) {
+    console.warn("⚠️ Production Orders auto-migration check warning:", err.message);
+  }
 
   // Ensure Maintenance DB schema (assets columns, spare_parts, pm_schedules, notifications) are verified
   try {
@@ -43,6 +52,13 @@ async function start() {
     await runQualityChecksMigration();
   } catch (err: any) {
     console.warn("⚠️ Quality Checks auto-migration check warning:", err.message);
+  }
+
+  // Ensure Task 34 CCP Evaluation & Revisions DB tables are verified
+  try {
+    await runTask34Migration();
+  } catch (err: any) {
+    console.warn("⚠️ Task 34 auto-migration check warning:", err.message);
   }
 
   // Ensure Quality Events DB tables (deviations, quality_holds, ncrs, quality_investigations) are verified

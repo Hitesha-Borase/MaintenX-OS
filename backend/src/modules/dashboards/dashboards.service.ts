@@ -4235,7 +4235,7 @@ export class DashboardsService {
 
       const lineMap = new Map(lines.map(l => [l.id, l]));
       const activeSchedules = dbOrders.slice(0, 4).map(ord => {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         return {
           id: ord.id,
           line: ln ? `${ln.name} (${ln.code})` : "Production Line",
@@ -4286,7 +4286,7 @@ export class DashboardsService {
 
       // 2. Fetch Packaging Line Runs from PostgreSQL
       const packagingRuns = dbOrders.map(ord => {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         return {
           id: ord.id,
           orderNumber: ord.orderNumber,
@@ -4466,7 +4466,7 @@ export class DashboardsService {
 
       // First add all real production orders stored in DB
       for (const ord of dbOrders) {
-        const ln = lineMap.get(ord.lineId);
+        const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
         const shiftPart = ord.notes?.split("•")[0]?.trim() || "Shift A (Day)";
         results.push({
           id: ord.id,
@@ -4564,7 +4564,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "RUNNING" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, id));
       }
@@ -4581,7 +4583,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "PAUSED" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "DOWNTIME" }).where(eq(productionLines.id, id));
       }
@@ -4598,7 +4602,9 @@ export class DashboardsService {
       const [order] = await db.select().from(productionOrders).where(eq(productionOrders.id, id));
       if (order) {
         await db.update(productionOrders).set({ status: "RUNNING" }).where(eq(productionOrders.id, id));
-        await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        if (order.lineId) {
+          await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, order.lineId));
+        }
       } else {
         await db.update(productionLines).set({ status: "RUNNING" }).where(eq(productionLines.id, id));
       }

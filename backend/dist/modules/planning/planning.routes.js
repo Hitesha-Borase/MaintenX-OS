@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.planningRoutes = planningRoutes;
 const planning_controller_js_1 = require("./planning.controller.js");
+const production_controller_js_1 = require("../production/production.controller.js");
 const authenticate_js_1 = require("../../middleware/authenticate.js");
 async function planningRoutes(fastify) {
     fastify.addHook("preHandler", authenticate_js_1.authenticate);
@@ -126,4 +127,21 @@ async function planningRoutes(fastify) {
     fastify.get("/processing-batches", { schema: { tags: ["Planning & Demand"], summary: "List Processing Batches" } }, planning_controller_js_1.planningController.getProcessingBatches.bind(planning_controller_js_1.planningController));
     fastify.post("/processing-batches", { schema: { tags: ["Planning & Demand"], summary: "Create Processing Batch" } }, planning_controller_js_1.planningController.createProcessingBatch.bind(planning_controller_js_1.planningController));
     fastify.post("/processing-batches/link", { schema: { tags: ["Planning & Demand"], summary: "Link Processing Batch to Packaging Order" } }, planning_controller_js_1.planningController.linkBatchToPackagingOrder.bind(planning_controller_js_1.planningController));
+    // Processing Batch Steps (Task 22)
+    fastify.post("/processing-batches/:batchId/steps/generate", { schema: { tags: ["Planning & Demand"], summary: "Generate Processing Batch Steps from Routing" } }, production_controller_js_1.productionController.generateProcessingBatchSteps.bind(production_controller_js_1.productionController));
+    fastify.get("/processing-batches/:batchId/steps", { schema: { tags: ["Planning & Demand"], summary: "Get Processing Batch Steps" } }, production_controller_js_1.productionController.getProcessingBatchSteps.bind(production_controller_js_1.productionController));
+    // Recipe Execution (Task 23)
+    fastify.post("/processing-batches/:batchId/recipe-execution/start", { schema: { tags: ["Planning & Demand"], summary: "Start Recipe Execution for Processing Batch" } }, production_controller_js_1.productionController.startRecipeExecution.bind(production_controller_js_1.productionController));
+    fastify.get("/processing-batches/:batchId/recipe-execution", { schema: { tags: ["Planning & Demand"], summary: "Get Recipe Execution for Processing Batch" } }, production_controller_js_1.productionController.getRecipeExecution.bind(production_controller_js_1.productionController));
+    // Weighing (Task 24)
+    fastify.post("/processing-batches/:batchId/weighing", { schema: { tags: ["Planning & Demand"], summary: "Record Actual Weighed Quantity for Recipe Components" } }, production_controller_js_1.productionController.recordBatchWeighing.bind(production_controller_js_1.productionController));
+    fastify.get("/processing-batches/:batchId/weighing", { schema: { tags: ["Planning & Demand"], summary: "Get Actual Weighed Records for Processing Batch" } }, production_controller_js_1.productionController.getBatchWeighings.bind(production_controller_js_1.productionController));
+    // Process Parameters (Task 25)
+    fastify.get("/processing-batches/:batchId/process-parameters", { schema: { tags: ["Planning & Demand"], summary: "Get Process Parameters for Processing Batch" } }, production_controller_js_1.productionController.getBatchProcessParameters.bind(production_controller_js_1.productionController));
+    fastify.get("/processing-batches/:batchId/steps/:stepId/process-parameters", { schema: { tags: ["Planning & Demand"], summary: "Get Process Parameters for Batch Step" } }, production_controller_js_1.productionController.getBatchProcessParameters.bind(production_controller_js_1.productionController));
+    fastify.post("/processing-batches/:batchId/steps/:stepId/process-parameters", { schema: { tags: ["Planning & Demand"], summary: "Record Process Parameters for Batch Step" } }, production_controller_js_1.productionController.recordBatchProcessParameters.bind(production_controller_js_1.productionController));
+    // Temperature Recording (Task 26)
+    fastify.get("/processing-batches/:batchId/temperature-readings", { schema: { tags: ["Planning & Demand"], summary: "Get Temperature Readings for Processing Batch" } }, production_controller_js_1.productionController.getBatchTemperatureReadings.bind(production_controller_js_1.productionController));
+    fastify.get("/processing-batches/:batchId/steps/:stepId/temperature-readings", { schema: { tags: ["Planning & Demand"], summary: "Get Temperature Readings for Batch Step" } }, production_controller_js_1.productionController.getBatchTemperatureReadings.bind(production_controller_js_1.productionController));
+    fastify.post("/processing-batches/:batchId/steps/:stepId/temperature-readings", { schema: { tags: ["Planning & Demand"], summary: "Record Temperature Readings for Batch Step" } }, production_controller_js_1.productionController.recordBatchTemperatureReadings.bind(production_controller_js_1.productionController));
 }
