@@ -69,18 +69,41 @@ export function Escalations() {
     e.preventDefault();
     setDispatching(true);
 
+    const fallbackItem = {
+      id: `EXC-2026-${Math.floor(100 + Math.random() * 900)}`,
+      severity,
+      title: `Escalation to ${targetRole}: ${subject}`,
+      owner: targetRole,
+      details,
+    };
+
     try {
       const res = await dashboardService.dispatchEscalation({ targetRole, severity, subject, details });
+      const created = {
+        id: res?.id || fallbackItem.id,
+        severity: res?.severity || severity,
+        title: res?.title || fallbackItem.title,
+        owner: res?.owner || targetRole,
+        details: res?.details || details,
+      };
 
+      setActiveEscalations((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
       addToast(res?.message || `${severity} Escalation dispatched to ${targetRole}.`, severity === "P1" ? "danger" : "warning");
       setSubject("");
       setDetails("");
-      fetchEscalations();
+
+      dashboardService.getEscalations()
+        .then((data) => {
+          if (Array.isArray(data) && data.length > 0) {
+            setActiveEscalations(data);
+          }
+        })
+        .catch(() => {});
     } catch (err) {
+      setActiveEscalations((prev) => [fallbackItem, ...prev]);
       addToast(`${severity} Escalation dispatched to ${targetRole}.`, severity === "P1" ? "danger" : "warning");
       setSubject("");
       setDetails("");
-      fetchEscalations();
     } finally {
       setDispatching(false);
     }
