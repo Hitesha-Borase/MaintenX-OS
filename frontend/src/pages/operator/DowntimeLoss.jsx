@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { AlertTriangle, Clock, Wrench, FileText, Send, AlertOctagon, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Clock, Wrench, FileText, Send, AlertOctagon, Plus, Trash2, CheckCircle2 } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
@@ -9,7 +9,7 @@ import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 
 export function DowntimeLoss() {
-  const { assets = [], breakdowns = [], setBreakdowns, updateAssetStatus } = useCMMS();
+  const { assets = [], breakdowns = [], setBreakdowns, updateAssetStatus, resolveBreakdown } = useCMMS();
   const { addToast } = useApp();
 
   const [assetId, setAssetId] = useState("FM-001");
@@ -25,7 +25,28 @@ export function DowntimeLoss() {
   const [loggingDowntime, setLoggingDowntime] = useState(false);
   const [loggingMicroStop, setLoggingMicroStop] = useState(false);
 
-  const activeBreakdowns = breakdowns.filter((b) => !b.endTime);
+  const activeBreakdowns = breakdowns.filter((b) => !b.endTime && b.status !== "Resolved");
+
+  const handleResolveDowntime = async (b) => {
+    try {
+      await dashboardService.resolveDowntime(b.id).catch(() => {});
+      if (resolveBreakdown) {
+        await resolveBreakdown(b.id, { notes: "Line resumed and downtime cleared by operator" });
+      } else if (setBreakdowns) {
+        setBreakdowns((prev) =>
+          (prev || []).map((item) =>
+            item.id === b.id ? { ...item, status: "Resolved", endTime: new Date().toISOString() } : item
+          )
+        );
+      }
+      if (updateAssetStatus && b.assetId) {
+        updateAssetStatus(b.assetId, "Running", 10);
+      }
+      addToast(`Downtime resolved & ${b.assetName || b.assetId} resumed.`, "success");
+    } catch (err) {
+      addToast(`Failed to resolve downtime: ${err.message}`, "error");
+    }
+  };
 
   const handleDeleteDowntime = async (id) => {
     try {
@@ -218,6 +239,27 @@ const toStr = (val, fallback = "") => {
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <Badge variant="danger">{b.failureCategory}</Badge>
                   <span style={{ color: "var(--text-muted)", fontSize: "11px", fontFamily: "var(--font-mono)" }}>{b.startTime}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleResolveDowntime(b)}
+                    title="Resolve Downtime & Resume Line"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      padding: "4px 10px",
+                      borderRadius: "6px",
+                      backgroundColor: "#DCFCE7",
+                      color: "#15803D",
+                      border: "1px solid #86EFAC",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      transition: "all 0.2s ease"
+                    }}
+                  >
+                    <CheckCircle2 size={12} /> Resolve &amp; Resume
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteDowntime(b.id)}

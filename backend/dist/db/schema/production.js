@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.batchTemperatureReadings = exports.batchProcessParameters = exports.batchWeighings = exports.recipeExecutions = exports.processingBatchSteps = exports.shiftLogs = exports.downtimeLogs = exports.batchSteps = exports.batches = exports.productionOrders = void 0;
+exports.batchLabourRecords = exports.batchEquipmentUsageRecords = exports.batchScrapLossRecords = exports.batchYieldRecords = exports.batchProcessingTimes = exports.batchProcessParameters = exports.batchWeighings = exports.recipeExecutions = exports.processingBatchSteps = exports.shiftLogs = exports.downtimeLogs = exports.batchSteps = exports.batches = exports.productionOrders = void 0;
 const pg_core_1 = require("drizzle-orm/pg-core");
 const drizzle_orm_1 = require("drizzle-orm");
 const tenants_1 = require("./tenants");
@@ -59,6 +59,8 @@ exports.batches = (0, pg_core_1.pgTable)("batches", {
     status: (0, pg_core_1.varchar)("status", { length: 50 }).default("Draft").notNull(), // "Draft", "In Process", "Mixing", "Packaging", "Completed", "QA Pending", "Released"
     startedAt: (0, pg_core_1.timestamp)("started_at"),
     completedAt: (0, pg_core_1.timestamp)("completed_at"),
+    completedBy: (0, pg_core_1.varchar)("completed_by", { length: 100 }),
+    completedByUserId: (0, pg_core_1.uuid)("completed_by_user_id").references(() => users_1.users.id, { onDelete: "set null" }),
     createdAt: (0, pg_core_1.timestamp)("created_at").defaultNow().notNull(),
     updatedAt: (0, pg_core_1.timestamp)("updated_at").defaultNow().notNull(),
 });
@@ -189,26 +191,94 @@ exports.batchProcessParameters = (0, pg_core_1.pgTable)("batch_process_parameter
 }, (t) => [
     (0, pg_core_1.unique)("batch_process_params_step_param_unique").on(t.processingBatchStepId, t.parameterName),
 ]);
-exports.batchTemperatureReadings = (0, pg_core_1.pgTable)("batch_temperature_readings", {
+exports.batchProcessingTimes = (0, pg_core_1.pgTable)("batch_processing_times", {
     id: (0, pg_core_1.uuid)("id").defaultRandom().primaryKey(),
     tenantId: (0, pg_core_1.uuid)("tenant_id").references(() => tenants_1.tenants.id, { onDelete: "cascade" }).notNull(),
     companyId: (0, pg_core_1.uuid)("company_id").references(() => tenants_1.companies.id, { onDelete: "set null" }),
     plantId: (0, pg_core_1.uuid)("plant_id").references(() => tenants_1.plants.id, { onDelete: "cascade" }).notNull(),
     processingBatchId: (0, pg_core_1.uuid)("processing_batch_id").references(() => exports.batches.id, { onDelete: "cascade" }).notNull(),
     processingBatchStepId: (0, pg_core_1.uuid)("processing_batch_step_id").references(() => exports.processingBatchSteps.id, { onDelete: "cascade" }).notNull(),
-    temperatureValue: (0, pg_core_1.numeric)("temperature_value", { precision: 14, scale: 4 }).notNull(),
-    uom: (0, pg_core_1.varchar)("uom", { length: 50 }).default("°C").notNull(),
-    targetTemperature: (0, pg_core_1.numeric)("target_temperature", { precision: 14, scale: 4 }),
-    minimumTemperature: (0, pg_core_1.numeric)("minimum_temperature", { precision: 14, scale: 4 }),
-    maximumTemperature: (0, pg_core_1.numeric)("maximum_temperature", { precision: 14, scale: 4 }),
-    recordedAt: (0, pg_core_1.timestamp)("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+    startedAt: (0, pg_core_1.timestamp)("started_at", { withTimezone: true }).notNull(),
+    endedAt: (0, pg_core_1.timestamp)("ended_at", { withTimezone: true }),
+    actualDuration: (0, pg_core_1.numeric)("actual_duration", { precision: 12, scale: 2 }),
+    durationUnit: (0, pg_core_1.varchar)("duration_unit", { length: 50 }).default("MINUTES").notNull(),
     recordedBy: (0, pg_core_1.varchar)("recorded_by", { length: 255 }).notNull(),
-    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("WITHIN_RANGE").notNull(), // WITHIN_RANGE | OUT_OF_RANGE
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("IN_PROGRESS").notNull(), // IN_PROGRESS | COMPLETED
     notes: (0, pg_core_1.text)("notes"),
     createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [
-    (0, pg_core_1.index)("idx_batch_temp_readings_batch").on(t.processingBatchId),
-    (0, pg_core_1.index)("idx_batch_temp_readings_step").on(t.processingBatchStepId),
-    (0, pg_core_1.index)("idx_batch_temp_readings_recorded_at").on(t.recordedAt),
-]);
+});
+exports.batchYieldRecords = (0, pg_core_1.pgTable)("batch_yield_records", {
+    id: (0, pg_core_1.uuid)("id").defaultRandom().primaryKey(),
+    tenantId: (0, pg_core_1.uuid)("tenant_id").references(() => tenants_1.tenants.id, { onDelete: "cascade" }).notNull(),
+    companyId: (0, pg_core_1.uuid)("company_id").references(() => tenants_1.companies.id, { onDelete: "set null" }),
+    plantId: (0, pg_core_1.uuid)("plant_id").references(() => tenants_1.plants.id, { onDelete: "cascade" }).notNull(),
+    processingBatchId: (0, pg_core_1.uuid)("processing_batch_id").references(() => exports.batches.id, { onDelete: "cascade" }).notNull(),
+    actualInputQuantity: (0, pg_core_1.numeric)("actual_input_quantity", { precision: 14, scale: 4 }).notNull(),
+    actualGoodOutputQuantity: (0, pg_core_1.numeric)("actual_good_output_quantity", { precision: 14, scale: 4 }).notNull(),
+    inputUom: (0, pg_core_1.varchar)("input_uom", { length: 50 }).notNull(),
+    outputUom: (0, pg_core_1.varchar)("output_uom", { length: 50 }).notNull(),
+    yieldPercent: (0, pg_core_1.numeric)("yield_percent", { precision: 7, scale: 4 }).notNull(),
+    expectedYieldPercent: (0, pg_core_1.numeric)("expected_yield_percent", { precision: 7, scale: 4 }),
+    variance: (0, pg_core_1.numeric)("variance", { precision: 7, scale: 4 }),
+    recordedBy: (0, pg_core_1.varchar)("recorded_by", { length: 255 }).notNull(),
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("RECORDED").notNull(),
+    notes: (0, pg_core_1.text)("notes"),
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+exports.batchScrapLossRecords = (0, pg_core_1.pgTable)("batch_scrap_loss_records", {
+    id: (0, pg_core_1.uuid)("id").defaultRandom().primaryKey(),
+    tenantId: (0, pg_core_1.uuid)("tenant_id").references(() => tenants_1.tenants.id, { onDelete: "cascade" }).notNull(),
+    companyId: (0, pg_core_1.uuid)("company_id").references(() => tenants_1.companies.id, { onDelete: "set null" }),
+    plantId: (0, pg_core_1.uuid)("plant_id").references(() => tenants_1.plants.id, { onDelete: "cascade" }).notNull(),
+    processingBatchId: (0, pg_core_1.uuid)("processing_batch_id").references(() => exports.batches.id, { onDelete: "cascade" }).notNull(),
+    processingBatchStepId: (0, pg_core_1.uuid)("processing_batch_step_id").references(() => exports.processingBatchSteps.id, { onDelete: "set null" }),
+    lossCategory: (0, pg_core_1.varchar)("loss_category", { length: 100 }).notNull(),
+    quantity: (0, pg_core_1.numeric)("quantity", { precision: 14, scale: 4 }).notNull(),
+    uom: (0, pg_core_1.varchar)("uom", { length: 50 }).notNull(),
+    reason: (0, pg_core_1.varchar)("reason", { length: 255 }).notNull(),
+    notes: (0, pg_core_1.text)("notes"),
+    recordedAt: (0, pg_core_1.timestamp)("recorded_at", { withTimezone: true }).defaultNow().notNull(),
+    recordedBy: (0, pg_core_1.varchar)("recorded_by", { length: 255 }).notNull(),
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("RECORDED").notNull(),
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+exports.batchEquipmentUsageRecords = (0, pg_core_1.pgTable)("batch_equipment_usage_records", {
+    id: (0, pg_core_1.uuid)("id").defaultRandom().primaryKey(),
+    tenantId: (0, pg_core_1.uuid)("tenant_id").references(() => tenants_1.tenants.id, { onDelete: "cascade" }).notNull(),
+    companyId: (0, pg_core_1.uuid)("company_id").references(() => tenants_1.companies.id, { onDelete: "set null" }),
+    plantId: (0, pg_core_1.uuid)("plant_id").references(() => tenants_1.plants.id, { onDelete: "cascade" }).notNull(),
+    processingBatchId: (0, pg_core_1.uuid)("processing_batch_id").references(() => exports.batches.id, { onDelete: "cascade" }).notNull(),
+    processingBatchStepId: (0, pg_core_1.uuid)("processing_batch_step_id").references(() => exports.processingBatchSteps.id, { onDelete: "set null" }),
+    equipmentId: (0, pg_core_1.uuid)("equipment_id").references(() => masterData_1.assets.id, { onDelete: "restrict" }).notNull(),
+    startedAt: (0, pg_core_1.timestamp)("started_at", { withTimezone: true }).notNull(),
+    endedAt: (0, pg_core_1.timestamp)("ended_at", { withTimezone: true }),
+    actualDuration: (0, pg_core_1.numeric)("actual_duration", { precision: 12, scale: 2 }),
+    durationUnit: (0, pg_core_1.varchar)("duration_unit", { length: 50 }).default("MINUTES").notNull(),
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("COMPLETED").notNull(), // IN_PROGRESS | COMPLETED
+    notes: (0, pg_core_1.text)("notes"),
+    recordedBy: (0, pg_core_1.varchar)("recorded_by", { length: 255 }).notNull(),
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+exports.batchLabourRecords = (0, pg_core_1.pgTable)("batch_labour_records", {
+    id: (0, pg_core_1.uuid)("id").defaultRandom().primaryKey(),
+    tenantId: (0, pg_core_1.uuid)("tenant_id").references(() => tenants_1.tenants.id, { onDelete: "cascade" }).notNull(),
+    companyId: (0, pg_core_1.uuid)("company_id").references(() => tenants_1.companies.id, { onDelete: "set null" }),
+    plantId: (0, pg_core_1.uuid)("plant_id").references(() => tenants_1.plants.id, { onDelete: "cascade" }).notNull(),
+    processingBatchId: (0, pg_core_1.uuid)("processing_batch_id").references(() => exports.batches.id, { onDelete: "cascade" }).notNull(),
+    processingBatchStepId: (0, pg_core_1.uuid)("processing_batch_step_id").references(() => exports.processingBatchSteps.id, { onDelete: "set null" }),
+    employeeId: (0, pg_core_1.uuid)("employee_id").references(() => masterData_1.staff.id, { onDelete: "restrict" }).notNull(),
+    startedAt: (0, pg_core_1.timestamp)("started_at", { withTimezone: true }).notNull(),
+    endedAt: (0, pg_core_1.timestamp)("ended_at", { withTimezone: true }).notNull(),
+    actualDuration: (0, pg_core_1.numeric)("actual_duration", { precision: 12, scale: 2 }).notNull(),
+    durationUnit: (0, pg_core_1.varchar)("duration_unit", { length: 50 }).default("MINUTES").notNull(),
+    activityRole: (0, pg_core_1.varchar)("activity_role", { length: 100 }),
+    status: (0, pg_core_1.varchar)("status", { length: 50 }).default("COMPLETED").notNull(), // IN_PROGRESS | COMPLETED
+    notes: (0, pg_core_1.text)("notes"),
+    recordedBy: (0, pg_core_1.varchar)("recorded_by", { length: 255 }).notNull(),
+    createdAt: (0, pg_core_1.timestamp)("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: (0, pg_core_1.timestamp)("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});

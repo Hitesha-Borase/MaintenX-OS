@@ -206,8 +206,18 @@ class ProductionController {
         return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
     }
     async completeBatch(request, reply) {
-        const data = await production_service_js_1.productionService.completeBatch(request.params.id);
-        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, "Batch marked as completed"));
+        const batchId = request.params.id || request.params.batchId;
+        const body = request.body;
+        const user = request.user;
+        const tenantId = user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const data = await production_service_js_1.productionService.completeProcessingBatch(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            role: user?.role,
+            companyId: user?.companyId,
+            plantId: user?.plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Batch marked as completed"));
     }
     async qaReleaseBatch(request, reply) {
         const data = await production_service_js_1.productionService.qaRelease(request.params.id);
@@ -365,7 +375,7 @@ class ProductionController {
         });
         return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
     }
-    async recordBatchTemperatureReadings(request, reply) {
+    async startBatchStepProcessingTime(request, reply) {
         const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
         const batchId = request.params.batchId || request.params.id;
         const stepId = request.params.stepId;
@@ -373,28 +383,252 @@ class ProductionController {
         const user = request.user;
         const companyId = body.companyId || request.query?.companyId || user?.companyId;
         const plantId = body.plantId || request.query?.plantId || user?.plantId;
-        const data = await production_service_js_1.productionService.recordBatchTemperatureReadings(tenantId, batchId, stepId, body, {
+        const data = await production_service_js_1.productionService.startBatchStepProcessingTime(tenantId, batchId, stepId, body, {
             userId: user?.userId || user?.id,
             userName: user?.name,
             email: user?.email,
+            role: user?.role,
             companyId,
             plantId
         });
-        return reply.status(201).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Temperature reading recorded successfully"));
+        return reply.status(201).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Processing time started successfully"));
     }
-    async getBatchTemperatureReadings(request, reply) {
+    async stopBatchStepProcessingTime(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const stepId = request.params.stepId;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = body.companyId || request.query?.companyId || user?.companyId;
+        const plantId = body.plantId || request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.stopBatchStepProcessingTime(tenantId, batchId, stepId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Processing time stopped successfully"));
+    }
+    async getBatchProcessingTimes(request, reply) {
         const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
         const batchId = request.params.batchId || request.params.id;
         const stepId = request.params.stepId || request.query?.stepId;
         const user = request.user;
         const companyId = request.query?.companyId || user?.companyId;
         const plantId = request.query?.plantId || user?.plantId;
-        const data = await production_service_js_1.productionService.getBatchTemperatureReadings(tenantId, batchId, {
+        const data = await production_service_js_1.productionService.getBatchProcessingTimes(tenantId, batchId, {
             stepId,
             companyId,
             plantId
         });
         return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    // Task 28 — Yield Recording
+    async recordBatchYield(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.recordBatchYield(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.status(201).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Yield recorded successfully"));
+    }
+    async getBatchYield(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchYield(tenantId, batchId, {
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    // Task 29 — Scrap / Loss Recording
+    async recordBatchScrapLoss(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.recordBatchScrapLoss(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        const statusCode = data.duplicatePrevented ? 200 : 201;
+        return reply.status(statusCode).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Scrap / loss recorded successfully"));
+    }
+    async getBatchScrapLoss(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchScrapLoss(tenantId, batchId, {
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    // Task 30 — Equipment Usage Recording
+    async recordBatchEquipmentUsage(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.recordBatchEquipmentUsage(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        const statusCode = data.duplicatePrevented ? 200 : 201;
+        return reply.status(statusCode).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Equipment usage recorded successfully"));
+    }
+    async getBatchEquipmentUsage(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchEquipmentUsage(tenantId, batchId, {
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    // Task 31 — Labour Recording
+    async recordBatchLabour(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.recordBatchLabour(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        const statusCode = data.duplicatePrevented ? 200 : 201;
+        return reply.status(statusCode).send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Labour recorded successfully"));
+    }
+    async getBatchLabour(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchLabour(tenantId, batchId, {
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    // TASK 32: Batch Completion
+    async getBatchCompletionReadiness(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchCompletionReadiness(tenantId, batchId, {
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message));
+    }
+    async completeProcessingBatch(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const body = request.body || {};
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.completeProcessingBatch(tenantId, batchId, body, {
+            userId: user?.userId || user?.id,
+            userName: user?.name,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message || "Batch completed successfully"));
+    }
+    // ==========================================
+    // TASK 34 — CCP CHECKS & EVALUATION
+    // ==========================================
+    async getBatchCcpChecks(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const data = await production_service_js_1.productionService.getBatchCcpChecks(tenantId, batchId, {
+            userId: user?.userId || user?.id,
+            name: user?.name,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data));
+    }
+    async evaluateCcpCheck(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const { checkId } = request.params;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const input = production_schema_js_1.evaluateCcpCheckSchema.parse(request.body);
+        const data = await production_service_js_1.productionService.evaluateCcpCheck(tenantId, batchId, checkId, input, {
+            userId: user?.userId || user?.id,
+            name: user?.name || user?.email,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message));
+    }
+    async recordBatchCcpCheck(request, reply) {
+        const tenantId = request.user?.tenantId || request.headers["x-tenant-id"] || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const batchId = request.params.batchId || request.params.id;
+        const user = request.user;
+        const companyId = request.query?.companyId || user?.companyId;
+        const plantId = request.query?.plantId || user?.plantId;
+        const input = production_schema_js_1.recordBatchCcpCheckSchema.parse(request.body);
+        const data = await production_service_js_1.productionService.recordBatchCcpCheck(tenantId, batchId, input, {
+            userId: user?.userId || user?.id,
+            name: user?.name || user?.email,
+            email: user?.email,
+            role: user?.role,
+            companyId,
+            plantId
+        });
+        return reply.status(201).send((0, responseFormatter_js_1.formatSuccess)(data, data.message));
     }
 }
 exports.ProductionController = ProductionController;

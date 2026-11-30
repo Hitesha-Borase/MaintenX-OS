@@ -1715,6 +1715,19 @@ class DashboardsService {
             message: `RCA 2.0 Evidence file attached to Escalation #${id}.`
         };
     }
+    async deleteEscalation(tenantId, id) {
+        try {
+            await database_js_1.db.delete(plantManager_js_1.pmExceptions).where((0, drizzle_orm_1.eq)(plantManager_js_1.pmExceptions.id, id));
+        }
+        catch (e) {
+            console.warn("deleteEscalation pmExceptions error:", e.message);
+        }
+        return {
+            id,
+            deleted: true,
+            message: `Escalation #${id} deleted successfully.`
+        };
+    }
     // ─── Line Lead Notifications ──────────────────────────────────────────────
     async getNotifications(tenantId, role = "LINELEAD") {
         const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";

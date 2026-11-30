@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recordTemperatureReadingSchema = exports.recordTemperatureReadingItemSchema = exports.recordProcessParameterSchema = exports.recordProcessParameterItemSchema = exports.deductInventorySchema = exports.recordRawMaterialConsumptionSchema = exports.logDowntimeSchema = exports.recordOperatorEntrySchema = exports.updateBatchStepSchema = exports.updateOrderStatusSchema = exports.updateProductionOrderSchema = exports.createProductionOrderSchema = exports.orderStatusEnum = exports.orderTypeEnum = void 0;
+exports.recordBatchCcpCheckSchema = exports.evaluateCcpCheckSchema = exports.completeBatchSchema = exports.recordLabourSchema = exports.recordEquipmentUsageSchema = exports.recordScrapLossSchema = exports.recordProcessParameterSchema = exports.recordProcessParameterItemSchema = exports.deductInventorySchema = exports.recordRawMaterialConsumptionSchema = exports.logDowntimeSchema = exports.recordOperatorEntrySchema = exports.updateBatchStepSchema = exports.updateOrderStatusSchema = exports.updateProductionOrderSchema = exports.createProductionOrderSchema = exports.orderStatusEnum = exports.orderTypeEnum = void 0;
 const zod_1 = require("zod");
 exports.orderTypeEnum = zod_1.z.enum(["PROCESSING", "PACKAGING"]);
 exports.orderStatusEnum = zod_1.z.enum([
@@ -247,45 +247,192 @@ exports.recordProcessParameterSchema = zod_1.z.union([
         items: zod_1.z.array(exports.recordProcessParameterItemSchema),
     }),
 ]);
-exports.recordTemperatureReadingItemSchema = zod_1.z.preprocess((val) => {
+// TASK 29: Scrap / Loss Recording Schema
+exports.recordScrapLossSchema = zod_1.z.preprocess((val) => {
     if (typeof val !== "object" || val === null)
-        return val;
-    const tempVal = val.temperatureValue !== undefined ? val.temperatureValue
-        : (val.actualTemperature !== undefined ? val.actualTemperature
-            : (val.actual !== undefined ? val.actual
-                : (val.temperature !== undefined ? val.temperature : val.value)));
-    const targetVal = val.targetTemperature !== undefined ? val.targetTemperature
-        : (val.target !== undefined ? val.target : val.targetValue);
-    const minVal = val.minimumTemperature !== undefined ? val.minimumTemperature
-        : (val.min !== undefined ? val.min
-            : (val.minimum !== undefined ? val.minimum : val.minimumValue));
-    const maxVal = val.maximumTemperature !== undefined ? val.maximumTemperature
-        : (val.max !== undefined ? val.max
-            : (val.maximum !== undefined ? val.maximum : val.maximumValue));
+        return {};
     return {
-        ...val,
-        temperatureValue: tempVal,
-        targetTemperature: targetVal,
-        minimumTemperature: minVal,
-        maximumTemperature: maxVal,
-        uom: val.uom || "°C",
+        processingBatchStepId: val.processing_batch_step_id || val.processingBatchStepId || val.stepId || val.step_id || null,
+        lossCategory: val.loss_category || val.lossCategory || val.category,
+        quantity: val.quantity !== undefined ? Number(val.quantity) : undefined,
+        uom: val.uom ? String(val.uom).trim().toUpperCase() : undefined,
+        reason: val.reason || val.reasonCode || val.reason_code,
+        notes: val.notes || val.comment || null,
+        recordedAt: val.recorded_at || val.recordedAt || null,
+        companyId: val.company_id || val.companyId || null,
+        plantId: val.plant_id || val.plantId || null,
     };
 }, zod_1.z.object({
-    temperatureValue: zod_1.z.coerce.number({ invalid_type_error: "Temperature value must be a valid number", required_error: "Temperature value is required" }),
-    targetTemperature: zod_1.z.coerce.number().optional().nullable(),
-    minimumTemperature: zod_1.z.coerce.number().optional().nullable(),
-    maximumTemperature: zod_1.z.coerce.number().optional().nullable(),
-    uom: zod_1.z.string().min(1, "UOM is required").default("°C"),
-    recordedBy: zod_1.z.string().optional().nullable(),
+    processingBatchStepId: zod_1.z.string().uuid("Invalid step ID format").optional().nullable(),
+    lossCategory: zod_1.z.string().min(1, "Loss category is required").max(100),
+    quantity: zod_1.z.coerce.number().positive("Loss quantity must be greater than 0"),
+    uom: zod_1.z.string().min(1, "UOM is required").max(50),
+    reason: zod_1.z.string().min(1, "Reason is required").max(255),
+    notes: zod_1.z.string().optional().nullable(),
     recordedAt: zod_1.z.string().optional().nullable(),
+    companyId: zod_1.z.string().uuid().optional().nullable(),
+    plantId: zod_1.z.string().uuid().optional().nullable(),
+}));
+// TASK 30: Equipment Usage Recording Schema
+exports.recordEquipmentUsageSchema = zod_1.z.preprocess((val) => {
+    if (typeof val !== "object" || val === null)
+        return {};
+    return {
+        equipmentId: val.equipment_id || val.equipmentId || val.asset_id || val.assetId || val.machine_id || val.machineId,
+        processingBatchStepId: val.processing_batch_step_id || val.processingBatchStepId || val.stepId || val.step_id || null,
+        startedAt: val.started_at || val.startedAt || val.start_time || val.startTime,
+        endedAt: val.ended_at || val.endedAt || val.end_time || val.endTime || null,
+        actualDuration: val.actual_duration !== undefined ? Number(val.actual_duration) : (val.actualDuration !== undefined ? Number(val.actualDuration) : undefined),
+        durationUnit: val.duration_unit || val.durationUnit || "MINUTES",
+        status: val.status ? String(val.status).trim().toUpperCase() : undefined,
+        notes: val.notes || val.comment || null,
+        recordedBy: val.recorded_by || val.recordedBy || null,
+        companyId: val.company_id || val.companyId || null,
+        plantId: val.plant_id || val.plantId || null,
+    };
+}, zod_1.z.object({
+    equipmentId: zod_1.z.string().min(1, "Equipment ID is required"),
+    processingBatchStepId: zod_1.z.string().uuid("Invalid step ID format").optional().nullable(),
+    startedAt: zod_1.z.string().min(1, "Usage start time is required"),
+    endedAt: zod_1.z.string().optional().nullable(),
+    actualDuration: zod_1.z.coerce.number().nonnegative("Actual duration must be non-negative").optional().nullable(),
+    durationUnit: zod_1.z.string().default("MINUTES"),
+    status: zod_1.z.enum(["IN_PROGRESS", "COMPLETED", "PAUSED", "CANCELLED"]).optional(),
+    notes: zod_1.z.string().optional().nullable(),
+    recordedBy: zod_1.z.string().optional().nullable(),
+    companyId: zod_1.z.string().uuid().optional().nullable(),
+    plantId: zod_1.z.string().uuid().optional().nullable(),
+})).refine((data) => {
+    if (data.startedAt && data.endedAt) {
+        const startMs = new Date(data.startedAt).getTime();
+        const endMs = new Date(data.endedAt).getTime();
+        if (!isNaN(startMs) && !isNaN(endMs)) {
+            return endMs >= startMs;
+        }
+    }
+    return true;
+}, {
+    message: "Usage end time cannot be earlier than start time",
+    path: ["endedAt"],
+});
+// TASK 31: Labour Recording Schema
+exports.recordLabourSchema = zod_1.z.preprocess((val) => {
+    if (typeof val !== "object" || val === null)
+        return {};
+    return {
+        employeeId: val.employee_id || val.employeeId || val.staff_id || val.staffId || val.worker_id || val.workerId,
+        processingBatchStepId: val.processing_batch_step_id || val.processingBatchStepId || val.stepId || val.step_id || null,
+        startedAt: val.started_at || val.startedAt || val.start_time || val.startTime || val.work_start_time || val.workStartTime,
+        endedAt: val.ended_at || val.endedAt || val.end_time || val.endTime || val.work_end_time || val.workEndTime,
+        actualDuration: val.actual_duration !== undefined ? Number(val.actual_duration) : (val.actualDuration !== undefined ? Number(val.actualDuration) : undefined),
+        durationUnit: val.duration_unit || val.durationUnit || "MINUTES",
+        activityRole: val.activity_role || val.activityRole || val.activity || val.role || null,
+        status: val.status ? String(val.status).trim().toUpperCase() : undefined,
+        notes: val.notes || val.comment || null,
+        recordedBy: val.recorded_by || val.recordedBy || null,
+        companyId: val.company_id || val.companyId || null,
+        plantId: val.plant_id || val.plantId || null,
+    };
+}, zod_1.z.object({
+    employeeId: zod_1.z.string().min(1, "Employee ID is required"),
+    processingBatchStepId: zod_1.z.string().uuid("Invalid step ID format").optional().nullable(),
+    startedAt: zod_1.z.string().min(1, "Work start time is required"),
+    endedAt: zod_1.z.string().min(1, "Work end time is required"),
+    actualDuration: zod_1.z.coerce.number().nonnegative("Actual labour duration must be non-negative").optional().nullable(),
+    durationUnit: zod_1.z.string().default("MINUTES"),
+    activityRole: zod_1.z.string().optional().nullable(),
+    status: zod_1.z.enum(["IN_PROGRESS", "COMPLETED", "PAUSED", "CANCELLED"]).default("COMPLETED").optional(),
+    notes: zod_1.z.string().optional().nullable(),
+    recordedBy: zod_1.z.string().optional().nullable(),
+    companyId: zod_1.z.string().uuid().optional().nullable(),
+    plantId: zod_1.z.string().uuid().optional().nullable(),
+})).refine((data) => {
+    if (data.startedAt && data.endedAt) {
+        const startMs = new Date(data.startedAt).getTime();
+        const endMs = new Date(data.endedAt).getTime();
+        if (!isNaN(startMs) && !isNaN(endMs)) {
+            return endMs >= startMs;
+        }
+    }
+    return true;
+}, {
+    message: "Work end time cannot be earlier than start time",
+    path: ["endedAt"],
+});
+// TASK 32: Batch Completion Schema
+exports.completeBatchSchema = zod_1.z.preprocess((val) => {
+    if (typeof val !== "object" || val === null)
+        return {};
+    return {
+        notes: val.notes || val.completionNotes || val.comment || null,
+        actualQuantity: val.actual_quantity !== undefined ? Number(val.actual_quantity) : (val.actualQuantity !== undefined ? Number(val.actualQuantity) : undefined),
+        completedAt: val.completed_at || val.completedAt || null,
+    };
+}, zod_1.z.object({
+    notes: zod_1.z.string().optional().nullable(),
+    actualQuantity: zod_1.z.coerce.number().positive("Actual quantity must be greater than 0").optional().nullable(),
+    completedAt: zod_1.z.string().optional().nullable(),
+}));
+// TASK 34: CCP Pass / Fail Workflow Schemas
+exports.evaluateCcpCheckSchema = zod_1.z.preprocess((val) => {
+    if (typeof val !== "object" || val === null)
+        return {};
+    return {
+        measuredValue: val.measured_value !== undefined ? (val.measured_value === "" || val.measured_value === null ? null : Number(val.measured_value)) : (val.measuredValue !== undefined ? (val.measuredValue === "" || val.measuredValue === null ? null : Number(val.measuredValue)) : (val.actualValue !== undefined ? (val.actualValue === "" || val.actualValue === null ? null : Number(val.actualValue)) : undefined)),
+        manualResult: val.manual_result || val.manualResult || (val.result && ["PASS", "FAIL"].includes(String(val.result).toUpperCase()) ? String(val.result).toUpperCase() : undefined),
+        uom: val.uom !== undefined && val.uom !== null ? String(val.uom).trim() : undefined,
+        notes: val.notes || val.evidence || val.evaluationNotes || null,
+        evidence: val.evidence || val.notes || null,
+        correctionReason: val.correction_reason || val.correctionReason || null,
+        isCorrection: Boolean(val.isCorrection || val.is_correction),
+    };
+}, zod_1.z.object({
+    measuredValue: zod_1.z.number().optional().nullable(),
+    manualResult: zod_1.z.enum(["PASS", "FAIL"]).optional().nullable(),
+    uom: zod_1.z.string().optional().nullable(),
+    notes: zod_1.z.string().optional().nullable(),
+    evidence: zod_1.z.string().optional().nullable(),
+    correctionReason: zod_1.z.string().optional().nullable(),
+    isCorrection: zod_1.z.boolean().optional().default(false),
+}));
+exports.recordBatchCcpCheckSchema = zod_1.z.preprocess((val) => {
+    if (typeof val !== "object" || val === null)
+        return {};
+    return {
+        stepId: val.stepId || val.step_id || null,
+        specId: val.specId || val.spec_id || null,
+        ccpCode: val.ccpCode || val.ccp_code || val.code || "CCP-01",
+        ccpName: val.ccpName || val.ccp_name || val.name || "Critical Control Point",
+        checkType: String(val.checkType || val.check_type || "NUMERIC").toUpperCase(),
+        targetValue: val.targetValue !== undefined ? (val.targetValue === "" || val.targetValue === null ? null : Number(val.targetValue)) : (val.target_value !== undefined ? (val.target_value === "" || val.target_value === null ? null : Number(val.target_value)) : null),
+        measuredValue: val.measuredValue !== undefined ? (val.measuredValue === "" || val.measuredValue === null ? null : Number(val.measuredValue)) : (val.actualValue !== undefined ? (val.actualValue === "" || val.actualValue === null ? null : Number(val.actualValue)) : null),
+        criticalLimitMin: val.criticalLimitMin !== undefined ? (val.criticalLimitMin === "" || val.criticalLimitMin === null ? null : Number(val.criticalLimitMin)) : (val.critical_limit_min !== undefined ? (val.critical_limit_min === "" || val.critical_limit_min === null ? null : Number(val.critical_limit_min)) : null),
+        criticalLimitMax: val.criticalLimitMax !== undefined ? (val.criticalLimitMax === "" || val.criticalLimitMax === null ? null : Number(val.criticalLimitMax)) : (val.critical_limit_max !== undefined ? (val.critical_limit_max === "" || val.critical_limit_max === null ? null : Number(val.critical_limit_max)) : null),
+        manualResult: val.manualResult || val.manual_result || null,
+        uom: val.uom || "°C",
+        equipment: val.equipment || null,
+        location: val.location || null,
+        testMethod: val.testMethod || val.test_method || null,
+        criticalLimit: val.criticalLimit || val.critical_limit || null,
+        correctiveAction: val.correctiveAction || val.corrective_action || null,
+        notes: val.notes || null,
+    };
+}, zod_1.z.object({
+    stepId: zod_1.z.string().optional().nullable(),
+    specId: zod_1.z.string().optional().nullable(),
+    ccpCode: zod_1.z.string().min(1, "CCP Code is required"),
+    ccpName: zod_1.z.string().min(1, "CCP Name is required"),
+    checkType: zod_1.z.enum(["NUMERIC", "MANUAL"]).default("NUMERIC"),
+    targetValue: zod_1.z.number().optional().nullable(),
+    measuredValue: zod_1.z.number().optional().nullable(),
+    criticalLimitMin: zod_1.z.number().optional().nullable(),
+    criticalLimitMax: zod_1.z.number().optional().nullable(),
+    manualResult: zod_1.z.enum(["PASS", "FAIL"]).optional().nullable(),
+    uom: zod_1.z.string().min(1, "UOM is required"),
+    equipment: zod_1.z.string().optional().nullable(),
+    location: zod_1.z.string().optional().nullable(),
+    testMethod: zod_1.z.string().optional().nullable(),
+    criticalLimit: zod_1.z.string().optional().nullable(),
+    correctiveAction: zod_1.z.string().optional().nullable(),
     notes: zod_1.z.string().optional().nullable(),
 }));
-exports.recordTemperatureReadingSchema = zod_1.z.union([
-    exports.recordTemperatureReadingItemSchema,
-    zod_1.z.array(exports.recordTemperatureReadingItemSchema),
-    zod_1.z.object({
-        companyId: zod_1.z.string().uuid().optional().nullable(),
-        plantId: zod_1.z.string().uuid().optional().nullable(),
-        items: zod_1.z.array(exports.recordTemperatureReadingItemSchema),
-    }),
-]);
