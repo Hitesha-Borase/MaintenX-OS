@@ -60,11 +60,12 @@ export function Dispatch() {
         driver: "Ashley Kulcar",
         trailerNo: d.trailerNo || "TR-5510"
       });
-      addToast(`Shipment ${d.id} dispatched! BoL issued to carrier.`, "success");
+      addToast(`Shipment ${d.id} dispatched! Inventory deducted & BoL issued.`, "success");
       await fetchDispatches();
     } catch (e) {
       console.error("dispatchShipment error:", e);
-      addToast("Failed to dispatch shipment in database", "error");
+      const errMsg = e.response?.data?.message || e.message || "Failed to dispatch shipment in database";
+      addToast(errMsg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -241,7 +242,8 @@ export function Dispatch() {
           </div>
         ) : (
           dispatches.map((d) => {
-            const isStaged = d.status === "Staged" || d.status === "Scheduled" || d.status === "Loading Complete";
+            const isDispatched = d.status === "Dispatched" || d.status === "Delivered";
+            const isDispatchable = !isDispatched;
             return (
               <div 
                 key={d.id} 
@@ -265,9 +267,9 @@ export function Dispatch() {
                     </span>
                     <span style={{ 
                       padding: "4px 10px", 
-                      backgroundColor: isStaged ? "#fef3c7" : "#e8fbf0", 
-                      color: isStaged ? "#b45309" : "#10b981", 
-                      border: `1px solid ${isStaged ? "#fde68a" : "#a7e6c4"}`,
+                      backgroundColor: isDispatched ? "#e8fbf0" : "#fef3c7", 
+                      color: isDispatched ? "#10b981" : "#b45309", 
+                      border: `1px solid ${isDispatched ? "#a7e6c4" : "#fde68a"}`,
                       borderRadius: "6px",
                       fontSize: "11px",
                       fontWeight: 700,
@@ -276,41 +278,52 @@ export function Dispatch() {
                     }}>
                       {d.status.toUpperCase()}
                     </span>
+                    {d.customer && (
+                      <span style={{ fontSize: "12px", color: "#71717a", fontWeight: 500 }}>
+                        • {d.customer}
+                      </span>
+                    )}
                   </div>
 
                   <div style={{ fontSize: "14px", color: "#2d2825", fontWeight: 600 }}>
                     Freight: <span style={{ color: "#8C5B23" }}>{d.cargo}</span> • Carrier: {d.carrier}
+                    {d.batchLot && d.batchLot !== "N/A" && (
+                      <span style={{ color: "#4b5563", fontSize: "13px", marginLeft: "8px" }}>
+                        (Lot: <strong style={{ color: "#8C5B23" }}>{d.batchLot}</strong>)
+                      </span>
+                    )}
                   </div>
 
                   <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--text-secondary)" }}>
                     <MapPin size={13} color="var(--text-muted)" />
                     <span>Destination: {d.dest}</span>
                     {d.trailerNo && <span>• Trailer: {d.trailerNo}</span>}
+                    {d.bolNumber && <span>• BoL: {d.bolNumber}</span>}
                   </div>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <button 
-                    onClick={() => isStaged && handleDispatch(d)}
-                    disabled={!isStaged || submitting}
+                    onClick={() => isDispatchable && handleDispatch(d)}
+                    disabled={!isDispatchable || submitting}
                     style={{
                       display: "flex",
                       alignItems: "center",
                       gap: "6px",
                       padding: "8px 16px",
-                      backgroundColor: isStaged ? "#059669" : "#f1f5f9",
-                      color: isStaged ? "#ffffff" : "#94a3b8",
+                      backgroundColor: isDispatchable ? "#059669" : "#f1f5f9",
+                      color: isDispatchable ? "#ffffff" : "#94a3b8",
                       border: "none",
                       borderRadius: "8px",
                       fontSize: "13px",
                       fontWeight: 600,
-                      cursor: isStaged ? "pointer" : "default",
+                      cursor: isDispatchable ? "pointer" : "default",
                       transition: "all 0.2s"
                     }}
-                    title="Dispatch Cargo"
+                    title={isDispatchable ? "Dispatch Cargo & Deduct Inventory" : "Already Dispatched"}
                   >
                     <Send size={15} />
-                    {isStaged ? "Dispatch Cargo" : "Dispatched"}
+                    {isDispatchable ? "Dispatch Cargo" : "Dispatched"}
                   </button>
 
                   <button

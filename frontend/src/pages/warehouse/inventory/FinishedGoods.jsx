@@ -72,9 +72,12 @@ export function FinishedGoods() {
     notes: ""
   });
 
+  const [fetchError, setFetchError] = useState(null);
+
   // Fetch Live Data from PostgreSQL
   const fetchFinishedGoods = async () => {
     setIsLoading(true);
+    setFetchError(null);
     try {
       const res = await warehouseService.getFinishedGoods({
         search: searchQuery,
@@ -89,6 +92,7 @@ export function FinishedGoods() {
       }
     } catch (err) {
       console.warn("Failed to fetch finished goods:", err.message);
+      setFetchError(err.response?.data?.message || err.message || "Failed to load Finished Goods inventory from database");
       addToast("Error loading finished goods from database", "error");
     } finally {
       setIsLoading(false);
@@ -112,7 +116,7 @@ export function FinishedGoods() {
         (g.location && g.location.toLowerCase().includes(q)) ||
         (g.destination && g.destination.toLowerCase().includes(q));
 
-      const matchesStatus = statusFilter === "ALL" || g.shipmentStatus === statusFilter;
+      const matchesStatus = statusFilter === "ALL" || g.shipmentStatus === statusFilter || g.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [finishedGoodsList, searchQuery, statusFilter]);
@@ -240,15 +244,20 @@ export function FinishedGoods() {
   };
 
   const getStatusBadge = (status) => {
-    switch (status) {
-      case "QA Released":
-        return <Badge variant="emerald" dot>QA Released</Badge>;
-      case "QA Hold":
-      case "Quarantined":
-        return <Badge variant="rose" dot>{status}</Badge>;
-      default:
-        return <Badge variant="slate">{status || "Pending"}</Badge>;
+    const s = (status || "").toUpperCase();
+    if (s === "RELEASED" || s === "QA RELEASED") {
+      return <Badge variant="emerald" dot>RELEASED</Badge>;
     }
+    if (s === "QA_PENDING_RELEASE" || s === "QA_PENDING" || s === "PENDING") {
+      return <Badge variant="amber" dot>QA_PENDING_RELEASE</Badge>;
+    }
+    if (s === "HOLD" || s === "QA HOLD" || s === "QUARANTINED") {
+      return <Badge variant="rose" dot>HOLD</Badge>;
+    }
+    if (s === "DEPLETED") {
+      return <Badge variant="slate">DEPLETED</Badge>;
+    }
+    return <Badge variant="slate">{status || "Pending"}</Badge>;
   };
 
   const getShipmentBadge = (status) => {
@@ -259,6 +268,8 @@ export function FinishedGoods() {
         return <Badge variant="blue">Staged</Badge>;
       case "Allocated":
         return <Badge variant="amber">Allocated</Badge>;
+      case "Dispatched":
+        return <Badge variant="slate">Dispatched</Badge>;
       case "Hold / Quarantined":
         return <Badge variant="rose">Quarantined</Badge>;
       default:
@@ -425,7 +436,36 @@ export function FinishedGoods() {
               </tr>
             </thead>
             <tbody>
-              {filteredGoods.length === 0 ? (
+              {fetchError ? (
+                <tr>
+                  <td colSpan={11} style={{ textAlign: "center", padding: "48px 24px", color: "var(--color-rose-600, #E11D48)" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                      <AlertTriangle size={36} color="#E11D48" />
+                      <strong style={{ fontSize: "15px", color: "#E11D48" }}>
+                        Failed to Load Finished Goods
+                      </strong>
+                      <p style={{ fontSize: "12.5px", color: "var(--text-muted)", maxWidth: "450px", margin: 0 }}>
+                        {fetchError}
+                      </p>
+                      <button
+                        onClick={fetchFinishedGoods}
+                        style={{
+                          marginTop: "8px",
+                          padding: "7px 16px",
+                          borderRadius: "8px",
+                          border: "1px solid #E11D48",
+                          background: "rgba(225, 29, 72, 0.08)",
+                          color: "#E11D48",
+                          fontWeight: 700,
+                          cursor: "pointer"
+                        }}
+                      >
+                        Retry Loading
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredGoods.length === 0 ? (
                 <tr>
                   <td colSpan={11} style={{ textAlign: "center", padding: "48px 24px", color: "var(--text-secondary)" }}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
@@ -436,7 +476,7 @@ export function FinishedGoods() {
                         No Finished Goods in Database
                       </strong>
                       <p style={{ fontSize: "12.5px", color: "var(--text-muted)", maxWidth: "450px", margin: 0 }}>
-                        The PostgreSQL table <code>public.finished_goods</code> is currently empty. Click the button below to add your first real product record.
+                        No Finished Goods inventory records found in PostgreSQL database. Click the button below to register a product record.
                       </p>
                       <button
                         onClick={handleOpenCreateModal}

@@ -19,7 +19,12 @@ import {
   Calendar,
   Trash2,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  Boxes,
+  CheckSquare,
+  Layers,
+  ShieldCheck,
+  ArrowRight
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
@@ -42,6 +47,27 @@ export function ShipmentOrders() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTrackModalOpen, setIsTrackModalOpen] = useState(false);
+  const [isExecutionModalOpen, setIsExecutionModalOpen] = useState(false);
+  const [executionShipment, setExecutionShipment] = useState(null);
+  const [executionData, setExecutionData] = useState(null);
+  const [executionLoading, setExecutionLoading] = useState(false);
+  const [executionTab, setExecutionTab] = useState("pick"); // "pick" | "pack" | "ready"
+
+  // Pick form state
+  const [pickLotId, setPickLotId] = useState("");
+  const [pickQty, setPickQty] = useState("");
+  const [pickBinId, setPickBinId] = useState("");
+
+  // Pack form state
+  const [packLotId, setPackLotId] = useState("");
+  const [packPalletNo, setPackPalletNo] = useState("");
+  const [packPackageType, setPackPackageType] = useState("Standard Pallet 48x40");
+  const [packQty, setPackQty] = useState("");
+
+  // Dispatch readiness form state
+  const [readyTrailerNo, setReadyTrailerNo] = useState("");
+  const [readySealNo, setReadySealNo] = useState("");
+
   const [selectedShipment, setSelectedShipment] = useState(null);
   const [editingShipment, setEditingShipment] = useState(null);
   const [deleteTargetShipment, setDeleteTargetShipment] = useState(null);
@@ -49,6 +75,7 @@ export function ShipmentOrders() {
 
   // New Shipment Form State
   const initialNewShipment = {
+    shipmentNumber: "",
     customer: "",
     orderNumber: "",
     finishedGoods: "",
@@ -63,12 +90,14 @@ export function ShipmentOrders() {
     status: "Scheduled"
   };
   const [newShipment, setNewShipment] = useState(initialNewShipment);
+  const [availableFinishedGoods, setAvailableFinishedGoods] = useState([]);
+  const [availableAllocations, setAvailableAllocations] = useState([]);
 
   const fetchShipments = useCallback(async () => {
     try {
       setLoading(true);
       const res = await warehouseService.getShipmentOrders();
-      const data = res?.data || res;
+      const data = res?.data?.data || res?.data || res;
       if (Array.isArray(data?.shipmentOrders)) {
         setShipments(data.shipmentOrders);
       } else if (Array.isArray(data)) {
@@ -84,9 +113,29 @@ export function ShipmentOrders() {
     }
   }, []);
 
+  const loadAuxData = useCallback(async () => {
+    try {
+      const [fgRes, allocRes] = await Promise.allSettled([
+        warehouseService.getFinishedGoods(),
+        warehouseService.getActiveAllocations()
+      ]);
+      if (fgRes.status === "fulfilled") {
+        const fgData = fgRes.value?.data?.data || fgRes.value?.data || [];
+        if (Array.isArray(fgData)) setAvailableFinishedGoods(fgData);
+      }
+      if (allocRes.status === "fulfilled") {
+        const allocData = allocRes.value?.data?.data || allocRes.value?.data || [];
+        if (Array.isArray(allocData)) setAvailableAllocations(allocData);
+      }
+    } catch (err) {
+      console.warn("Could not load FG or allocations for shipment orders:", err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchShipments();
-  }, [fetchShipments]);
+    loadAuxData();
+  }, [fetchShipments, loadAuxData]);
 
   const filteredShipments = useMemo(() => {
     return shipments.filter((s) => {
@@ -108,13 +157,19 @@ export function ShipmentOrders() {
   // Create Shipment Handler -> Saves to PostgreSQL
   const handleCreateShipment = async (e) => {
     e.preventDefault();
+    if (!newShipment.quantity || parseFloat(newShipment.quantity) <= 0) {
+      addToast("Please enter a positive shipment quantity greater than zero", "warning");
+      return;
+    }
+
     setSubmitting(true);
 
-    const shipNum = `SHP-2026-${Math.floor(880 + Math.random() * 120)}`;
+    const shipNum = newShipment.shipmentNumber?.trim() || `SHP-2026-${Math.floor(880 + Math.random() * 120)}`;
     const payload = {
       shipmentNumber: shipNum,
       customer: newShipment.customer,
-      orderNumber: newShipment.orderNumber || `ORD-${Math.floor(88000 + Math.random() * 1000)}`,
+      customerName: newShipment.customer,
+      orderNumber: newShipment.orderNumber ? newShipment.orderNumber.trim() : `ORD-${Math.floor(88000 + Math.random() * 1000)}`,
       finishedGoods: newShipment.finishedGoods,
       batchLot: newShipment.batchLot,
       quantity: newShipment.quantity,
@@ -129,13 +184,13 @@ export function ShipmentOrders() {
 
     try {
       await warehouseService.createShipmentOrder(payload);
-      addToast(`Shipment order for "${payload.customer}" created in database!`, "success");
+      addToast(`Shipment order "${shipNum}" for "${payload.customer}" created in database!`, "success");
       setIsCreateModalOpen(false);
       setNewShipment(initialNewShipment);
       await fetchShipments();
     } catch (err) {
       console.error("Backend createShipmentOrder error:", err);
-      addToast(err?.response?.data?.message || "Failed to save shipment to database", "error");
+      addToast(err?.response?.data?.message || err.message || "Failed to save shipment to database", "error");
     } finally {
       setSubmitting(false);
     }
@@ -191,6 +246,123 @@ export function ShipmentOrders() {
     }
   };
 
+  // Execution Handlers (Developer 3 Scope)
+  const loadExecutionDetails = useCallback(async (shipmentId) => {
+    try {
+      setExecutionLoading(true);
+      const res = await warehouseService.getShipmentExecution(shipmentId);
+      const data = res?.data?.data || res?.data || res;
+      setExecutionData(data);
+      if (data?.shipment) {
+        setReadyTrailerNo(data.shipment.trailerNo || "");
+        setReadySealNo(data.shipment.sealNo || "");
+      }
+      if (data?.allocatedLots?.length > 0) {
+        const firstUnpicked = data.allocatedLots.find(l => (l.remainingToPick || 0) > 0) || data.allocatedLots[0];
+        setPickLotId(firstUnpicked.lotId);
+        setPickQty(firstUnpicked.remainingToPick > 0 ? String(firstUnpicked.remainingToPick) : String(firstUnpicked.allocatedQuantity || "0"));
+        setPickBinId(firstUnpicked.locationBinId || "");
+
+        const firstUnpacked = data.allocatedLots.find(l => (l.pickedQuantity - (l.packedQuantity || 0)) > 0) || data.allocatedLots[0];
+        setPackLotId(firstUnpacked.lotId);
+        const remPack = (firstUnpacked.pickedQuantity || 0) - (firstUnpacked.packedQuantity || 0);
+        setPackQty(remPack > 0 ? String(remPack) : "");
+        setPackPalletNo(`PLT-${Math.floor(1000 + Math.random() * 9000)}`);
+      }
+    } catch (err) {
+      console.error("Failed to load shipment execution data:", err);
+      addToast(err?.response?.data?.message || "Failed to load execution details", "error");
+    } finally {
+      setExecutionLoading(false);
+    }
+  }, [addToast]);
+
+  const openExecutionModal = (s) => {
+    setExecutionShipment(s);
+    setIsExecutionModalOpen(true);
+    setExecutionTab("pick");
+    loadExecutionDetails(s.id || s.shipmentNumber || s.orderNumber);
+  };
+
+  const handleExecutePick = async (e) => {
+    e.preventDefault();
+    if (!pickLotId || !pickQty || parseFloat(pickQty) <= 0) {
+      addToast("Please enter a valid pick quantity", "warning");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await warehouseService.executeShipmentPick({
+        shipmentId: executionShipment.id,
+        items: [
+          {
+            lotId: pickLotId,
+            quantity: parseFloat(pickQty),
+            binLocationId: pickBinId || undefined
+          }
+        ]
+      });
+      addToast(`Pick confirmed: ${pickQty} units picked successfully!`, "success");
+      await loadExecutionDetails(executionShipment.id);
+      await fetchShipments();
+    } catch (err) {
+      console.error("Pick execution error:", err);
+      addToast(err?.response?.data?.message || err.message || "Failed to execute pick", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExecutePack = async (e) => {
+    e.preventDefault();
+    if (!packLotId || !packQty || parseFloat(packQty) <= 0 || !packPalletNo.trim()) {
+      addToast("Please provide Pallet #, Lot, and valid quantity to pack", "warning");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await warehouseService.executeShipmentPack({
+        shipmentId: executionShipment.id,
+        packages: [
+          {
+            palletNo: packPalletNo.trim(),
+            packageType: packPackageType,
+            lotId: packLotId,
+            quantity: parseFloat(packQty)
+          }
+        ]
+      });
+      addToast(`Pallet ${packPalletNo} packed: ${packQty} units packed!`, "success");
+      setPackPalletNo(`PLT-${Math.floor(1000 + Math.random() * 9000)}`);
+      await loadExecutionDetails(executionShipment.id);
+      await fetchShipments();
+    } catch (err) {
+      console.error("Pack execution error:", err);
+      addToast(err?.response?.data?.message || err.message || "Failed to execute pack", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleExecuteReady = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await warehouseService.executeShipmentReady(executionShipment.id, {
+        trailerNo: readyTrailerNo,
+        sealNo: readySealNo
+      });
+      addToast(`Shipment ${executionShipment.shipmentNumber || executionShipment.id} is now Ready to Ship!`, "success");
+      await loadExecutionDetails(executionShipment.id);
+      await fetchShipments();
+    } catch (err) {
+      console.error("Ready for dispatch error:", err);
+      addToast(err?.response?.data?.message || err.message || "Failed to stage shipment", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const getStatusBadge = (status) => {
     switch (status) {
       case "Delivered":
@@ -199,6 +371,15 @@ export function ShipmentOrders() {
         return <Badge variant="blue" dot>Dispatched</Badge>;
       case "In Transit":
         return <Badge variant="cyan" dot>In Transit</Badge>;
+      case "Ready to Ship":
+      case "Staged":
+        return <Badge variant="emerald" dot>Ready to Ship</Badge>;
+      case "Packed":
+        return <Badge variant="purple" dot>Packed</Badge>;
+      case "Picked":
+        return <Badge variant="indigo" dot>Picked</Badge>;
+      case "Allocated":
+        return <Badge variant="amber" dot>Allocated</Badge>;
       case "Loading Complete":
         return <Badge variant="amber" dot>Loading Complete</Badge>;
       case "Scheduled":
@@ -478,6 +659,17 @@ export function ShipmentOrders() {
 
                     <td style={{ whiteSpace: "nowrap", textAlign: "center" }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={Boxes}
+                          onClick={() => openExecutionModal(s)}
+                          style={{ fontSize: "11px", padding: "4px 8px", color: "#8C5B23", borderColor: "#D4A373", fontWeight: 700, backgroundColor: "rgba(140, 91, 35, 0.05)" }}
+                          title="Open Pick / Pack / Ship Execution Console"
+                        >
+                          Pick / Pack
+                        </Button>
+
                         <Button
                           variant="secondary"
                           size="sm"
@@ -1092,6 +1284,654 @@ export function ShipmentOrders() {
                   Close
                 </Button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PICK / PACK / SHIP EXECUTION CONSOLE MODAL (DEVELOPER 3 SCOPE) */}
+      {isExecutionModalOpen && executionShipment && (
+        <div className="modal-backdrop" onClick={() => !submitting && setIsExecutionModalOpen(false)}>
+          <div
+            className="modal-content"
+            style={{
+              maxWidth: "880px",
+              width: "95%",
+              margin: "16px",
+              borderRadius: "14px",
+              maxHeight: "90vh",
+              display: "flex",
+              flexDirection: "column"
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: "16px 20px",
+                borderBottom: "1px solid var(--border-subtle)",
+                backgroundColor: "var(--bg-card-subtle)"
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <div
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "8px",
+                    backgroundColor: "rgba(140, 91, 35, 0.12)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#8C5B23"
+                  }}
+                >
+                  <Boxes size={20} />
+                </div>
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <h2 style={{ fontSize: "17px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                      Pick / Pack / Ship Console: {executionShipment.shipmentNumber || executionShipment.id}
+                    </h2>
+                    {getStatusBadge(executionData?.shipment?.status || executionShipment.status)}
+                  </div>
+                  <span style={{ fontSize: "11.5px", color: "var(--text-muted)" }}>
+                    Customer: <strong>{executionData?.shipment?.customer || executionShipment.customer}</strong> • Order Ref: <strong>{executionData?.shipment?.orderNumber || executionShipment.orderNumber}</strong> • Carrier: {executionData?.shipment?.carrier || executionShipment.carrier}
+                  </span>
+                </div>
+              </div>
+              <button
+                onClick={() => !submitting && setIsExecutionModalOpen(false)}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: "4px" }}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div style={{ padding: "18px 20px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "16px" }}>
+              {executionLoading ? (
+                <div style={{ textAlign: "center", padding: "40px", color: "var(--text-secondary)" }}>
+                  <RefreshCw className="animate-spin" size={24} color="#8C5B23" style={{ margin: "0 auto 10px auto" }} />
+                  <div>Loading real-time allocation and pick/pack execution records...</div>
+                </div>
+              ) : (
+                <>
+                  {/* Progress & KPI Ribbon */}
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                      gap: "10px",
+                      backgroundColor: "var(--bg-card-subtle)",
+                      padding: "12px 14px",
+                      borderRadius: "10px",
+                      border: "1px solid var(--border-subtle)"
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Total Allocated</div>
+                      <div style={{ fontSize: "16px", fontWeight: 800, color: "#8C5B23" }}>
+                        {executionData?.summary?.totalAllocated || 0} Units
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Picked FG</div>
+                      <div style={{ fontSize: "16px", fontWeight: 800, color: "#2563EB" }}>
+                        {executionData?.summary?.totalPicked || 0} Units
+                        <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginLeft: "4px" }}>
+                          ({executionData?.summary?.totalAllocated > 0 ? Math.round(((executionData?.summary?.totalPicked || 0) / executionData?.summary?.totalAllocated) * 100) : 0}%)
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Packed Pallets</div>
+                      <div style={{ fontSize: "16px", fontWeight: 800, color: "#7C3AED" }}>
+                        {executionData?.summary?.totalPacked || 0} Units
+                        <span style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-muted)", marginLeft: "4px" }}>
+                          ({executionData?.summary?.packedPackagesCount || 0} pkgs)
+                        </span>
+                      </div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Dispatch Readiness</div>
+                      <div style={{ fontSize: "13px", fontWeight: 700, color: executionData?.summary?.isReadyForDispatch ? "#059669" : "#D97706", display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
+                        {executionData?.summary?.isReadyForDispatch ? <CheckCircle2 size={14} /> : <Clock size={14} />}
+                        {executionData?.summary?.isReadyForDispatch ? "Ready for Carrier" : "Execution In Progress"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Navigation Tabs */}
+                  <div style={{ display: "flex", gap: "8px", borderBottom: "1px solid var(--border-subtle)", paddingBottom: "8px" }}>
+                    <button
+                      type="button"
+                      onClick={() => setExecutionTab("pick")}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        border: "none",
+                        fontSize: "12.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        backgroundColor: executionTab === "pick" ? "#8C5B23" : "transparent",
+                        color: executionTab === "pick" ? "#FFFFFF" : "var(--text-secondary)"
+                      }}
+                    >
+                      <CheckSquare size={14} />
+                      1. Pick Execution
+                      {executionData?.allocatedLots?.some((l) => (l.remainingToPick || 0) > 0) && (
+                        <span style={{ backgroundColor: executionTab === "pick" ? "rgba(255,255,255,0.3)" : "rgba(140,91,35,0.15)", padding: "1px 6px", borderRadius: "10px", fontSize: "10.5px" }}>
+                          Active
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExecutionTab("pack")}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        border: "none",
+                        fontSize: "12.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        backgroundColor: executionTab === "pack" ? "#8C5B23" : "transparent",
+                        color: executionTab === "pack" ? "#FFFFFF" : "var(--text-secondary)"
+                      }}
+                    >
+                      <Layers size={14} />
+                      2. Pallet Packing
+                      {(executionData?.summary?.totalPicked || 0) > (executionData?.summary?.totalPacked || 0) && (
+                        <span style={{ backgroundColor: executionTab === "pack" ? "rgba(255,255,255,0.3)" : "rgba(124,58,237,0.15)", padding: "1px 6px", borderRadius: "10px", fontSize: "10.5px" }}>
+                          Ready
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setExecutionTab("ready")}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        border: "none",
+                        fontSize: "12.5px",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        backgroundColor: executionTab === "ready" ? "#8C5B23" : "transparent",
+                        color: executionTab === "ready" ? "#FFFFFF" : "var(--text-secondary)"
+                      }}
+                    >
+                      <ShieldCheck size={14} />
+                      3. Stage & Dispatch Readiness
+                    </button>
+                  </div>
+
+                  {/* TAB 1: PICK EXECUTION */}
+                  {executionTab === "pick" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      <div>
+                        <h3 style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 6px 0" }}>
+                          Allocated Finished Goods Lots for Picking
+                        </h3>
+                        <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>
+                          Pick items from warehouse bin locations up to the FEFO allocated reservation quantity.
+                        </p>
+                      </div>
+
+                      {/* Allocated Lots Table */}
+                      <div style={{ overflowX: "auto", border: "1px solid var(--border-subtle)", borderRadius: "8px" }}>
+                        <table className="data-table" style={{ width: "100%", fontSize: "12px" }}>
+                          <thead>
+                            <tr>
+                              <th>Lot Number</th>
+                              <th>Item / SKU</th>
+                              <th>Bin Location</th>
+                              <th>Expiry Date</th>
+                              <th>Allocated</th>
+                              <th>Picked</th>
+                              <th>Remaining</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {executionData?.allocatedLots?.length === 0 ? (
+                              <tr>
+                                <td colSpan={8} style={{ textAlign: "center", padding: "16px", color: "var(--text-secondary)" }}>
+                                  No FEFO lot reservations found for this shipment order.
+                                </td>
+                              </tr>
+                            ) : (
+                              executionData?.allocatedLots?.map((lot) => (
+                                <tr key={lot.lotId} style={{ backgroundColor: lot.remainingToPick === 0 ? "rgba(16, 185, 129, 0.04)" : "transparent" }}>
+                                  <td>
+                                    <strong style={{ fontFamily: "var(--font-mono)", color: "#0284C7" }}>{lot.lotNumber}</strong>
+                                  </td>
+                                  <td>{lot.skuCode || lot.productName || "Finished Good"}</td>
+                                  <td>
+                                    <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
+                                      {lot.binCode || lot.locationName || "Default Bin"}
+                                    </span>
+                                  </td>
+                                  <td>{lot.expiryDate ? new Date(lot.expiryDate).toLocaleDateString() : "N/A"}</td>
+                                  <td>
+                                    <strong>{lot.allocatedQuantity} {lot.uom || "units"}</strong>
+                                  </td>
+                                  <td style={{ color: "#2563EB", fontWeight: 700 }}>
+                                    {lot.pickedQuantity || 0}
+                                  </td>
+                                  <td style={{ color: (lot.remainingToPick || 0) > 0 ? "#DC2626" : "#059669", fontWeight: 700 }}>
+                                    {lot.remainingToPick || 0}
+                                  </td>
+                                  <td>
+                                    <Badge variant={lot.status === "PICKED" ? "emerald" : lot.status === "PARTIALLY_PICKED" ? "blue" : "amber"}>
+                                      {lot.status}
+                                    </Badge>
+                                  </td>
+                                </tr>
+                              ))
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Pick Confirmation Form */}
+                      <form
+                        onSubmit={handleExecutePick}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "12px",
+                          backgroundColor: "var(--bg-card-subtle)",
+                          padding: "14px",
+                          borderRadius: "8px",
+                          border: "1px solid var(--border-subtle)"
+                        }}
+                      >
+                        <h4 style={{ fontSize: "13px", fontWeight: 700, margin: 0, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <CheckSquare size={15} color="#8C5B23" />
+                          Confirm Physical Lot Pick
+                        </h4>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px" }}>
+                          <div>
+                            <label className="form-label">Select Allocated Lot *</label>
+                            <select
+                              className="form-select"
+                              value={pickLotId}
+                              onChange={(e) => {
+                                const lId = e.target.value;
+                                setPickLotId(lId);
+                                const found = executionData?.allocatedLots?.find((l) => l.lotId === lId);
+                                if (found) {
+                                  setPickQty(found.remainingToPick > 0 ? String(found.remainingToPick) : String(found.allocatedQuantity));
+                                  setPickBinId(found.locationBinId || "");
+                                }
+                              }}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            >
+                              {executionData?.allocatedLots?.map((l) => (
+                                <option key={l.lotId} value={l.lotId}>
+                                  {l.lotNumber} (Rem: {l.remainingToPick} {l.uom || "units"})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="form-label">Quantity to Pick *</label>
+                            <input
+                              type="number"
+                              step="any"
+                              required
+                              className="form-input"
+                              placeholder="e.g. 100"
+                              value={pickQty}
+                              onChange={(e) => setPickQty(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="form-label">Warehouse Bin Location</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. BIN-FG-A1"
+                              value={pickBinId}
+                              onChange={(e) => setPickBinId(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "4px" }}>
+                          <Button
+                            variant="primary"
+                            type="submit"
+                            icon={CheckSquare}
+                            disabled={submitting || !pickLotId}
+                            style={{ backgroundColor: "#8C5B23", borderColor: "#8C5B23" }}
+                          >
+                            {submitting ? "Confirming Pick..." : "Confirm Pick in Database"}
+                          </Button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+
+                  {/* TAB 2: PALLET PACKING */}
+                  {executionTab === "pack" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      <div>
+                        <h3 style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 6px 0" }}>
+                          Package & Palletize Picked Finished Goods
+                        </h3>
+                        <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>
+                          Pack picked items into GS1-standard handling units / pallets with end-to-end traceability.
+                        </p>
+                      </div>
+
+                      {/* Pallet Pack Form */}
+                      <form
+                        onSubmit={handleExecutePack}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "12px",
+                          backgroundColor: "var(--bg-card-subtle)",
+                          padding: "14px",
+                          borderRadius: "8px",
+                          border: "1px solid var(--border-subtle)"
+                        }}
+                      >
+                        <h4 style={{ fontSize: "13px", fontWeight: 700, margin: 0, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <Layers size={15} color="#8C5B23" />
+                          Pack Picked Goods into Handling Pallet
+                        </h4>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "10px" }}>
+                          <div>
+                            <label className="form-label">Pallet / Handling Unit # *</label>
+                            <input
+                              type="text"
+                              required
+                              placeholder="e.g. PLT-8821"
+                              className="form-input"
+                              value={packPalletNo}
+                              onChange={(e) => setPackPalletNo(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="form-label">Package Type *</label>
+                            <select
+                              className="form-select"
+                              value={packPackageType}
+                              onChange={(e) => setPackPackageType(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            >
+                              <option value="Standard Pallet 48x40">Standard Pallet 48x40</option>
+                              <option value="Euro Pallet (1200x800)">Euro Pallet (1200x800)</option>
+                              <option value="Corrugated Master Box">Corrugated Master Box</option>
+                              <option value="Refrigerated Insulated Bin">Refrigerated Insulated Bin</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="form-label">Select Picked Lot *</label>
+                            <select
+                              className="form-select"
+                              value={packLotId}
+                              onChange={(e) => {
+                                const lId = e.target.value;
+                                setPackLotId(lId);
+                                const found = executionData?.allocatedLots?.find((l) => l.lotId === lId);
+                                if (found) {
+                                  const rem = (found.pickedQuantity || 0) - (found.packedQuantity || 0);
+                                  setPackQty(rem > 0 ? String(rem) : "");
+                                }
+                              }}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            >
+                              {executionData?.allocatedLots?.map((l) => (
+                                <option key={l.lotId} value={l.lotId}>
+                                  {l.lotNumber} (Picked: {l.pickedQuantity || 0}, Unpacked: {Math.max(0, (l.pickedQuantity || 0) - (l.packedQuantity || 0))})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="form-label">Quantity to Pack *</label>
+                            <input
+                              type="number"
+                              step="any"
+                              required
+                              className="form-input"
+                              placeholder="e.g. 50"
+                              value={packQty}
+                              onChange={(e) => setPackQty(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "4px" }}>
+                          <Button
+                            variant="primary"
+                            type="submit"
+                            icon={Layers}
+                            disabled={submitting || !packLotId}
+                            style={{ backgroundColor: "#7C3AED", borderColor: "#7C3AED" }}
+                          >
+                            {submitting ? "Packing Handling Unit..." : "Pack into Pallet"}
+                          </Button>
+                        </div>
+                      </form>
+
+                      {/* Packed Packages List */}
+                      <div>
+                        <h4 style={{ fontSize: "13px", fontWeight: 700, margin: "10px 0 6px 0", color: "var(--text-primary)" }}>
+                          Handling Packages & Pallets Staged
+                        </h4>
+                        <div style={{ overflowX: "auto", border: "1px solid var(--border-subtle)", borderRadius: "8px" }}>
+                          <table className="data-table" style={{ width: "100%", fontSize: "12px" }}>
+                            <thead>
+                              <tr>
+                                <th>Package ID</th>
+                                <th>Pallet #</th>
+                                <th>Package Type</th>
+                                <th>Lot Number</th>
+                                <th>Packed Qty</th>
+                                <th>Packed At</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {!executionData?.packedPackages || executionData.packedPackages.length === 0 ? (
+                                <tr>
+                                  <td colSpan={6} style={{ textAlign: "center", padding: "16px", color: "var(--text-secondary)" }}>
+                                    No handling packages packed yet.
+                                  </td>
+                                </tr>
+                              ) : (
+                                executionData.packedPackages.map((pkg, idx) => (
+                                  <tr key={pkg.packageId || idx}>
+                                    <td style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>{pkg.packageId}</td>
+                                    <td>
+                                      <strong style={{ color: "#7C3AED" }}>{pkg.palletNo}</strong>
+                                    </td>
+                                    <td>{pkg.packageType}</td>
+                                    <td style={{ fontFamily: "var(--font-mono)", color: "#0284C7" }}>{pkg.lotNumber}</td>
+                                    <td>
+                                      <strong>{pkg.packedQuantity} units</strong>
+                                    </td>
+                                    <td>{pkg.packedAt ? new Date(pkg.packedAt).toLocaleString() : "Just now"}</td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 3: STAGE & DISPATCH READINESS */}
+                  {executionTab === "ready" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                      <div>
+                        <h3 style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", margin: "0 0 6px 0" }}>
+                          Trailer Staging & Dispatch Readiness Verification
+                        </h3>
+                        <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>
+                          Verify picking and palletizing completion, assign trailer and security seal, and mark shipment Ready for Dispatch.
+                        </p>
+                      </div>
+
+                      {/* Checklist Cards */}
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
+                        <div
+                          style={{
+                            padding: "14px",
+                            borderRadius: "8px",
+                            border: `1px solid ${executionData?.summary?.totalPicked >= executionData?.summary?.totalAllocated && executionData?.summary?.totalAllocated > 0 ? "#10B981" : "#E5E7EB"}`,
+                            backgroundColor: executionData?.summary?.totalPicked >= executionData?.summary?.totalAllocated && executionData?.summary?.totalAllocated > 0 ? "rgba(16, 185, 129, 0.05)" : "var(--bg-card-subtle)"
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, fontSize: "13px", color: executionData?.summary?.totalPicked >= executionData?.summary?.totalAllocated && executionData?.summary?.totalAllocated > 0 ? "#059669" : "var(--text-primary)" }}>
+                            <CheckCircle2 size={16} />
+                            Picking Completion
+                          </div>
+                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                            {executionData?.summary?.totalPicked || 0} of {executionData?.summary?.totalAllocated || 0} units picked from bins.
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            padding: "14px",
+                            borderRadius: "8px",
+                            border: `1px solid ${executionData?.summary?.totalPacked >= executionData?.summary?.totalPicked && executionData?.summary?.totalPicked > 0 ? "#10B981" : "#E5E7EB"}`,
+                            backgroundColor: executionData?.summary?.totalPacked >= executionData?.summary?.totalPicked && executionData?.summary?.totalPicked > 0 ? "rgba(16, 185, 129, 0.05)" : "var(--bg-card-subtle)"
+                          }}
+                        >
+                          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, fontSize: "13px", color: executionData?.summary?.totalPacked >= executionData?.summary?.totalPicked && executionData?.summary?.totalPicked > 0 ? "#059669" : "var(--text-primary)" }}>
+                            <CheckCircle2 size={16} />
+                            Palletizing Completion
+                          </div>
+                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                            {executionData?.summary?.totalPacked || 0} units staged across {executionData?.summary?.packedPackagesCount || 0} pallets.
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Readiness Form */}
+                      <form
+                        onSubmit={handleExecuteReady}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "12px",
+                          backgroundColor: "var(--bg-card-subtle)",
+                          padding: "14px",
+                          borderRadius: "8px",
+                          border: "1px solid var(--border-subtle)"
+                        }}
+                      >
+                        <h4 style={{ fontSize: "13px", fontWeight: 700, margin: 0, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px" }}>
+                          <ShieldCheck size={15} color="#059669" />
+                          Set Trailer & Security Seal Information
+                        </h4>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px" }}>
+                          <div>
+                            <label className="form-label">Trailer / Vehicle #</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. TR-5510"
+                              value={readyTrailerNo}
+                              onChange={(e) => setReadyTrailerNo(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+
+                          <div>
+                            <label className="form-label">Security Seal #</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              placeholder="e.g. SL-99410"
+                              value={readySealNo}
+                              onChange={(e) => setReadySealNo(e.target.value)}
+                              style={{ backgroundColor: "#FFFFFF" }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Informational Alert */}
+                        <div
+                          style={{
+                            backgroundColor: "rgba(14, 165, 233, 0.08)",
+                            border: "1px solid rgba(14, 165, 233, 0.2)",
+                            borderRadius: "8px",
+                            padding: "10px 12px",
+                            fontSize: "12px",
+                            color: "#0369A1",
+                            lineHeight: 1.4
+                          }}
+                        >
+                          <strong>Developer 3 Scope Note:</strong> Marking as <em>Ready to Ship</em> updates staging and trailer seal status in PostgreSQL. Physical Finished Goods inventory deduction and Customer Order fulfillment remain intact and are executed upon Final Carrier Dispatch (Task #9).
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "4px" }}>
+                          <Button
+                            variant="primary"
+                            type="submit"
+                            icon={ShieldCheck}
+                            disabled={submitting}
+                            style={{ backgroundColor: "#059669", borderColor: "#059669" }}
+                          >
+                            {submitting ? "Staging Shipment..." : "Mark Ready for Dispatch (Staged)"}
+                          </Button>
+                        </div>
+                      </form>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: "10px",
+                padding: "12px 20px",
+                borderTop: "1px solid var(--border-subtle)",
+                backgroundColor: "var(--bg-card-subtle)"
+              }}
+            >
+              <Button variant="secondary" onClick={() => setIsExecutionModalOpen(false)}>
+                Close Console
+              </Button>
             </div>
           </div>
         </div>

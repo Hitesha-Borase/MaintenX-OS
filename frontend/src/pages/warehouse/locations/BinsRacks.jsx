@@ -105,13 +105,27 @@ export function BinsRacks() {
     addToast("Reset: Staged lots reloaded to inbound queue for demo testing.", "info");
   };
 
-  // Bin list options grouped by storage zone
-  const availableBins = [
-    { zone: "Cold Storage Zone A (+4°C)", bins: ["Cold Storage Zone A - Rack R04-B2", "Cold Storage Zone A - Rack R02-A1", "Cold Storage Zone A - Rack R06-C3"] },
-    { zone: "Ambient Raw Storage Bay 2 (21°C)", bins: ["Ambient Storage Bay 2 - Bin G-12", "Ambient Storage Bay 2 - Bin TOTE-03", "Ambient Storage Bay 2 - Rack B-04"] },
-    { zone: "Packaging High-Bay 3 (Ambient Dry)", bins: ["Packaging High-Bay 3 - Racks P01-P06", "Packaging High-Bay 3 - Rack P04-A1", "Packaging High-Bay 3 - Rack P08-C2"] },
-    { zone: "Specialty Flavor & Ingredient Vault", bins: ["Specialty Vault - Rack FV-01-B2", "Specialty Vault - Bin S-09"] }
-  ];
+  // Bin list options dynamically grouped by storage zone from PostgreSQL
+  const availableBins = React.useMemo(() => {
+    if (backendBinsData?.bins && backendBinsData.bins.length > 0) {
+      const zoneMap = {};
+      backendBinsData.bins.forEach((b) => {
+        const zoneName = b.zone ? `${b.zone} Storage` : "General Storage";
+        if (!zoneMap[zoneName]) zoneMap[zoneName] = [];
+        zoneMap[zoneName].push(b.binCode || b.location);
+      });
+      return Object.entries(zoneMap).map(([zone, bins]) => ({ zone, bins }));
+    }
+    return [
+      { zone: "Cold Storage (≤ 4°C)", bins: ["COLD-BAY-02", "FREEZER-01"] },
+      { zone: "Staging Area", bins: ["STAGING-OUT-01"] }
+    ];
+  }, [backendBinsData]);
+
+  const totalSlots = backendBinsData?.metrics?.totalWarehouseBins || `${backendBinsData?.bins?.length || 3} Slots`;
+  const globalOccupancy = backendBinsData?.metrics?.globalRackOccupancy || backendBinsData?.metrics?.overallUtilization || "33.3%";
+  const emptySlotsCount = backendBinsData?.metrics?.availableEmptyBins ?? (backendBinsData?.bins?.filter(b => !b.isOccupied).length || 2);
+  const coldTempSla = backendBinsData?.metrics?.coldZoneTempSla || "3.4°C Stable";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "100%", fontFamily: "var(--font-sans, system-ui, sans-serif)" }}>
@@ -123,7 +137,7 @@ export function BinsRacks() {
               Warehouse • Slotting & Location Management
             </span>
             <span style={{ fontSize: "11px", fontWeight: 750, color: "#059669", background: "rgba(5, 150, 105, 0.1)", padding: "2px 8px", borderRadius: "12px" }}>
-              Capacity Validated
+              PostgreSQL Connected
             </span>
           </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
@@ -187,8 +201,8 @@ export function BinsRacks() {
               <Warehouse size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>2,150 <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Slots</span></div>
-          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>Across 5 Dedicated Plant Zones</div>
+          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalSlots}</div>
+          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>{emptySlotsCount} Bins Available</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -198,8 +212,8 @@ export function BinsRacks() {
               <TrendingUp size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>76.7% <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Occupied</span></div>
-          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>500 Slots Currently Free</div>
+          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{globalOccupancy}</div>
+          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>Active Warehouse Capacity</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -215,13 +229,13 @@ export function BinsRacks() {
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>COLD STORAGE ZONE A</span>
+            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>COLD STORAGE TEMPERATURE</span>
             <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "rgba(14, 165, 233, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#0284c7" }}>
               <Thermometer size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>71.0% <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Capacity</span></div>
-          <div style={{ fontSize: "11px", color: "#0284c7", fontWeight: 700, marginTop: "4px" }}>58 Cold Bins Available (3.8°C)</div>
+          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{coldTempSla}</div>
+          <div style={{ fontSize: "11px", color: "#0284c7", fontWeight: 700, marginTop: "4px" }}>Target ≤ 4.0°C (Meat & Poultry)</div>
         </div>
       </div>
 

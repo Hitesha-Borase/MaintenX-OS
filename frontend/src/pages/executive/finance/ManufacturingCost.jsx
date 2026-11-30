@@ -8,22 +8,18 @@ import { executiveService } from "../../../services/executiveService";
 
 export function ManufacturingCost() {
   const { addToast } = useApp();
-  const [selectedBatch, setSelectedBatch] = useState("BAT-2026-0890");
-  const [batchOptions, setBatchOptions] = useState([
-    { id: "BAT-2026-0890", name: "BAT-2026-0890 (Organic Apple Juice 1L)" },
-    { id: "BAT-2026-0891", name: "BAT-2026-0891 (Organic Apple Juice 500ML)" },
-    { id: "BAT-2026-0888", name: "BAT-2026-0888 (Organic Orange Juice 1L)" }
-  ]);
+  const [selectedBatch, setSelectedBatch] = useState("");
+  const [batchOptions, setBatchOptions] = useState([]);
 
   const [current, setCurrent] = useState({
-    material: "$18,500",
-    packaging: "$4,200",
-    labour: "$6,800",
-    machineTime: "$3,400",
-    overhead: "$2,100",
-    total: "$35,000",
-    standard: "$33,500",
-    variance: "+$1,500"
+    material: "$0.00",
+    packaging: "$0.00",
+    labour: "$0.00",
+    machineTime: "$0.00",
+    overhead: "$0.00",
+    total: "$0.00",
+    standard: "$0.00",
+    variance: "$0.00"
   });
   const [breakdown, setBreakdown] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +32,9 @@ export function ManufacturingCost() {
         if (res && res.data) {
           if (res.data.batches && res.data.batches.length > 0) {
             setBatchOptions(res.data.batches);
+            if (!selectedBatch || !res.data.batches.some(b => b.id === selectedBatch)) {
+              setSelectedBatch(res.data.batches[0].id);
+            }
           }
           if (res.data.current) {
             setCurrent(res.data.current);
@@ -106,13 +105,13 @@ export function ManufacturingCost() {
           </Button>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {[
+          {(breakdown && breakdown.length > 0 ? breakdown : [
             { label: "Raw Materials", value: current.material, desc: "Ingredients, base liquids, flavorings" },
             { label: "Packaging Materials", value: current.packaging, desc: "Bottles, labels, caps, shrink-wrap" },
             { label: "Direct Labour Cost", value: current.labour, desc: "Operator & line lead wages per runtime hr" },
             { label: "Machine Time / Utilities", value: current.machineTime, desc: "Kilowatt hour energy & tooling usage cost" },
             { label: "Overhead Contribution", value: current.overhead, desc: "Facility lease, supervisor allocations" }
-          ].map((item, idx) => (
+          ]).map((item, idx) => (
             <div key={idx} style={{ padding: "12px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
                 <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>{item.label}</span>

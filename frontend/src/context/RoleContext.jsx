@@ -295,19 +295,7 @@ export const NAVIGATION_CONFIG = {
   ],
   warehouse: [
     { label: "Dashboard", path: "/warehouse/dashboard", icon: "LayoutDashboard" },
-    {
-      group: "Move",
-      items: [
-        { label: "Purchasing", path: "/warehouse/purchasing", icon: "ShoppingBag" },
-        { label: "Supplier Management", path: "/warehouse/suppliers", icon: "Building2" },
-        { label: "Inventory", path: "/warehouse/inventory", icon: "Package" },
-        { label: "Warehouse", path: "/warehouse/locations/list", icon: "Factory" },
-        { label: "WMS", path: "/warehouse/wms", icon: "Boxes" },
-        { label: "Batch/Lot Traceability", path: "/warehouse/traceability", icon: "SearchCode" },
-        { label: "Finished Goods", path: "/warehouse/inventory/finished-goods", icon: "ShoppingBag" },
-        { label: "Shipping", path: "/warehouse/shipping/orders", icon: "Truck" }
-      ]
-    },
+    { label: "WMS Operations", path: "/warehouse/wms", icon: "Boxes" },
     {
       group: "Purchasing",
       items: [

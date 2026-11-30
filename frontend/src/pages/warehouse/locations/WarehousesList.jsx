@@ -23,147 +23,21 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useApp } from "../../../context/AppContext";
 import warehouseService from "../../../services/warehouseService";
 
-const INITIAL_WAREHOUSE_LOCATIONS = [
-  {
-    id: "LOC-WH1-ZA-R04-B1",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone A (Cold Storage +4°C)",
-    rack: "Rack R04",
-    location: "Bin R04-B1",
-    fullHierarchy: "WH-01 > Zone A > Rack R04 > Bin B1",
-    capacityPallets: 40,
-    occupiedPallets: 36,
-    material: "Valencia Organic Orange Juice Concentrate 65° Brix",
-    materialCode: "RM-ORG-CONC",
-    batchLot: "LOT-RM-ORG-4402",
-    quantity: "3,800 kg",
-    status: "Near Capacity",
-    temp: "3.4°C"
-  },
-  {
-    id: "LOC-WH1-ZA-R04-B2",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone A (Cold Storage +4°C)",
-    rack: "Rack R04",
-    location: "Bin R04-B2",
-    fullHierarchy: "WH-01 > Zone A > Rack R04 > Bin B2",
-    capacityPallets: 40,
-    occupiedPallets: 28,
-    material: "Natural Blood Orange & Mandarin Terpene Emulsion",
-    materialCode: "RM-NAT-FLV",
-    batchLot: "LOT-RM-FLV-0312",
-    quantity: "160 kg",
-    status: "Optimal",
-    temp: "3.8°C"
-  },
-  {
-    id: "LOC-WH1-ZB-R02-G12",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone B (Ambient Raw)",
-    rack: "Rack R02",
-    location: "Bin G-12",
-    fullHierarchy: "WH-01 > Zone B > Rack R02 > Bin G-12",
-    capacityPallets: 60,
-    occupiedPallets: 45,
-    material: "Organic Ginger Root Extract Fluid 20:1",
-    materialCode: "RM-GNG-EXT",
-    batchLot: "LOT-RM-GNG-0092",
-    quantity: "120 kg",
-    status: "Optimal",
-    temp: "21.2°C"
-  },
-  {
-    id: "LOC-WH1-ZB-R03-G04",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone B (Ambient Raw)",
-    rack: "Rack R03",
-    location: "Bin G-04",
-    fullHierarchy: "WH-01 > Zone B > Rack R03 > Bin G-04",
-    capacityPallets: 50,
-    occupiedPallets: 48,
-    material: "Non-GMO Liquid Cane Sugar 67.5° Brix",
-    materialCode: "RM-SWT-SUCR",
-    batchLot: "LOT-RM-SGR-1108",
-    quantity: "4,800 L",
-    status: "Near Capacity",
-    temp: "21.0°C"
-  },
-  {
-    id: "LOC-WH1-ZC-R01-P02",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone C (Packaging High-Bay)",
-    rack: "Rack P01",
-    location: "Bin P01-A",
-    fullHierarchy: "WH-01 > Zone C > Rack P01 > Bin P01-A",
-    capacityPallets: 100,
-    occupiedPallets: 85,
-    material: "330ml Sleek Aluminum Cans w/ Matte Varnish",
-    materialCode: "PKG-CAN-330",
-    batchLot: "LOT-PKG-CAN-9140",
-    quantity: "120,000 cans",
-    status: "Optimal",
-    temp: "22.5°C"
-  },
-  {
-    id: "LOC-WH1-ZC-R02-P05",
-    warehouse: "Main Plant WH-01",
-    zone: "Zone C (Packaging High-Bay)",
-    rack: "Rack P02",
-    location: "Bin P02-B",
-    fullHierarchy: "WH-01 > Zone C > Rack P02 > Bin P02-B",
-    capacityPallets: 80,
-    occupiedPallets: 40,
-    material: "24-Pack Kraft Corrugated Master Shipping Trays",
-    materialCode: "PKG-CRTN-24",
-    batchLot: "LOT-PKG-BX-5520",
-    quantity: "6,500 trays",
-    status: "Optimal",
-    temp: "22.0°C"
-  },
-  {
-    id: "LOC-WH2-ZD-R01-FG44",
-    warehouse: "Distribution Center WH-02",
-    zone: "Zone D (Finished Goods Log Bay)",
-    rack: "High-Bay Rack 01",
-    location: "Bin FG-44",
-    fullHierarchy: "WH-02 > Zone D > High-Bay 01 > Bin FG-44",
-    capacityPallets: 120,
-    occupiedPallets: 95,
-    material: "Sparkling Yuzu Sparkling Tea 330ml Can",
-    materialCode: "SKU-CAN-330ML-LEM",
-    batchLot: "LOT-FG-2026-0885",
-    quantity: "36,000 cans",
-    status: "Optimal",
-    temp: "18.5°C"
-  },
-  {
-    id: "LOC-WH2-ZD-R02-FG48",
-    warehouse: "Distribution Center WH-02",
-    zone: "Zone D (Finished Goods Log Bay)",
-    rack: "High-Bay Rack 02",
-    location: "Bin FG-48",
-    fullHierarchy: "WH-02 > Zone D > High-Bay 02 > Bin FG-48",
-    capacityPallets: 120,
-    occupiedPallets: 0,
-    material: "Unoccupied Available Staging Bay",
-    materialCode: "BIN-EMPTY",
-    batchLot: "N/A",
-    quantity: "0 units",
-    status: "Available",
-    temp: "18.5°C"
-  }
-];
-
 export function WarehousesList() {
   const { addToast } = useApp();
 
   const [locations, setLocations] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedWarehouse, setSelectedWarehouse] = useState("ALL");
   const [selectedZone, setSelectedZone] = useState("ALL");
 
   // Fetch live locations from PostgreSQL via Fastify Backend
   const fetchLocations = async () => {
+    setLoading(true);
+    setError(null);
     try {
       const res = await warehouseService.getLocationsList();
       const data = res?.data || res;
@@ -172,9 +46,17 @@ export function WarehousesList() {
       } else {
         setLocations([]);
       }
+      if (data && Array.isArray(data.warehouses)) {
+        setWarehouses(data.warehouses);
+      } else {
+        setWarehouses([]);
+      }
     } catch (err) {
-      console.warn("Backend location list fallback:", err.message);
+      console.error("Backend location list error:", err);
+      setError(err.response?.data?.message || err.message || "Failed to load warehouse locations");
       setLocations([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -191,9 +73,10 @@ export function WarehousesList() {
   // Add / Register Location Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newLocation, setNewLocation] = useState({
-    warehouse: "Main Plant WH-01",
-    zone: "Zone A (Cold Storage +4°C)",
-    rack: "Rack R05",
+    warehouseId: "",
+    warehouse: "",
+    zone: "COLD_CHAIN",
+    rack: "01",
     location: "",
     capacityPallets: 40,
     occupiedPallets: 0,
@@ -211,18 +94,24 @@ export function WarehousesList() {
   const handleAddLocation = async (e) => {
     e.preventDefault();
     if (!newLocation.location.trim()) {
-      addToast("Please provide bin location code (e.g. Bin R05-A1)", "warning");
+      addToast("Please provide bin location code (e.g. COLD-BAY-03)", "warning");
       return;
     }
     try {
-      await warehouseService.createLocation(newLocation);
+      await warehouseService.createLocation({
+        ...newLocation,
+        warehouseId: newLocation.warehouseId || warehouses[0]?.id,
+        binCode: newLocation.location.trim(),
+        location: newLocation.location.trim(),
+      });
       await fetchLocations();
-      addToast(`Storage location ${newLocation.location} registered in database!`, "success");
+      addToast(`Storage location ${newLocation.location} registered in PostgreSQL database!`, "success");
       setIsAddModalOpen(false);
       setNewLocation({
-        warehouse: "Main Plant WH-01",
-        zone: "Zone A (Cold Storage +4°C)",
-        rack: "Rack R05",
+        warehouseId: "",
+        warehouse: "",
+        zone: "COLD_CHAIN",
+        rack: "01",
         location: "",
         capacityPallets: 40,
         occupiedPallets: 0,
@@ -234,7 +123,8 @@ export function WarehousesList() {
       });
     } catch (err) {
       console.error("Failed to add location:", err);
-      addToast("Failed to save location in database", "error");
+      const msg = err.response?.data?.message || err.message || "Failed to save location in database";
+      addToast(msg, "error");
     }
   };
 
@@ -242,26 +132,31 @@ export function WarehousesList() {
     e.preventDefault();
     if (!editingLocation) return;
     try {
-      await warehouseService.updateLocation(editingLocation.id, editingLocation);
+      await warehouseService.updateLocation(editingLocation.id, {
+        ...editingLocation,
+        binCode: editingLocation.location || editingLocation.binCode,
+      });
       await fetchLocations();
-      addToast(`Location ${editingLocation.location} updated in database!`, "success");
+      addToast(`Location ${editingLocation.location || editingLocation.binCode} updated in database!`, "success");
       setIsEditModalOpen(false);
       setEditingLocation(null);
     } catch (err) {
       console.error("Failed to update location:", err);
-      addToast("Failed to update location in database", "error");
+      const msg = err.response?.data?.message || err.message || "Failed to update location in database";
+      addToast(msg, "error");
     }
   };
 
   const handleDeleteLocation = async (loc) => {
-    if (!window.confirm(`Are you sure you want to delete storage bin "${loc.location}"?`)) return;
+    if (!window.confirm(`Are you sure you want to delete storage bin "${loc.location || loc.binCode}"?`)) return;
     try {
       await warehouseService.deleteLocation(loc.id);
       await fetchLocations();
-      addToast(`Storage bin ${loc.location} deleted from database!`, "success");
+      addToast(`Storage bin ${loc.location || loc.binCode} deleted from database!`, "success");
     } catch (err) {
       console.error("Failed to delete location:", err);
-      addToast("Failed to delete location from database", "error");
+      const msg = err.response?.data?.message || err.message || "Failed to delete location from database";
+      addToast(msg, "error");
     }
   };
 
@@ -464,13 +359,16 @@ export function WarehousesList() {
               <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>Warehouse:</span>
               <select
                 className="form-select"
-                style={{ height: "36px", minWidth: "140px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
+                style={{ height: "36px", minWidth: "150px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
                 value={selectedWarehouse}
                 onChange={(e) => setSelectedWarehouse(e.target.value)}
               >
-                <option value="ALL">All Warehouses</option>
-                <option value="Main Plant WH-01">Main Plant WH-01</option>
-                <option value="Distribution Center WH-02">Distribution Center WH-02</option>
+                <option value="ALL">All Facilities</option>
+                {warehouses.map((w) => (
+                  <option key={w.id} value={w.name}>
+                    {w.code} - {w.name}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -478,15 +376,15 @@ export function WarehousesList() {
               <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>Zone:</span>
               <select
                 className="form-select"
-                style={{ height: "36px", minWidth: "130px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
+                style={{ height: "36px", minWidth: "140px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
                 value={selectedZone}
                 onChange={(e) => setSelectedZone(e.target.value)}
               >
                 <option value="ALL">All Zones</option>
-                <option value="Zone A">Zone A (Cold)</option>
-                <option value="Zone B">Zone B (Ambient)</option>
-                <option value="Zone C">Zone C (Packaging)</option>
-                <option value="Zone D">Zone D (Finished Goods)</option>
+                <option value="COLD_CHAIN">Cold Chain (≤ 4°C)</option>
+                <option value="AMBIENT">Ambient Raw</option>
+                <option value="STAGING">Staging Bay</option>
+                <option value="QUARANTINE">Quarantine</option>
               </select>
             </div>
           </div>
@@ -508,13 +406,38 @@ export function WarehousesList() {
               </tr>
             </thead>
             <tbody>
-              {filteredLocations.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: "40px 20px", color: "var(--text-secondary)" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+                      <div className="spinner" style={{ width: "24px", height: "24px", border: "2px solid #E8DDCF", borderTopColor: "#C89547", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+                      <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px" }}>
+                        Loading PostgreSQL warehouse locations...
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: "40px 20px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+                      <AlertTriangle size={32} color="#EF4444" />
+                      <div style={{ fontWeight: 700, color: "#EF4444", fontSize: "14px" }}>
+                        {error}
+                      </div>
+                      <Button variant="secondary" onClick={fetchLocations} style={{ marginTop: "6px", fontSize: "12px" }}>
+                        Retry Loading
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ) : filteredLocations.length === 0 ? (
                 <tr>
                   <td colSpan={8} style={{ textAlign: "center", padding: "40px 20px", color: "var(--text-secondary)" }}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
                       <Building2 size={32} color="var(--text-muted)" style={{ opacity: 0.5 }} />
                       <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "14px" }}>
-                        No warehouse locations registered
+                        No warehouse locations or bins found
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
                         Click "+ Register Location Bin" above to add your first storage location.
@@ -844,12 +767,26 @@ export function WarehousesList() {
                   <label className="form-label">Warehouse Facility *</label>
                   <select
                     className="form-select"
-                    value={newLocation.warehouse}
-                    onChange={(e) => setNewLocation({ ...newLocation, warehouse: e.target.value })}
+                    value={newLocation.warehouseId || (warehouses[0]?.id || "")}
+                    onChange={(e) => {
+                      const wh = warehouses.find(w => w.id === e.target.value);
+                      setNewLocation({
+                        ...newLocation,
+                        warehouseId: e.target.value,
+                        warehouse: wh?.name || ""
+                      });
+                    }}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Main Plant WH-01">Main Plant WH-01</option>
-                    <option value="Distribution Center WH-02">Distribution Center WH-02</option>
+                    {warehouses.length > 0 ? (
+                      warehouses.map((w) => (
+                        <option key={w.id} value={w.id}>
+                          {w.code} - {w.name}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">Default Cold Storage WH</option>
+                    )}
                   </select>
                 </div>
 
@@ -861,10 +798,10 @@ export function WarehousesList() {
                     onChange={(e) => setNewLocation({ ...newLocation, zone: e.target.value })}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Zone A (Cold Storage +4°C)">Zone A (Cold Storage +4°C)</option>
-                    <option value="Zone B (Ambient Raw)">Zone B (Ambient Raw)</option>
-                    <option value="Zone C (Packaging High-Bay)">Zone C (Packaging High-Bay)</option>
-                    <option value="Zone D (Finished Goods Log Bay)">Zone D (Finished Goods Log Bay)</option>
+                    <option value="COLD_CHAIN">Cold Chain (≤ 4°C)</option>
+                    <option value="AMBIENT">Ambient Raw</option>
+                    <option value="STAGING">Staging Bay</option>
+                    <option value="QUARANTINE">Quarantine</option>
                   </select>
                 </div>
               </div>
