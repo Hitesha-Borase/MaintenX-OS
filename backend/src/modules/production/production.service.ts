@@ -1,4 +1,5 @@
 import { db, pool } from "../../config/database.js";
+import { notifyHandoff } from "../../shared/utils/notifyHandoff.js";
 import { productionOrders, batches, batchSteps, downtimeLogs, shiftLogs, batchProcessingTimes, batchYieldRecords, batchScrapLossRecords, batchEquipmentUsageRecords, batchLabourRecords } from "../../db/schema/production.js";
 import { skus, productionLines, qualitySpecs } from "../../db/schema/masterData.js";
 import { ccpChecks, ccpCheckRevisions } from "../../db/schema/quality.js";
@@ -10187,6 +10188,16 @@ export class ProductionService {
       await client.query("COMMIT;");
 
       const completedRow = updateRes.rows[0];
+      await notifyHandoff({
+        tenantId: batch.tenantId,
+        plantId: batch.plantId,
+        title: `Batch Completed — ${completedRow.batchNumber}`,
+        message: `Processing batch ${completedRow.batchNumber} completed and awaiting QA Release sign-off.`,
+        category: "PRODUCTION",
+        severity: "WARNING",
+        targetRole: "QUALITY",
+        linkUrl: "/quality/release/queue",
+      });
       return {
         success: true,
         message: `Processing batch "${batch.batchNumber}" completed successfully`,

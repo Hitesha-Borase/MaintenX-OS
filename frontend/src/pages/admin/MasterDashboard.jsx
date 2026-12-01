@@ -5,15 +5,35 @@ import { StatCard } from "../../components/common/StatCard";
 import { Building2, Users, CreditCard, Activity, AlertCircle, Plus, ShieldCheck, ArrowUpRight, ArrowDownRight, Headset, Clock, TrendingUp, DollarSign, Sparkles, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AddCompanyModal } from "./companies/AddCompanyModal";
+import apiClient from "../../services/apiClient";
 
 export function MasterDashboard() {
   const { companies, users, activityLogs, dashboardData, loading, fetchDashboard } = useMasterAdmin();
   const navigate = useNavigate();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [demoRequests, setDemoRequests] = useState([]);
+
+  const fetchDemoRequests = React.useCallback(async () => {
+    try {
+      const res = await apiClient.get("/master/demo-requests");
+      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+      setDemoRequests(list);
+    } catch {
+      setDemoRequests([]);
+    }
+  }, []);
+
+  const handleDemoStatus = async (id, status) => {
+    try {
+      await apiClient.patch(`/master/demo-requests/${id}/status`, { status });
+      setDemoRequests((prev) => prev.map((d) => (d.id === id ? { ...d, status } : d)));
+    } catch {}
+  };
 
   React.useEffect(() => {
     fetchDashboard?.();
-  }, [fetchDashboard]);
+    fetchDemoRequests();
+  }, [fetchDashboard, fetchDemoRequests]);
 
   // Section 11: Standard SaaS Super Admin 10 Metrics
   const totalAdmins = dashboardData?.kpis?.totalAdmins ?? users.filter(u => u.role === "Company Admin").length;
@@ -223,6 +243,72 @@ export function MasterDashboard() {
             <span style={{ fontWeight: 700, fontSize: "13px", color: "var(--text-primary)" }}>Support Tickets</span>
           </button>
         </div>
+      </Card>
+
+      {/* Demo Requests from Public Landing Page */}
+      <Card>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "14px" }}>
+          <div>
+            <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
+              Factory Demo Requests
+            </h3>
+            <p style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+              Public demo requests submitted from the landing page
+            </p>
+          </div>
+          <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)" }}>
+            {demoRequests.length} total
+          </span>
+        </div>
+        {demoRequests.length === 0 ? (
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", padding: "12px 0" }}>
+            No demo requests submitted yet.
+          </p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)", textAlign: "left", color: "var(--text-muted)" }}>
+                  <th style={{ padding: "8px 10px" }}>Full Name</th>
+                  <th style={{ padding: "8px 10px" }}>Email</th>
+                  <th style={{ padding: "8px 10px" }}>Plant / Company</th>
+                  <th style={{ padding: "8px 10px" }}>Status</th>
+                  <th style={{ padding: "8px 10px" }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {demoRequests.slice(0, 10).map((req) => (
+                  <tr key={req.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                    <td style={{ padding: "10px", fontWeight: 600 }}>{req.fullName}</td>
+                    <td style={{ padding: "10px" }}>{req.email}</td>
+                    <td style={{ padding: "10px" }}>{req.plantName || "—"}</td>
+                    <td style={{ padding: "10px", fontWeight: 600 }}>{req.status}</td>
+                    <td style={{ padding: "10px", display: "flex", gap: "6px" }}>
+                      {req.status !== "CONTACTED" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDemoStatus(req.id, "CONTACTED")}
+                          style={{ padding: "4px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid var(--border-subtle)", cursor: "pointer" }}
+                        >
+                          Mark Contacted
+                        </button>
+                      )}
+                      {req.status !== "SCHEDULED" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDemoStatus(req.id, "SCHEDULED")}
+                          style={{ padding: "4px 8px", fontSize: "11px", borderRadius: "6px", border: "1px solid var(--border-subtle)", cursor: "pointer" }}
+                        >
+                          Schedule
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Card>
 
       <AddCompanyModal 

@@ -28,6 +28,8 @@ import {
 } from "./planning.schema.js";
 import { calculateExponentialSmoothingForecast } from "../../shared/engines/forecastEngine.js";
 import { calculateNetRequirements } from "../../shared/engines/mrpEngine.js";
+import { warehouseService } from "../warehouse/warehouse.service.js";
+import { notifyHandoff } from "../../shared/utils/notifyHandoff.js";
 import { isValidUuid } from "../../shared/utils/tenantContext.js";
 
 
@@ -1877,7 +1879,40 @@ export class PlanningService {
     }
 
     purchaseRequisitionsStore = [newReq, ...purchaseRequisitionsStore];
-    return newReq;
+
+    try {
+      const createdPo = await warehouseService.createPurchaseOrder(tenantId, {
+        supplierName: newReq.vendorName,
+        orderItem: `${newReq.name} (${newReq.reqNumber})`,
+        orderQty: `${newReq.quantity} ${newReq.uom}`,
+        totalAmountUSD: 0,
+        priority: newReq.urgency,
+        status: "Submitted",
+        buyer: "MRP Automated Requisition",
+        lines: [
+          {
+            item: newReq.name,
+            qty: `${newReq.quantity} ${newReq.uom}`,
+            unitPrice: "0.00",
+            total: 0
+          }
+        ]
+      });
+      await notifyHandoff({
+        tenantId,
+        plantId: resolvedPlant,
+        title: `New PO from MRP — ${createdPo?.poNumber || newReq.reqNumber}`,
+        message: `PR ${newReq.reqNumber} for ${newReq.name} (${newReq.quantity} ${newReq.uom}) created PO ${createdPo?.poNumber || ""} awaiting approval.`,
+        category: "PLANNING",
+        severity: "WARNING",
+        targetRole: "WAREHOUSE",
+        linkUrl: "/warehouse/purchasing",
+      });
+      return { ...newReq, poNumber: createdPo?.poNumber };
+    } catch (poErr: any) {
+      console.warn("Auto-PO creation from PR skipped:", poErr.message);
+      return newReq;
+    }
   }
 
   async listPurchaseRequisitions(tenantId: string) {
@@ -2425,6 +2460,16 @@ export class PlanningService {
     if (version) {
       version.status = "Published";
     }
+
+    await notifyHandoff({
+      tenantId,
+      title: `Production Schedule Published — ${input.versionId}`,
+      message: `Master schedule ${input.versionId} published by ${input.publishedBy || "Planner"}. Ready for shop-floor execution.`,
+      category: "PLANNING",
+      severity: "INFO",
+      targetRole: "SUPERVISOR",
+      linkUrl: "/linelead/production-orders",
+    });
 
     return {
       success: true,
