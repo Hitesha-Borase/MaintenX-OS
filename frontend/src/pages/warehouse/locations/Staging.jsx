@@ -130,7 +130,7 @@ export function Staging() {
       await warehouseService.completePutAway({
         lotNumber: quickPutAwayLot.lotNumber,
         destinationBin: targetBin,
-        operator: "Ashley Kulcar"
+        operator: "Carlos Mendez"
       }).catch(err => console.warn("completePutAway offline:", err.message));
     } catch (e) {
       console.warn("Putaway API err:", e);

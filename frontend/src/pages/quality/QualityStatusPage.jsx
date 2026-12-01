@@ -37,7 +37,7 @@ export function QualityStatusPage() {
     readingValue: "62.4 °C",
     specRange: "≥ 57.8 °C (Lethality Hold)",
     status: "PASS",
-    inspector: "Stephanie Kuzmych (QA Manager)"
+    inspector: "Dr. Rachel Thorne (QA Manager)"
   });
 
   const getParamSummary = (q) => {

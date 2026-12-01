@@ -200,7 +200,7 @@ export function CMMSProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed?.name?.includes("David Markov") || parsed?.completedWOsThisYear === 142 || !parsed?.name) {
+        if (parsed?.name?.includes("Marcus Vance") || parsed?.completedWOsThisYear === 142 || !parsed?.name) {
           localStorage.removeItem("flowstate_user_profile");
           return null;
         }
@@ -1054,7 +1054,7 @@ export function CMMSProvider({ children }) {
             comments: [
               ...(wo.comments || []),
               {
-                user: userProfile?.name || "David Markov",
+                user: userProfile?.name || "Marcus Vance",
                 time: new Date().toISOString().replace("T", " ").substring(0, 16),
                 text
               }
@@ -1204,7 +1204,7 @@ export function CMMSProvider({ children }) {
       assetId: executionResult.assetId,
       assetName: executionResult.assetName,
       executionDate: new Date().toISOString().replace("T", " ").substring(0, 16),
-      technician: executionResult.technician || userProfile?.name || "David Markov",
+      technician: executionResult.technician || userProfile?.name || "Marcus Vance",
       status: executionResult.hasFailures ? "Passed with Exceptions" : "Completed",
       score: executionResult.score || "100%",
       findings: executionResult.findings || "All inspection steps executed according to OEM standard."
@@ -1239,7 +1239,7 @@ export function CMMSProvider({ children }) {
       priority: severity === "Critical" ? "P1 - Critical" : "P2 - High",
       status: "Open",
       department: "Maintenance",
-      assignedTechnician: userProfile?.name || "David Markov (Maintenance Lead)",
+      assignedTechnician: userProfile?.name || "Marcus Vance (Maintenance Lead)",
       failureCode: "MEC-004",
       symptom: `Failed PM Check during '${checklistName}': ${checkItemLabel}. Actual: ${actualValue}, Limit: ${limitText}.`,
       description: desc
@@ -1532,7 +1532,7 @@ export function CMMSProvider({ children }) {
       id,
       requestDate: new Date().toISOString().replace("T", " ").substring(0, 16),
       status: "Pending",
-      requestedBy: userProfile?.name || "David Markov"
+      requestedBy: userProfile?.name || "Marcus Vance"
     };
     setPartsRequests((prev) => [newReq, ...prev]);
     return newReq;
@@ -1590,7 +1590,7 @@ export function CMMSProvider({ children }) {
       instrumentId: resultData.instrumentId || calId,
       instrumentName: resultData.instrumentName || "Calibrated Instrument",
       calibrationDate: today,
-      technician: resultData.technician || userProfile?.name || "David Markov",
+      technician: resultData.technician || userProfile?.name || "Marcus Vance",
       standardUsed: resultData.standardUsed || "Primary Standard Unit",
       asFoundError: resultData.asFoundError || "+0.05",
       asLeftError: resultData.errorVal || "+0.01",

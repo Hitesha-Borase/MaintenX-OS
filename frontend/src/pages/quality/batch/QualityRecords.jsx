@@ -130,7 +130,7 @@ export function QualityRecords() {
             2 Leads
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Stephanie Kuzmych & David Markov
+            Dr. Rachel Thorne & Marcus Vance
           </div>
         </Card>
       </div>

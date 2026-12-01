@@ -63,7 +63,7 @@ export const INITIAL_AUDIT_LOGS = [
   {
     auditId: "AUD-9901",
     timestamp: "02 Sep 2026 10:15:30",
-    user: "Ronald Robinson",
+    user: "Sarah Jenkins",
     userRole: "System Administrator",
     entityId: "SKU-001",
     entityType: "SKU Master",
@@ -76,7 +76,7 @@ export const INITIAL_AUDIT_LOGS = [
   {
     auditId: "AUD-9902",
     timestamp: "02 Sep 2026 09:40:12",
-    user: "Stephanie Kuzmych",
+    user: "Dr. Rachel Thorne",
     userRole: "QA Manager & HACCP Lead",
     entityId: "QSP-001",
     entityType: "Quality Specification",
@@ -89,7 +89,7 @@ export const INITIAL_AUDIT_LOGS = [
   {
     auditId: "AUD-9903",
     timestamp: "01 Sep 2026 16:22:05",
-    user: "David Markov",
+    user: "Marcus Vance",
     userRole: "Maintenance Lead",
     entityId: "AST-001",
     entityType: "Machine Asset",
@@ -115,7 +115,7 @@ export const INITIAL_AUDIT_LOGS = [
   {
     auditId: "AUD-9905",
     timestamp: "31 Aug 2026 11:05:18",
-    user: "Ronald Robinson",
+    user: "Sarah Jenkins",
     userRole: "System Administrator",
     entityId: "LIN-01",
     entityType: "Work Center Line",
@@ -737,7 +737,7 @@ export function MasterDataProvider({ children }) {
   // ============================================================================
   // CENTRALIZED AUDIT LOGGING HELPER
   // ============================================================================
-  const logAudit = useCallback(({ entityId, entityType, action, field = "-", oldValue = "-", newValue = "-", notes = "", user = "Ronald Robinson", userRole = "System Administrator" }) => {
+  const logAudit = useCallback(({ entityId, entityType, action, field = "-", oldValue = "-", newValue = "-", notes = "", user = "Sarah Jenkins", userRole = "System Administrator" }) => {
     const newEntry = {
       auditId: `AUD-${Math.floor(1000 + Math.random() * 9000)}`,
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
@@ -1205,7 +1205,7 @@ export function MasterDataProvider({ children }) {
     }
   };
 
-  const approveBOM = async (bomId, approver = "Stephanie Kuzmych") => {
+  const approveBOM = async (bomId, approver = "Dr. Rachel Thorne") => {
     try {
       await masterDataService.updateBom(bomId, { status: "Active", approvalStatus: "Approved" });
       setBoms((prev) =>
@@ -1834,7 +1834,7 @@ export function MasterDataProvider({ children }) {
       employeeId: trnData.employeeId,
       employeeName: trnData.employeeName || employees.find((e) => e.employeeId === trnData.employeeId)?.name || "Technician",
       courseTitle: trnData.courseTitle,
-      trainer: trnData.trainer || "Ronald Robinson",
+      trainer: trnData.trainer || "Sarah Jenkins",
       completionDate: trnData.completionDate || new Date().toISOString().substring(0, 10),
       expiryDate: trnData.expiryDate || "2027-12-31",
       score: trnData.score || "100%",
@@ -2179,7 +2179,7 @@ export function MasterDataProvider({ children }) {
       email: inv.email,
       role: inv.role || "Line Operator",
       department: inv.department || "Production",
-      invitedBy: "Ronald Robinson",
+      invitedBy: "Sarah Jenkins",
       sentDate: new Date().toISOString().substring(0, 10),
       status: "Pending"
     };

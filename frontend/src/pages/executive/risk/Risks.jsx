@@ -25,7 +25,7 @@ export function Risks() {
   const [selectedRisk, setSelectedRisk] = useState(null);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [auditForm, setAuditForm] = useState({
-    auditor: "Pete Vanslyke",
+    auditor: "Victoria Sterling",
     action: "Supplier Redundancy Protocol",
     department: "Supply Chain & Plant Maintenance",
     targetDate: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
@@ -57,7 +57,7 @@ export function Risks() {
   const handleOpenAudit = (riskObj) => {
     setSelectedRisk(riskObj);
     setAuditForm({
-      auditor: "Pete Vanslyke",
+      auditor: "Victoria Sterling",
       action: riskObj.impact === "Critical" ? "Supplier Redundancy & Safety Stock Buffering" : "Preventative Maintenance Overhaul & Telemetry Alerting",
       department: riskObj.owner || "Supply Chain & Plant Maintenance",
       targetDate: new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],

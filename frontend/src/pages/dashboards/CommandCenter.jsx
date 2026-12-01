@@ -263,7 +263,7 @@ export function CommandCenter() {
         scrapCount: 180,
         efficiencyPercent: "94.20",
         currentOrder: "PO-2026-8801",
-        operator: "Ronald Robinson",
+        operator: "Sarah Jenkins",
         processParameters: {
           runId: "RUN-PET-500ML",
           speedBpm: 100,
@@ -283,7 +283,7 @@ export function CommandCenter() {
         scrapCount: 50,
         efficiencyPercent: "96.10",
         currentOrder: "PO-2026-8801",
-        operator: "Ashley Kulcar",
+        operator: "Carlos Mendez",
         processParameters: {
           runId: "RUN-PET-500ML",
           visionPassPct: 99.8,
@@ -888,7 +888,7 @@ export function CommandCenter() {
 
                     {/* Operator and Efficiency */}
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px", color: "var(--text-secondary)" }}>
-                      <span>Operator: <strong>{m.operator || "Ronald Robinson"}</strong></span>
+                      <span>Operator: <strong>{m.operator || "Sarah Jenkins"}</strong></span>
                       <span>Efficiency: <strong style={{ color: "#059669", fontFamily: "var(--font-mono)" }}>{m.efficiencyPercent}%</strong></span>
                     </div>
                   </Card>

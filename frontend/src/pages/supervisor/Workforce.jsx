@@ -107,7 +107,7 @@ export function Workforce() {
   const [trainingForm, setTrainingForm] = useState({
     trainingProgram: "Annual HACCP & Critical Control Point Refresh",
     trainingType: "Mandatory Safety",
-    trainer: "Stephanie Kuzmych",
+    trainer: "Dr. Rachel Thorne",
     targetDate: "2026-10-15"
   });
 

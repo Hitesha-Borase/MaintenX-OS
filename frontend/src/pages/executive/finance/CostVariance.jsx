@@ -31,7 +31,7 @@ export function CostVariance() {
   // Form State for Validation Modal
   const [fiscalPeriod, setFiscalPeriod] = useState("September 2026 (Month-To-Date)");
   const [toleranceThreshold, setToleranceThreshold] = useState("2.5% Standard Allowance");
-  const [reviewerName, setReviewerName] = useState("Pete Vanslyke (Executive)");
+  const [reviewerName, setReviewerName] = useState("Victoria Sterling (Executive)");
   const [targetDate, setTargetDate] = useState("2026-09-21");
   const [autoTriggerCapa, setAutoTriggerCapa] = useState(true);
   const [selectedDepts, setSelectedDepts] = useState({

@@ -81,7 +81,7 @@ export function PlantsPage() {
       ...newPlant,
       code: newPlant.code.trim().toUpperCase(),
       name: newPlant.name.trim(),
-      city: newPlant.city.trim() || "Oshawa",
+      city: newPlant.city.trim() || "Demo City",
       state: (newPlant.state || "Ontario").trim(),
       country: (newPlant.country || "Canada").trim(),
       location: loc
@@ -757,7 +757,7 @@ export function PlantsPage() {
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Geographic Location</div>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <MapPin size={14} color="#C89547" />
-                  <span>{viewingPlant.location || "410 Bloor St W, Oshawa, ON L1J 5Y6, Canada"}</span>
+                  <span>{viewingPlant.location || "410 Bloor St W, Demo City, ON L1J 5Y6, Canada"}</span>
                 </div>
               </div>
 

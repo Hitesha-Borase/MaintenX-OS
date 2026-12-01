@@ -113,7 +113,7 @@ Quarterly Enterprise Operations & Financial Intelligence
 =====================================================
 Report Scope: ${selectedPlantId === "ALL" ? "Enterprise (All Plants)" : "Plant ID: " + selectedPlantId}
 Generated At: ${new Date().toISOString()}
-Author: Pete Vanslyke (President) & Stefan Crawford (Plant Manager)
+Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 -----------------------------------------------------
 1. EXECUTIVE PERFORMANCE SUMMARY
    - Production Attainment: ${dashboardData?.productionAttainment || '88.4%'}

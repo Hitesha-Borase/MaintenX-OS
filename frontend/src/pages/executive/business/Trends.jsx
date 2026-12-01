@@ -23,7 +23,7 @@ export function Trends() {
   // Form State for Trend Simulation Modal
   const [simHorizon, setSimHorizon] = useState("30 Days Operational Forecast");
   const [simScenario, setSimScenario] = useState("Baseline Optimal Run (Continuous Pacing)");
-  const [simLead, setSimLead] = useState("Pete Vanslyke (Executive / COO)");
+  const [simLead, setSimLead] = useState("Victoria Sterling (Executive / COO)");
   const [simMetrics, setSimMetrics] = useState({
     batchCost: true,
     fpy: true,

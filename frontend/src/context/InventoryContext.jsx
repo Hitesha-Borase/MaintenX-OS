@@ -124,7 +124,7 @@ export function InventoryProvider({ children }) {
           fromLocation: targetLot.location,
           toLocation: newLocation,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          operator: "Ronald Robinson"
+          operator: "Sarah Jenkins"
         },
         ...prev
       ]);

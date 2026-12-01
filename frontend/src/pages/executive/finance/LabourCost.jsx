@@ -46,7 +46,7 @@ export function LabourCost() {
   // Form State for Labor Audit Modal
   const [auditShift, setAuditShift] = useState("Shift 1 & 2 (Day & Evening Processing)");
   const [overtimeClause, setOvertimeClause] = useState("Authorized - Line 1 Breakdown Recovery Overtime");
-  const [auditorName, setAuditorName] = useState("Pete Vanslyke (Executive / COO)");
+  const [auditorName, setAuditorName] = useState("Victoria Sterling (Executive / COO)");
   const [effectiveAuditDate, setEffectiveAuditDate] = useState("2026-09-21");
   const [targetRoles, setTargetRoles] = useState({
     operator: true,

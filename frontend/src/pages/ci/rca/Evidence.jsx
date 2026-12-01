@@ -63,7 +63,7 @@ export function Evidence() {
     title: "",
     details: "",
     fileUrl: "",
-    uploadedBy: currentUser?.name || currentUser || "Stefan Crawford"
+    uploadedBy: currentUser?.name || currentUser || "Alex Morgan"
   });
 
   // Keep default RCA in sync
@@ -91,7 +91,7 @@ export function Evidence() {
         title: newEvidence.title.trim(),
         details: newEvidence.details.trim(),
         fileUrl: newEvidence.fileUrl || null,
-        uploadedBy: newEvidence.uploadedBy || currentUser?.name || "Stefan Crawford",
+        uploadedBy: newEvidence.uploadedBy || currentUser?.name || "Alex Morgan",
         date: new Date().toISOString().substring(0, 10)
       });
 
@@ -102,7 +102,7 @@ export function Evidence() {
         title: "",
         details: "",
         fileUrl: "",
-        uploadedBy: currentUser?.name || "Stefan Crawford"
+        uploadedBy: currentUser?.name || "Alex Morgan"
       });
       await refreshEvidence?.();
     } catch (err) {
@@ -118,7 +118,7 @@ export function Evidence() {
       title: ev.title || "",
       details: ev.details || "",
       fileUrl: ev.fileUrl || "",
-      uploadedBy: ev.uploadedBy || "Stefan Crawford"
+      uploadedBy: ev.uploadedBy || "Alex Morgan"
     });
   };
 

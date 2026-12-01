@@ -866,13 +866,8 @@ export function Sidebar() {
                 </div>
                 <button
                   onClick={() => {
-                    const fallbackRole =
-                      ROLES?.find((r) => r.id !== "admin" && r.id !== "master_admin" && (!isModuleEnabled || isModuleEnabled(r.module) !== false)) ||
-                      ROLES?.find((r) => r.id === "operator");
-                    if (fallbackRole) {
-                      setRoleById(fallbackRole.id);
-                      navigate(fallbackRole.defaultRoute || "/dashboard");
-                    }
+                    if (logout) logout();
+                    navigate("/login");
                   }}
                   style={{
                     padding: "7px 14px",
@@ -886,7 +881,7 @@ export function Sidebar() {
                     boxShadow: "0 2px 6px rgba(200, 149, 71, 0.25)"
                   }}
                 >
-                  Switch to Available Module
+                  Sign In with Another Account
                 </button>
               </div>
             ) : (

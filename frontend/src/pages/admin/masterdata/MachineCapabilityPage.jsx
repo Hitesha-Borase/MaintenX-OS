@@ -1230,7 +1230,7 @@ export function MachineCapabilityPage() {
                   ) : (
                     <div style={{ backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", padding: "10px", fontSize: "12px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
-                        <strong>Commissioned into Asset Register by Ronald Robinson</strong>
+                        <strong>Commissioned into Asset Register by Sarah Jenkins</strong>
                         <span style={{ color: "var(--text-muted)" }}>{viewingAsset.installDate || "2024-03-15"}</span>
                       </div>
                     </div>

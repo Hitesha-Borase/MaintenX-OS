@@ -36,7 +36,7 @@ export function RCACAPAWizard() {
   const [why4, setWhy4] = useState("Why was standard grease used? → Lubrication spec lacked explicit high-temp rating requirement.");
   const [why5, setWhy5] = useState("Why was spec missing high-temp rating? → PM standard RC-12 lacked thermal application classification matrix.");
   const [capaAction, setCapaAction] = useState("1. Upgrade damper actuator to high-temp PTFE sealed cylinder.\n2. Purge assembly with Krytox food-grade synthetic grease.\n3. Codify 30-day thermal linkage inspection into PM standard RC-12.");
-  const [owner, setOwner] = useState("David Markov (Maintenance Lead)");
+  const [owner, setOwner] = useState("Marcus Vance (Maintenance Lead)");
   const [verificationDate, setVerificationDate] = useState("2026-10-05");
 
   const steps = [

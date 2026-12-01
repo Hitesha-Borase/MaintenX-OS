@@ -22,7 +22,7 @@ export function Opportunities() {
   const [selectedOpp, setSelectedOpp] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authForm, setAuthForm] = useState({
-    officer: "Pete Vanslyke",
+    officer: "Victoria Sterling",
     approvedCapex: "",
     targetQuarter: "Q4 2026",
     priority: "High ROI Fast-Track",
@@ -55,7 +55,7 @@ export function Opportunities() {
   const handleOpenAuthModal = (opp) => {
     setSelectedOpp(opp);
     setAuthForm({
-      officer: "Pete Vanslyke",
+      officer: "Victoria Sterling",
       approvedCapex: opp.costToImplement ? opp.costToImplement.replace(/[^0-9.]/g, "") : "3200",
       targetQuarter: "Q4 2026",
       priority: "High ROI Fast-Track",

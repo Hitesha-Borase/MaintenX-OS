@@ -11,10 +11,10 @@ export const ROLES = [
     step: "0. Platform",
     module: "admin",
     user: {
-      name: "Stefan Crawford",
+      name: "Alex Morgan",
       email: "master@maintenx.com",
       role: "Platform Chief Administrator",
-      avatar: "SC",
+      avatar: "AM",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -26,10 +26,10 @@ export const ROLES = [
     step: "1. Setup",
     module: "admin",
     user: {
-      name: "Michael Levin",
+      name: "Jordan Taylor",
       email: "admin@maintenx.com",
       role: "Vice President & General Operations",
-      avatar: "ML",
+      avatar: "JT",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -41,10 +41,10 @@ export const ROLES = [
     step: "2. Plan",
     module: "plan",
     user: {
-      name: "Stefan Crawford",
+      name: "Alex Morgan",
       email: "planner@maintenx.com",
       role: "Lead Meat Production Planner & Scheduler",
-      avatar: "SC",
+      avatar: "AM",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -56,10 +56,10 @@ export const ROLES = [
     step: "3. Materials",
     module: "move",
     user: {
-      name: "Ashley Kulcar",
+      name: "Carlos Mendez",
       email: "warehouse@maintenx.com",
       role: "Purchasing & Materials Inventory Manager",
-      avatar: "AK",
+      avatar: "CM",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -71,10 +71,10 @@ export const ROLES = [
     step: "4. Machines",
     module: "maintain",
     user: {
-      name: "David Markov",
+      name: "Marcus Vance",
       email: "maintenance@maintenx.com",
       role: "Senior Plant Maintenance & Refrigeration Lead",
-      avatar: "DM",
+      avatar: "MV",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -86,10 +86,10 @@ export const ROLES = [
     step: "5. Shift",
     module: "produce",
     user: {
-      name: "Ronald Robinson",
+      name: "Sarah Jenkins",
       email: "supervisor@maintenx.com",
       role: "Shift Operations & Processing Supervisor",
-      avatar: "RR",
+      avatar: "SJ",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -101,10 +101,10 @@ export const ROLES = [
     step: "6. Line",
     module: "produce",
     user: {
-      name: "Douglas Andrew",
+      name: "Liam Carter",
       email: "linelead@maintenx.com",
       role: "Lead Hand - Smokehouse & Processing Line",
-      avatar: "DA",
+      avatar: "LC",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -116,10 +116,10 @@ export const ROLES = [
     step: "7. Production",
     module: "produce",
     user: {
-      name: "Josiah Leyland",
+      name: "Noah Bennett",
       email: "operator@maintenx.com",
       role: "Packaging & Slicing Line Operator",
-      avatar: "JL",
+      avatar: "NB",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -131,10 +131,10 @@ export const ROLES = [
     step: "8. Quality",
     module: "verify",
     user: {
-      name: "Stephanie Kuzmych",
+      name: "Dr. Rachel Thorne",
       email: "qa@maintenx.com",
       role: "Quality Assurance & HACCP Lead",
-      avatar: "SK",
+      avatar: "RT",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -146,10 +146,10 @@ export const ROLES = [
     step: "9. Kaizen",
     module: "improve",
     user: {
-      name: "Stefan Crawford",
+      name: "Alex Morgan",
       email: "ci@maintenx.com",
       role: "Continuous Improvement & RCA Director",
-      avatar: "SC",
+      avatar: "AM",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -161,10 +161,10 @@ export const ROLES = [
     step: "10. Plant",
     module: "intelligence",
     user: {
-      name: "Stefan Crawford",
+      name: "Alex Morgan",
       email: "plant.manager@maintenx.com",
       role: "Meat Processing Plant Manager",
-      avatar: "SC",
+      avatar: "AM",
       plant: "Plant 1 - Meat Processing & Smokehouse Facility"
     }
   },
@@ -176,11 +176,11 @@ export const ROLES = [
     step: "11. Enterprise",
     module: "intelligence",
     user: {
-      name: "Pete Vanslyke",
+      name: "Victoria Sterling",
       email: "executive@maintenx.com",
       role: "President & Chief Executive Officer",
-      avatar: "PV",
-      plant: "meat company 1 Corporate HQ"
+      avatar: "VS",
+      plant: "Demo Manufacturing Corp. Corporate HQ"
     }
   }
 ];
@@ -695,6 +695,11 @@ export function RoleProvider({ children }) {
   }, []);
 
   const setRoleById = (roleId) => {
+    // Restrict role switching to the authenticated user's own assigned role
+    if (isAuthenticated && currentRole?.id && roleId !== currentRole.id) {
+      console.warn("[RoleContext] Cross-role switching is disabled. Please log in with the target role account.");
+      return;
+    }
     const found = ROLES.find((r) => r.id === roleId);
     if (found) {
       const tenantObj = currentRole?.user?.tenant || (localStorage.getItem("maintenx_tenant_name") ? {
