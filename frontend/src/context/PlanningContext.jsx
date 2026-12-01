@@ -91,7 +91,7 @@ export const INITIAL_SCHEDULE_VERSIONS = [
     title: "Draft Production Schedule Revision V4.3",
     createdDate: "2026-09-01 10:15",
     createdBy: "Alex Morgan (Plant Manager)",
-    reason: "Incorporated Whole Foods urgent demand PO-WF-88901 into Line 1.",
+    reason: "Incorporated Oakridge Fresh urgent demand PO-OF-88901 into Line 1.",
     status: "Validated",
     ordersCount: 5,
     totalPlannedHours: 94.0,

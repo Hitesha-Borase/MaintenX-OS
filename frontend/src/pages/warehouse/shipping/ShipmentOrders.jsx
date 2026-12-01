@@ -81,7 +81,7 @@ export function ShipmentOrders() {
     finishedGoods: "",
     batchLot: "",
     quantity: "",
-    carrier: "Challenger Freight Lines",
+    carrier: "Vanguard Freight Lines",
     shipDate: new Date().toISOString().substring(0, 10),
     destination: "",
     trailerNo: "",
@@ -779,7 +779,7 @@ export function ShipmentOrders() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Metro Supermarkets Distribution"
+                    placeholder="e.g. Horizon Supermarkets Distribution"
                     className="form-input"
                     value={newShipment.customer}
                     onChange={(e) => setNewShipment({ ...newShipment, customer: e.target.value })}
@@ -849,10 +849,10 @@ export function ShipmentOrders() {
                     onChange={(e) => setNewShipment({ ...newShipment, carrier: e.target.value })}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Challenger Freight Lines">Challenger Freight Lines</option>
-                    <option value="Bison Transport Logistics">Bison Transport Logistics</option>
+                    <option value="Vanguard Freight Lines">Vanguard Freight Lines</option>
+                    <option value="NorthStar Transport Logistics">NorthStar Transport Logistics</option>
                     <option value="Titan Freight Corp.">Titan Freight Corp.</option>
-                    <option value="Swift Transportation">Swift Transportation</option>
+                    <option value="Horizon Express Freight">Horizon Express Freight</option>
                   </select>
                 </div>
                 <div>
@@ -873,7 +873,7 @@ export function ShipmentOrders() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Toronto Logistics Hub, ON"
+                  placeholder="e.g. NorthHub Logistics Depot, ON"
                   className="form-input"
                   value={newShipment.destination}
                   onChange={(e) => setNewShipment({ ...newShipment, destination: e.target.value })}

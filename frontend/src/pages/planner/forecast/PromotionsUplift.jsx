@@ -543,7 +543,7 @@ export function PromotionsUplift() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Costco Holiday Pallet Drop"
+                  placeholder="e.g. Atlas Seasonal Pallet Drop"
                   value={newPromo.name}
                   onChange={(e) => setNewPromo({ ...newPromo, name: e.target.value })}
                   className="form-input"

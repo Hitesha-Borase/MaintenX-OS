@@ -126,7 +126,7 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 -----------------------------------------------------
 3. STRATEGIC RISKS & AI RECOMMENDATIONS
    - Recommendation: Schedule Smokehouse #3 damper seal preventative inspection
-   - Strategic Risk: Winpak vacuum film lead time variance (+2.1%)
+   - Strategic Risk: Apex packaging film lead time variance (+2.1%)
 =====================================================`;
 
     const blob = new Blob([reportContent], { type: "text/plain" });

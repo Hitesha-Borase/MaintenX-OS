@@ -391,7 +391,7 @@ export function Dispatch() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Target Regional Logistics Hub"
+                  placeholder="e.g. Pinnacle Regional Logistics Hub"
                   className="form-input"
                   value={newDispatch.customer}
                   onChange={(e) => setNewDispatch({ ...newDispatch, customer: e.target.value })}

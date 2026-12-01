@@ -499,7 +499,7 @@ export function AllergenChecks() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Costco Orange Juice Run (Allergen: Soy free)"
+                  placeholder="e.g. Atlas Orange Juice Run (Allergen: Soy free)"
                   value={newAuditData.name}
                   onChange={(e) => setNewAuditData({ ...newAuditData, name: e.target.value })}
                   style={{

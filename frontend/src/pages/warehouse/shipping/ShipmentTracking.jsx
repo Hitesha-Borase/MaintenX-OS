@@ -373,7 +373,7 @@ export function ShipmentTracking() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Walmart Logistics - Houston"
+                  placeholder="e.g. Summit Retail Logistics - Demo Hub"
                   className="form-input"
                   value={newTracking.customer}
                   onChange={(e) => setNewTracking({ ...newTracking, customer: e.target.value })}

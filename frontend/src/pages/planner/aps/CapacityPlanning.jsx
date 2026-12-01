@@ -66,7 +66,7 @@ export function CapacityPlanning() {
         name: "Thermal Smokehouse Cook & Cure Line (Smokehouses 1-5)",
         type: "PROCESSING_LINE",
         plantName: "Plant 1 - Meat Processing & Smokehouse Facility",
-        runRateSpec: "2,500 lbs/cook cycle (Enviro-Pak Thermal)",
+        runRateSpec: "2,500 lbs/cook cycle (ThermalBake Thermal)",
         turnaroundSpec: "Sawdust Purge & CCP-1 Clean: 45 min",
         availableHours: 120,
         plannedHours: 102,

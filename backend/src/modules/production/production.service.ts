@@ -1472,7 +1472,7 @@ export class ProductionService {
       plantCode: plantId || "PLT-01",
       shiftA: { output: "48,200 units", scrap: "380 units", oee: "88.4%", supervisor: "Thomas Sterling" },
       shiftB: { output: "46,800 units", scrap: "410 units", oee: "86.1%", supervisor: "Chloe Dupuis" },
-      shiftC: { output: "44,500 units", scrap: "520 units", oee: "84.2%", supervisor: "Ashley Kulcar" }
+      shiftC: { output: "44,500 units", scrap: "520 units", oee: "84.2%", supervisor: "Carlos Mendez" }
     };
   }
 

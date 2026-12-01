@@ -394,7 +394,7 @@ export function PlannerDashboard() {
             </h3>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "8px", lineHeight: "1.5" }}>
-            "Kroger urgent demand PO-KR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts."
+            "Crestview urgent demand PO-CR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts."
           </p>
         </div>
 

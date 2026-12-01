@@ -757,7 +757,7 @@ export function PlantsPage() {
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Geographic Location</div>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
                   <MapPin size={14} color="#C89547" />
-                  <span>{viewingPlant.location || "410 Bloor St W, Demo City, ON L1J 5Y6, Canada"}</span>
+                  <span>{viewingPlant.location || "100 Industrial Way, Demo City, ON L1A 2B3, Canada"}</span>
                 </div>
               </div>
 

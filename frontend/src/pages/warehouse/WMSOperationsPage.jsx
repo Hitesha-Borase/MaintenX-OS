@@ -74,10 +74,10 @@ export function WMSOperationsPage() {
 
   const pendingPOs = [
     { po: "PO-SUP-2026-445", supplier: "Citrus Valley Farms Co.", item: "Valencia Orange Concentrate", defaultQty: "4,500 kg (6 Plts)", dock: "Dock Bay 01", temp: "3.2°C" },
-    { po: "PO-SUP-2026-446", supplier: "Amcor Rigid Packaging", item: "500ml PET Preforms", defaultQty: "120,000 units", dock: "Dock Bay 04", temp: "Ambient" },
+    { po: "PO-SUP-2026-446", supplier: "Vanguard Rigid Packaging", item: "500ml PET Preforms", defaultQty: "120,000 units", dock: "Dock Bay 04", temp: "Ambient" },
     { po: "PO-SUP-2026-447", supplier: "Dominion Cane Sugars", item: "Organic Liquid Cane Sugar", defaultQty: "6,000 L (5 Drums)", dock: "Dock Bay 02", temp: "Ambient" },
-    { po: "PO-SUP-2026-448", supplier: "Crown Packaging Canada", item: "330ml Aluminum Cans + Ends", defaultQty: "150,000 cans (15 Plts)", dock: "Dock Bay 03", temp: "Ambient" },
-    { po: "PO-SUP-2026-449", supplier: "Krones OEM Spare Parts", item: "Filling Valve Seal Overhaul Kit", defaultQty: "8 kits", dock: "Dock Bay 03", temp: "Ambient" }
+    { po: "PO-SUP-2026-448", supplier: "Summit Packaging Group", item: "330ml Aluminum Cans + Ends", defaultQty: "150,000 cans (15 Plts)", dock: "Dock Bay 03", temp: "Ambient" },
+    { po: "PO-SUP-2026-449", supplier: "Precision Fill OEM Parts", item: "Filling Valve Seal Overhaul Kit", defaultQty: "8 kits", dock: "Dock Bay 03", temp: "Ambient" }
   ];
 
   // Tab 1: Receiving Data (Connected directly to PostgreSQL table wms_receiving)
@@ -118,8 +118,8 @@ export function WMSOperationsPage() {
 
   // Tab 7: Dispatch Data
   const [dispatchOrders, setDispatchOrders] = useState([
-    { id: "DSP-1041", shipmentId: "SHP-2026-881", customer: "Metro Supermarkets Distribution", destination: "Toronto Hub, ON", carrier: "Challenger Freight", trailerNo: "TR-5510", sealNo: "SL-99410", pallets: 24, status: "Loading Complete" },
-    { id: "DSP-1042", shipmentId: "SHP-2026-882", customer: "Costco Wholesale East Depot", destination: "Brampton Depot, ON", carrier: "Bison Transport", trailerNo: "TR-8822", sealNo: "SL-99411", pallets: 26, status: "Dispatched" }
+    { id: "DSP-1041", shipmentId: "SHP-2026-881", customer: "Horizon Supermarkets Distribution", destination: "Demo City Hub, ON", carrier: "Vanguard Freight Lines", trailerNo: "TR-5510", sealNo: "SL-99410", pallets: 24, status: "Loading Complete" },
+    { id: "DSP-1042", shipmentId: "SHP-2026-882", customer: "Atlas Wholesale East Depot", destination: "NorthBay Depot, ON", carrier: "NorthStar Transport", trailerNo: "TR-8822", sealNo: "SL-99411", pallets: 26, status: "Dispatched" }
   ]);
 
   // Modal State for Action Execution

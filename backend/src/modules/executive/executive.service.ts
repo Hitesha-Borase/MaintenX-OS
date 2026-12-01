@@ -19,7 +19,7 @@ let inMemoryExecutivePlants = [
     id: "6869789b-32d4-4911-bf29-74a9e338f14a",
     name: "Plant 1 - Meat Processing & Smokehouse Facility",
     plant: "Plant 1 - Meat Processing & Smokehouse Facility",
-    location: "Oshawa, ON, Canada",
+    location: "Demo City, ON, Canada",
     linesCount: 3,
     attainment: 88.4,
     status: "OPTIMAL",
@@ -135,7 +135,7 @@ export class ExecutiveService {
             tenantId: resolvedTenantId,
             code: "PLT-MEAT-01",
             name: "Plant 1 - Meat Processing & Smokehouse Facility",
-            city: "Oshawa",
+            city: "Demo City",
             state: "Ontario",
             country: "Canada",
             timezone: "America/Toronto",
@@ -634,7 +634,7 @@ export class ExecutiveService {
         id: p.id,
         name: p.name,
         code: (p as any).code || "PLT-MEAT-01",
-        region: `${(p as any).city || 'Oshawa'}, ${(p as any).state || 'ON'}`,
+        region: `${(p as any).city || 'Demo City'}, ${(p as any).state || 'ON'}`,
         lines: 3,
         achievement: pAch + "%",
         activeCI: activeCI || 2,
@@ -954,7 +954,7 @@ export class ExecutiveService {
       success: true,
       plantId: input.plantId,
       plantName,
-      leadAuditor: input.leadAuditor || "Ronald Robinson",
+      leadAuditor: input.leadAuditor || "Sarah Jenkins",
       auditDate: input.auditDate || new Date().toISOString().split("T")[0],
       auditStatus: "Audit In Progress",
       message: `On-site performance audit for ${plantName} initiated successfully!`
@@ -1714,9 +1714,9 @@ export class ExecutiveService {
       incomingDemandWeek: "142,000 Cases",
       demandCoverage: "98.5%",
       backlog: [
-        { customer: "Costco Wholesale", product: "Apple Juice 1L", qty: "12,000 Cases", due: "2026-09-04", status: "Scheduled" },
-        { customer: "Walmart Stores", product: "Apple Juice 500ML", qty: "8,500 Cases", due: "2026-09-06", status: "Staged" },
-        { customer: "Target Corp", product: "Apple Juice 1L", qty: "6,200 Cases", due: "2026-09-08", status: "Pending Reserve" }
+        { customer: "Atlas Wholesale Club", product: "Apple Juice 1L", qty: "12,000 Cases", due: "2026-09-04", status: "Scheduled" },
+        { customer: "Summit Retail Partners", product: "Apple Juice 500ML", qty: "8,500 Cases", due: "2026-09-06", status: "Staged" },
+        { customer: "Pinnacle Markets", product: "Apple Juice 1L", qty: "6,200 Cases", due: "2026-09-08", status: "Pending Reserve" }
       ]
     };
   }
@@ -1737,9 +1737,9 @@ export class ExecutiveService {
       leadTimeDays: "2.4 Days",
       slaExcursions: 2,
       serviceMetrics: [
-        { customer: "Walmart Stores", targetSla: "98.0%", actualSla: "94.8%", status: "At Risk" },
-        { customer: "Costco Wholesale", targetSla: "97.0%", actualSla: "99.1%", status: "Optimal" },
-        { customer: "Target Corp", targetSla: "95.0%", actualSla: "97.5%", status: "Optimal" }
+        { customer: "Summit Retail Partners", targetSla: "98.0%", actualSla: "94.8%", status: "At Risk" },
+        { customer: "Atlas Wholesale Club", targetSla: "97.0%", actualSla: "99.1%", status: "Optimal" },
+        { customer: "Pinnacle Markets", targetSla: "95.0%", actualSla: "97.5%", status: "Optimal" }
       ]
     };
   }
@@ -2018,7 +2018,7 @@ export class ExecutiveService {
     return {
       unreadCount: 2,
       notifications: [
-        { id: 1, type: "system", read: false, title: "SLA Warning — Walmart Order Backlog", msg: "Order cycle time nearing SLA limit. Action required to prevent penalty exposure.", time: "1 hr ago", path: "/executive/business/service-level" },
+        { id: 1, type: "system", read: false, title: "SLA Warning — Summit Retail Order Backlog", msg: "Order cycle time nearing SLA limit. Action required to prevent penalty exposure.", time: "1 hr ago", path: "/executive/business/service-level" },
         { id: 2, type: "finance", read: false, title: "Cost Variance Excursion — Raw Materials", msg: "Raw materials price variance up +$5,200 due to concentrate drift.", time: "3 hrs ago", path: "/executive/finance/variance" }
       ]
     };

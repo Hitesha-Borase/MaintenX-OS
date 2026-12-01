@@ -2,7 +2,7 @@
 export const DEFAULT_USER_PROFILE = {
   name: "Alex Morgan",
   email: "plant.manager@maintenx.com",
-  phone: "905-579-2222",
+  phone: "+1 (555) 014-8820",
   role: "Meat Processing Plant Manager",
   plant: "Plant 1 - Meat Processing & Smokehouse Facility (PLT-MEAT-01)",
   shift: "Shift A (Day)",

@@ -160,7 +160,7 @@ export class DashboardsService {
       status: "PASS"
     })) : [
       { ingredient: "Fresh Grade A Pork Bellies (Initial Green Weight)", targetKg: 450.0, actualKg: 450.2, tolerancePercent: 0.5, status: "PASS" },
-      { ingredient: "Complete Bacon Cure MALBCUR-002 Seasoning Blend", targetKg: 15.0, actualKg: 15.0, tolerancePercent: 0.2, status: "PASS" },
+      { ingredient: "Complete Bacon Cure Formula #002 Seasoning Blend", targetKg: 15.0, actualKg: 15.0, tolerancePercent: 0.2, status: "PASS" },
       { ingredient: "Complete Bacon Cure Sure Cure (Sodium Nitrite 6.25%)", targetKg: 2.4, actualKg: 2.4, tolerancePercent: 0.1, status: "PASS" },
       { ingredient: "Pure Dark Brown Cane Sugar", targetKg: 10.0, actualKg: 10.0, tolerancePercent: 0.2, status: "PASS" },
     ];
@@ -254,7 +254,7 @@ export class DashboardsService {
         },
         lineClearance: {
           status: "APPROVED",
-          checkedBy: dbPreops[0]?.inspectorName || "Douglas Andrew (Line Lead)",
+          checkedBy: dbPreops[0]?.inspectorName || "Liam Carter (Line Lead)",
           checkedAt: dbPreops[0]?.createdAt ? formatRelativeTime(dbPreops[0].createdAt) : "1 hour ago",
           items: lineClearanceItems
         },
@@ -2863,7 +2863,7 @@ export class DashboardsService {
         const logRows = (logsRes as any)?.rows || (Array.isArray(logsRes) ? logsRes : []);
         if (logRows.length > 0) {
           recentLogs = logRows.map((l: any, idx: number) => {
-            const opName = l.firstName ? `${l.firstName} ${l.lastName || ''}`.trim() : "Josiah Leyland (Line Operator)";
+            const opName = l.firstName ? `${l.firstName} ${l.lastName || ''}`.trim() : "Noah Bennett (Line Operator)";
             return {
               id: `LOG-${(l.id || '').substring(0, 6).toUpperCase() || idx + 100}`,
               time: l.loggedAt ? new Date(l.loggedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Just now",
@@ -3854,8 +3854,8 @@ export class DashboardsService {
         id: "HO-991",
         shiftFrom: "Shift C (Night)",
         shiftTo: "Shift A (Day)",
-        handedOverBy: "Ronald Robinson",
-        receivedBy: "Douglas Andrew",
+        handedOverBy: "Sarah Jenkins",
+        receivedBy: "Liam Carter",
         notes: "Smokehouse #3 and Weiler Grinder running nominal. Pre-op inspection passed at 05:30. Multivac R535 seal bar tension verified.",
         status: "SIGNED OFF",
         timestamp: "2026-09-20 05:55"
@@ -3895,7 +3895,7 @@ export class DashboardsService {
           ${validPlant},
           ${payload.shiftFrom || 'Shift A (Day)'},
           ${payload.shiftTo || 'Shift B (Evening)'},
-          'Ronald Robinson',
+          'Sarah Jenkins',
           ${payload.receivedBy || 'Incoming Operator'},
           0,
           0,
@@ -3929,7 +3929,7 @@ export class DashboardsService {
       id: handoffId,
       shiftFrom: payload.shiftFrom,
       shiftTo: payload.shiftTo,
-      handedOverBy: "Ronald Robinson",
+      handedOverBy: "Sarah Jenkins",
       receivedBy: payload.receivedBy,
       notes: payload.notes,
       status: "SIGNED OFF",
@@ -4238,7 +4238,7 @@ export class DashboardsService {
           .from(users)
           .where(isValidUuid(tenantId) ? eq(users.tenantId, tenantId) : sql`1=1`)
           .limit(1);
-        shiftLead = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Ronald Robinson";
+        shiftLead = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Sarah Jenkins";
       }
 
       // Active Department Schedules from real production orders stored in DB
@@ -5367,7 +5367,7 @@ export class DashboardsService {
               trainingType: "Mandatory Safety",
               completionDate: t.status === "Completed" ? (t.completionDate || "2026-08-10") : "Pending",
               expiryDate: t.expiryDate || "2027-08-10",
-              trainer: "Stephanie Kuzmych (QA & Safety Lead)",
+              trainer: "Dr. Rachel Thorne (QA & Safety Lead)",
               status: t.status || "In Progress",
               certification: t.certNo || `CERT-${s.employeeCode}`
             });
@@ -5382,7 +5382,7 @@ export class DashboardsService {
             trainingType: "Mandatory Safety",
             completionDate: certs.trainingStatus === "Up to Date" ? (certs.trainingCompletionDate || "2026-08-10") : "Pending",
             expiryDate: certs.trainingTargetDate || "2027-08-10",
-            trainer: "Stephanie Kuzmych (QA & Safety Lead)",
+            trainer: "Dr. Rachel Thorne (QA & Safety Lead)",
             status: certs.trainingStatus === "Up to Date" ? "Completed" : (certs.trainingStatus || "In Progress"),
             certification: certs.certificateNumber || `CERT-${s.employeeCode}`
           });
@@ -6841,9 +6841,9 @@ export class DashboardsService {
         userRecord = u;
       }
 
-      const userName = userRecord ? `${userRecord.firstName} ${userRecord.lastName}` : "Ronald Robinson";
+      const userName = userRecord ? `${userRecord.firstName} ${userRecord.lastName}` : "Sarah Jenkins";
       const userEmail = userRecord?.email || "supervisor@maintenx.com";
-      const userPhone = userRecord?.phone || "+1 (905) 555-0144";
+      const userPhone = userRecord?.phone || "+1 (555) 014-0144";
 
       // 2. Fetch staff record from public.staff table
       let staffRecord = null;
@@ -6884,11 +6884,11 @@ export class DashboardsService {
     } catch (err) {
       console.error("[DashboardsService] Error in getSupervisorProfile:", err);
       return {
-        name: "Ronald Robinson",
+        name: "Sarah Jenkins",
         title: "Processing Operations Supervisor",
         employeeId: "EMP-1054",
         email: "supervisor@maintenx.com",
-        phone: "+1 (905) 555-0144",
+        phone: "+1 (555) 014-0144",
         plant: "Plant 1 - Meat Processing & Smokehouse Facility",
         shift: "Shift A (06:00 - 14:30)",
         certifications: [

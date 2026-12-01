@@ -340,7 +340,7 @@ export function ScheduleVersions() {
                 <textarea
                   rows={3}
                   required
-                  placeholder="e.g. Optimized Line 1 sequence after Whole Foods PO-WF-88901 allocation"
+                  placeholder="e.g. Optimized Line 1 sequence after Oakridge Fresh PO-OF-88901 allocation"
                   value={versionReason}
                   onChange={(e) => setVersionReason(e.target.value)}
                   className="form-input"

@@ -510,7 +510,7 @@ export class MasterDataService {
     const newId = `PLT-0${inMemoryPlants.length + 1}`;
     const plantCode = (input.code ? String(input.code).trim().toUpperCase() : `PLT-${Date.now().toString().slice(-4)}`);
     const plantName = (input.name || "Main Manufacturing Plant").toString().trim();
-    const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Oshawa") || "Oshawa").toString().trim();
+    const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Demo City") || "Demo City").toString().trim();
     const state = (input.state || (input.location ? input.location.split(',')[1]?.trim() : "Ontario") || "Ontario").toString().trim();
     const country = (input.country || (input.location ? input.location.split(',')[2]?.trim() : "Canada") || "Canada").toString().trim();
     const timezone = ((input.timezone || "America/Toronto").replace(/\s*\(.*\)/, "").trim()) || "America/Toronto";
@@ -3106,11 +3106,11 @@ export class MasterDataService {
             expectedYieldPct: Number(r.yield_percent) || 99.0,
             status: statusDisplay,
             approvalStatus: r.approval_status || "Approved",
-            createdBy: r.created_by || "Stefan Crawford",
+            createdBy: r.created_by || "Alex Morgan",
             lastUpdated: r.updated_at ? new Date(r.updated_at).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
             components,
             revisionHistory: [
-              { revision: r.version || "R1", status: r.approval_status || "Approved", createdBy: r.created_by || "Stefan Crawford", date: new Date(r.created_at).toISOString().substring(0, 10), changes: "Formulation active in PostgreSQL public.boms", approvedBy: "Stephanie Kuzmych" }
+              { revision: r.version || "R1", status: r.approval_status || "Approved", createdBy: r.created_by || "Alex Morgan", date: new Date(r.created_at).toISOString().substring(0, 10), changes: "Formulation active in PostgreSQL public.boms", approvedBy: "Dr. Rachel Thorne" }
             ]
           };
         });
@@ -3176,7 +3176,7 @@ export class MasterDataService {
       const yieldNum = Number(String(input.yieldTarget || input.yieldPercent || "99.0").replace(/[^\d.]/g, "")) || 99.0;
       const status = input.status || "Draft";
       const approvalStatus = input.approvalStatus || (status === "Active" ? "Approved" : "Draft");
-      const createdBy = input.createdBy || "Ronald Robinson";
+      const createdBy = input.createdBy || "Sarah Jenkins";
 
       // 4. Insert into public.boms
       const [inserted] = await db.insert(boms).values({
@@ -3272,7 +3272,7 @@ export class MasterDataService {
         createdBy,
         lastUpdated: new Date().toISOString().substring(0, 10),
         revisionHistory: [
-          { revision: version, status: approvalStatus, createdBy, date: new Date().toISOString().substring(0, 10), changes: "Initial BOM Draft Formulation registered in DB.", approvedBy: approvalStatus === "Approved" ? "Stephanie Kuzmych" : "-" }
+          { revision: version, status: approvalStatus, createdBy, date: new Date().toISOString().substring(0, 10), changes: "Initial BOM Draft Formulation registered in DB.", approvedBy: approvalStatus === "Approved" ? "Dr. Rachel Thorne" : "-" }
         ]
       };
     } catch (err: any) {

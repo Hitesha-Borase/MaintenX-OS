@@ -494,7 +494,7 @@ export function ShipmentsDemand() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Whole Foods Market - Chicago Distribution Hub"
+                  placeholder="e.g. Oakridge Fresh Market - Central Distribution Hub"
                   value={newShipment.destination}
                   onChange={(e) => setNewShipment({ ...newShipment, destination: e.target.value })}
                   className="form-input"

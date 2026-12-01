@@ -1470,7 +1470,7 @@ export class WarehouseService {
       orderNumber: r.orderNumber,
       customer: r.customerName || "Commercial Distribution Hub",
       customerName: r.customerName,
-      dest: r.destination || "Target regional hub",
+      dest: r.destination || "Regional distribution hub",
       destination: r.destination,
       cargo: r.quantity || "12 Pallets",
       quantity: r.quantity,
@@ -3499,7 +3499,7 @@ export class WarehouseService {
         finishedGoods: s.finishedGoods || "Finished Goods Consignment",
         batchLot: s.batchLot || "LOT-FG",
         quantity: s.quantity || "0 Cases",
-        carrier: s.carrier || "Challenger Freight Lines",
+        carrier: s.carrier || "Vanguard Freight Lines",
         shipDate: s.dispatchDate ? (typeof s.dispatchDate === 'string' ? s.dispatchDate.substring(0, 10) : new Date(s.dispatchDate).toISOString().substring(0, 10)) : "",
         destination: s.destination || s.customerOrderDeliveryAddress || "Logistics Depot",
         status: s.status || "Scheduled",
@@ -3719,7 +3719,7 @@ export class WarehouseService {
           finishedGoods: resolvedFinishedGoods,
           batchLot: input.batchLot ? String(input.batchLot).trim() : null,
           quantity: rawQtyStr,
-          carrier: input.carrier ? String(input.carrier).trim() : "Challenger Freight Lines",
+          carrier: input.carrier ? String(input.carrier).trim() : "Vanguard Freight Lines",
           destination: input.destination ? String(input.destination).trim() : (linkedCustomerOrder?.deliveryAddress || "Regional Distribution Depot"),
           status: input.status || "Scheduled",
           trailerNo: input.trailerNo ? String(input.trailerNo).trim() : `TR-${Math.floor(5000 + Math.random() * 4000)}`,
@@ -6480,8 +6480,8 @@ export class WarehouseService {
 }
 
 let shipmentTrackingStore = [
-  { id: "TRK-9011", orderId: "ORD-991", dest: "Walmart Logistics - Houston", destination: "Walmart Logistics - Houston", status: "In Transit", eta: "2026-09-01 10:00", carrier: "Swift Transportation", trailerNo: "TR-4401" },
-  { id: "TRK-9010", orderId: "ORD-992", dest: "Target regional Chicago", destination: "Target regional Chicago", status: "Delivered", eta: "Delivered 2026-08-31", carrier: "Titan Freight", trailerNo: "TR-8812" }
+  { id: "TRK-9011", orderId: "ORD-991", dest: "Summit Retail Logistics - Demo Hub", destination: "Summit Retail Logistics - Demo Hub", status: "In Transit", eta: "2026-09-01 10:00", carrier: "Horizon Express Freight", trailerNo: "TR-4401" },
+  { id: "TRK-9010", orderId: "ORD-992", dest: "Pinnacle Regional Demo Hub", destination: "Pinnacle Regional Demo Hub", status: "Delivered", eta: "Delivered 2026-08-31", carrier: "Titan Freight", trailerNo: "TR-8812" }
 ];
 
 let warehouseReportsStore = [

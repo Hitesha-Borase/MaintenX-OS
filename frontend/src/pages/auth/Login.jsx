@@ -370,7 +370,7 @@ export function Login() {
                   The Great Canadian <span style={{ color: "#B27E33" }}>Meat Co.</span>
                 </h1>
                 <p style={{ fontSize: "11.5px", color: "var(--text-secondary)", margin: "3px 0 0 0", fontWeight: 600 }}>
-                  MaintenX OS Operations Portal • Oshawa/Whitby
+                  MaintenX OS Operations Portal • Demo Operations Center
                 </p>
               </div>
             </div>
