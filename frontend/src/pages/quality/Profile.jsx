@@ -27,7 +27,7 @@ export function Profile() {
   const [verifyingCertId, setVerifyingCertId] = useState(null);
 
   const [profileData, setProfileData] = useState({
-    name: "Stephanie Kuzmych",
+    name: "Dr. Rachel Thorne",
     role: "Quality Assurance Lead",
     badgeTitle: "QA SIGNATORY AUTHORITY",
     subBadge: "CCP AUDITOR",

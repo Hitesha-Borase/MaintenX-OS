@@ -55,7 +55,7 @@ export function ShiftHandoff() {
     const handoffData = {
       shiftFrom,
       shiftTo,
-      handedOverBy: "Ronald Robinson (Operations Supervisor)",
+      handedOverBy: "Sarah Jenkins (Operations Supervisor)",
       receivedBy: incomingSuper,
       notes: fullNotes,
       stage
@@ -283,7 +283,7 @@ export function ShiftHandoff() {
         isOpen={isSignModalOpen}
         onClose={() => setIsSignModalOpen(false)}
         title="Electronic Signature & Handoff Lock"
-        subtitle={`Stage: ${stage} | Signee: Ronald Robinson`}
+        subtitle={`Stage: ${stage} | Signee: Sarah Jenkins`}
         maxWidth="480px"
         footer={
           <>

@@ -87,7 +87,7 @@ export function SanitationChecklist() {
 
   const [selectedLoop, setSelectedLoop] = useState("Smokehouse & Injector Sanitation Loop 01 (Ruhle & Smokehouse Racks)");
   const [sanitationType, setSanitationType] = useState("Thermal Wash & Alkaline Foam Sanitization Cycle (RC-21)");
-  const [operatorName, setOperatorName] = useState("Stephanie Kuzmych (QA Manager)");
+  const [operatorName, setOperatorName] = useState("Dr. Rachel Thorne (QA Manager)");
   const [steps, setSteps] = useState(INITIAL_SANITATION_STEPS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loading, setLoading] = useState(false);

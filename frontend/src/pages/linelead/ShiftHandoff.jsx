@@ -34,7 +34,7 @@ export function ShiftHandoff() {
     addShiftHandoff({
       shiftFrom,
       shiftTo,
-      handedOverBy: "Ronald Robinson (Line Lead)",
+      handedOverBy: "Sarah Jenkins (Line Lead)",
       receivedBy: incomingOp,
       notes
     });
@@ -167,7 +167,7 @@ export function ShiftHandoff() {
         isOpen={isSignModalOpen}
         onClose={() => setIsSignModalOpen(false)}
         title="Electronic Signature & Handoff Lock"
-        subtitle="Signee: Ronald Robinson (Line Lead)"
+        subtitle="Signee: Sarah Jenkins (Line Lead)"
         maxWidth="480px"
         footer={
           <>

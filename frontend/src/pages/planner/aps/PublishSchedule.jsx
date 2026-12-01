@@ -111,7 +111,7 @@ export function PublishSchedule() {
     try {
       const res = await planningService.publishSchedule({
         versionId: selectedVersion,
-        publishedBy: "Stefan Crawford (Plant Manager)"
+        publishedBy: "Alex Morgan (Plant Manager)"
       });
       
       setScheduleVersions((prev) =>
@@ -119,7 +119,7 @@ export function PublishSchedule() {
       );
 
       if (publishScheduleVersion) {
-        publishScheduleVersion(selectedVersion, "Stefan Crawford (Plant Manager)");
+        publishScheduleVersion(selectedVersion, "Alex Morgan (Plant Manager)");
       }
 
       addToast(res?.message || `Master Schedule ${selectedVersion} published and dispatched to plant floor!`, "success");

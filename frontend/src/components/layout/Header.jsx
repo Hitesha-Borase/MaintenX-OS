@@ -58,7 +58,7 @@ export function Header() {
   } = useApp();
 
   const navigate = useNavigate();
-  const { currentRole, setRoleById, ROLES, logout, isModuleEnabled } = useRole();
+  const { currentRole, logout } = useRole();
   const { company } = useMasterData();
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -366,7 +366,30 @@ export function Header() {
                       } catch { /* ignore */ }
                       if (n.linkUrl) {
                         setShowNotificationsMenu(false);
-                        navigate(n.linkUrl);
+                        const roleId = currentRole?.id || "";
+                        const rolePrefixMap = {
+                          operator: ["/operator"],
+                          line_lead: ["/linelead"],
+                          supervisor: ["/supervisor"],
+                          planner: ["/planner"],
+                          warehouse: ["/warehouse", "/inventory", "/traceability"],
+                          quality: ["/quality"],
+                          ci_engineer: ["/ci"],
+                          maintenance: ["/maintenance"],
+                          executive: ["/executive"],
+                          master_admin: ["/master"],
+                          admin: ["/"],
+                          plant_manager: ["/"],
+                        };
+                        const allowedPrefixes = rolePrefixMap[roleId] || ["/"];
+                        const isCommonRoute = n.linkUrl.startsWith("/notifications") || n.linkUrl.startsWith("/profile");
+                        const canOpenTarget = isCommonRoute || allowedPrefixes.some((p) => p === "/" || n.linkUrl.startsWith(p));
+
+                        if (canOpenTarget) {
+                          navigate(n.linkUrl);
+                        } else {
+                          navigate(roleId === "maintenance" ? "/maintenance/notifications" : "/notifications");
+                        }
                       }
                     }}
                     style={{
@@ -537,97 +560,28 @@ export function Header() {
                 <User size={14} color="#C89547" /> My Profile
               </button>
 
-              {/* Switch Role Perspective */}
-              <div style={{ borderTop: "1px solid var(--border-subtle, #EFEAE2)", marginTop: "4px", paddingTop: "6px" }}>
-                <div style={{ fontSize: "10px", fontWeight: 800, color: "var(--text-muted, #8C7B6E)", textTransform: "uppercase", padding: "4px 8px", letterSpacing: "0.05em" }}>
-                  Switch Role Perspective
-                </div>
-                <div style={{ maxHeight: "180px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "2px" }}>
-                  {ROLES?.map((r) => {
-                    const isEnabled = typeof isModuleEnabled === "function" ? isModuleEnabled(r.module) !== false : true;
-                    const isSelected = currentRole?.id === r.id;
-
-                    return (
-                      <button
-                        key={r.id}
-                        onClick={() => {
-                          if (!isEnabled) {
-                            addToast(
-                              `Role '${r.label}' (${(r.module || "").toUpperCase()} module) is not included in your active subscription plan. Upgrade your plan to unlock access.`,
-                              "warning"
-                            );
-                            return;
-                          }
-                          setRoleById(r.id);
-                          setShowProfileMenu(false);
-                          addToast(`Switched perspective to ${r.label} (${r.user?.name || "User"})!`, "success");
-                          navigate(r.defaultRoute || "/dashboard");
-                        }}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          padding: "6px 10px",
-                          borderRadius: "6px",
-                          border: "none",
-                          backgroundColor: isSelected ? "rgba(200, 149, 71, 0.15)" : "transparent",
-                          color: !isEnabled
-                            ? "var(--text-muted, #A09082)"
-                            : isSelected
-                            ? "#8C5B23"
-                            : "var(--text-primary, #261603)",
-                          fontSize: "11px",
-                          fontWeight: isSelected ? 800 : 600,
-                          cursor: isEnabled ? "pointer" : "not-allowed",
-                          textAlign: "left",
-                          opacity: !isEnabled ? 0.65 : 1
-                        }}
-                        title={!isEnabled ? `Locked - Not in your current subscription plan` : r.label}
-                        onMouseEnter={(e) => {
-                          if (!isSelected && isEnabled) e.currentTarget.style.backgroundColor = "var(--bg-card-subtle, #FAF6F0)";
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!isSelected && isEnabled) e.currentTarget.style.backgroundColor = "transparent";
-                        }}
-                      >
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", overflow: "hidden" }}>
-                          {!isEnabled && <Lock size={11} color="var(--text-muted)" style={{ flexShrink: 0 }} />}
-                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {r.label}
-                          </span>
-                        </div>
-                        {isSelected ? (
-                          <CheckCircle size={12} color="#C89547" style={{ flexShrink: 0 }} />
-                        ) : !isEnabled ? (
-                          <span style={{ fontSize: "9px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.02em" }}>
-                            LOCKED
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div style={{ borderTop: "1px solid var(--border-subtle, #EFEAE2)", marginTop: "4px", paddingTop: "4px" }}>
+                <button
+                  onClick={handleLogout}
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    padding: "8px 12px",
+                    borderRadius: "8px",
+                    border: "none",
+                    backgroundColor: "transparent",
+                    color: "var(--red-500, #EF4444)",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    textAlign: "left"
+                  }}
+                >
+                  <LogOut size={14} /> Logout Session
+                </button>
               </div>
-
-              <button
-                onClick={handleLogout}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: "none",
-                  backgroundColor: "transparent",
-                  color: "var(--red-500, #EF4444)",
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textAlign: "left"
-                }}
-              >
-                <LogOut size={14} /> Logout Session
-              </button>
             </div>
           )}
         </div>

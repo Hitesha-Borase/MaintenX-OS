@@ -23,7 +23,7 @@ export function CCPChecks() {
   const [newVal, setNewVal] = useState("");
   const [selectedCcpType, setSelectedCcpType] = useState("Thermal Lethality Critical Core Temperature (CCP-1)");
   const [batchNo, setBatchNo] = useState("BAT-MEAT-2026-01");
-  const [operator, setOperator] = useState("Stefan Crawford (Plant Manager)");
+  const [operator, setOperator] = useState("Alex Morgan (Plant Manager)");
   const [selectedDetail, setSelectedDetail] = useState(null);
 
   const formatCheckTimeAndDate = (checkedAt) => {
@@ -74,7 +74,7 @@ export function CCPChecks() {
             status: c.status || "PASS",
             time,
             date,
-            operator: c.operator || "Stephanie Kuzmych",
+            operator: c.operator || "Dr. Rachel Thorne",
             equipment: c.lineName || "LINE-SMK-01 (Thermal Smokehouse Line)",
             location: c.lineName ? `${c.lineName} — Processing Area` : "LINE-SMK-01 Smokehouse Facility",
             method: "Dual Core Thermal Probe & Data Logger",

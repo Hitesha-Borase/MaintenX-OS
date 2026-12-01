@@ -57,7 +57,7 @@ export function Dispatch() {
         shipmentId: d.id || d.realId,
         id: d.realId || d.id,
         bolNumber: d.bolNumber || `BOL-${d.id}`,
-        driver: "Ashley Kulcar",
+        driver: "Carlos Mendez",
         trailerNo: d.trailerNo || "TR-5510"
       });
       addToast(`Shipment ${d.id} dispatched! Inventory deducted & BoL issued.`, "success");

@@ -111,7 +111,7 @@ export function StaffingPage() {
       line: availableLines[0] || "Warehouse & Material Staging",
       required: 4,
       assigned: 4,
-      supervisor: availableSupervisors[0] || "Ashley Kulcar",
+      supervisor: availableSupervisors[0] || "Carlos Mendez",
       shift: selectedShift,
       notes: ""
     });
@@ -559,11 +559,11 @@ export function StaffingPage() {
                   <datalist id="supervisors-datalist">
                     {Array.from(new Set([
                       ...availableSupervisors,
-                      "David Markov",
-                      "Ronald Robinson",
+                      "Marcus Vance",
+                      "Sarah Jenkins",
                       "David Kim",
-                      "Stephanie Kuzmych",
-                      "Ashley Kulcar",
+                      "Dr. Rachel Thorne",
+                      "Carlos Mendez",
                       "Thomas Sterling"
                     ])).map((sup, idx) => (
                       <option key={idx} value={sup} />

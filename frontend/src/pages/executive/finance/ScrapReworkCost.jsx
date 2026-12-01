@@ -52,7 +52,7 @@ export function ScrapReworkCost() {
 
   // Form State for Audit Log Modal
   const [auditAction, setAuditAction] = useState("Approve Loss Write-Off & Close Quarantine");
-  const [auditorName, setAuditorName] = useState("Pete Vanslyke (Executive)");
+  const [auditorName, setAuditorName] = useState("Victoria Sterling (Executive)");
   const [responsibleDept, setResponsibleDept] = useState("Pasteurization & Quality Gate");
   const [correctiveDirectives, setCorrectiveDirectives] = useState(
     "CCP excursion root cause resolved; recalibrate RTD sensor probe before next batch run."

@@ -82,8 +82,7 @@ export function ShipmentTracking() {
         trailerNo: newTracking.trailerNo,
         status: newTracking.status,
         shipDate: newTracking.eta,
-        quantity: "20 Pallets",
-        orderNumber: `ORD-${Math.floor(88000 + Math.random() * 1000)}`
+        quantity: "20 Pallets"
       });
       addToast(`Tracked shipment ${shipNum} registered in database!`, "success");
       setIsAddModalOpen(false);
@@ -91,7 +90,7 @@ export function ShipmentTracking() {
       await fetchTracking();
     } catch (err) {
       console.error("Failed to add tracked shipment:", err);
-      addToast("Failed to register tracked shipment in database", "error");
+      addToast(err?.response?.data?.message || err?.message || "Failed to register tracked shipment in database", "error");
     } finally {
       setSubmitting(false);
     }

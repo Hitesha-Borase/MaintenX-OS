@@ -29,7 +29,7 @@ export function AllergenChecks() {
     line: "LINE-PKG-01 Slicing & Packaging Line",
     testMethod: "Lateral Flow Strip (Neogen)",
     targetAllergen: "Mustard & Gluten Free (<5 ppm)",
-    auditor: "Stephanie Kuzmych"
+    auditor: "Dr. Rachel Thorne"
   });
 
   const fetchAudits = async () => {
@@ -101,7 +101,7 @@ export function AllergenChecks() {
         line: "LINE-PKG-01 Slicing & Packaging Line",
         testMethod: "Lateral Flow Strip (Neogen)",
         targetAllergen: "Mustard & Gluten Free (<5 ppm)",
-        auditor: "Stephanie Kuzmych"
+        auditor: "Dr. Rachel Thorne"
       });
       await fetchAudits();
       addToast("New allergen verification check saved to database.", "success");

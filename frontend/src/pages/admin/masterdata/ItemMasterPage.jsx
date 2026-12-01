@@ -965,7 +965,7 @@ export function ItemMasterPage() {
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Created on {viewingSku.createdDate || "2026-08-01"} by {viewingSku.createdBy || "Ronald Robinson"}.</div>
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Created on {viewingSku.createdDate || "2026-08-01"} by {viewingSku.createdBy || "Sarah Jenkins"}.</div>
                 )}
               </div>
             </div>

@@ -35,7 +35,7 @@ export function Reports() {
   const [pdfForm, setPdfForm] = useState({
     facilityScope: "Enterprise Fleet (Consolidated)",
     reportingPeriod: "Current Month-to-Date (MTD)",
-    signatory: "Pete Vanslyke (Executive Director)",
+    signatory: "Victoria Sterling (Executive Director)",
     includeNarrative: true,
     includeLedger: true,
     includeComplianceStamp: true,
@@ -77,7 +77,7 @@ export function Reports() {
     setPdfForm({
       facilityScope: "Enterprise Fleet (Consolidated)",
       reportingPeriod: "Current Month-to-Date (MTD)",
-      signatory: "Pete Vanslyke (Executive Director)",
+      signatory: "Victoria Sterling (Executive Director)",
       includeNarrative: true,
       includeLedger: true,
       includeComplianceStamp: true,

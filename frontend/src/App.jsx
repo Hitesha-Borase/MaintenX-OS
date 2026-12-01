@@ -421,7 +421,7 @@ function RoleProtectedRoute({ children }) {
           </p>
         </div>
         <div style={{ padding: "14px 18px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)", fontSize: "12px", color: "var(--text-muted)", maxWidth: "440px" }}>
-          To view this dashboard, please switch to a role with higher permission level (e.g. <strong>Plant Manager</strong> or <strong>System Administrator</strong>) using the switcher in the header above.
+          To view this dashboard, please log out and sign in with an authorized account (e.g. <strong>Plant Manager</strong> or <strong>System Administrator</strong>).
         </div>
       </div>
     );

@@ -75,7 +75,7 @@ export function WorkOrdersPage() {
     type: "Corrective",
     priority: "P2 - High",
     department: "Packaging",
-    assignedTechnician: "David Markov (Maintenance Lead)",
+    assignedTechnician: "Marcus Vance (Maintenance Lead)",
     failureCode: "MEC-004",
     symptom: "",
     description: "",
@@ -133,7 +133,7 @@ export function WorkOrdersPage() {
       type: "Corrective",
       priority: "P2 - High",
       department: "Packaging",
-      assignedTechnician: "David Markov (Maintenance Lead)",
+      assignedTechnician: "Marcus Vance (Maintenance Lead)",
       failureCode: "MEC-004",
       symptom: "",
       description: "",
@@ -153,7 +153,7 @@ export function WorkOrdersPage() {
       comments: [
         ...(prev.comments || []),
         {
-          user: "David Markov",
+          user: "Marcus Vance",
           time: new Date().toISOString().replace("T", " ").substring(0, 16),
           text: newCommentText
         }
