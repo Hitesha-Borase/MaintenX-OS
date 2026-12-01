@@ -474,7 +474,7 @@ export function NetRequirements() {
                 <th>Shortage</th>
                 <th>Service Risk</th>
                 <th>Suggested Action</th>
-                <th style={{ textAlign: "right", position: "sticky", right: 0, backgroundColor: "#FAF8F5", zIndex: 2, boxShadow: "-2px 0 6px rgba(0,0,0,0.05)" }}>Action</th>
+                <th style={{ textAlign: "right" }}>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -585,7 +585,7 @@ export function NetRequirements() {
                     <span style={{ fontSize: "11px", color: "var(--text-secondary)", fontWeight: 500 }}>{m.suggestedAction}</span>
                   </td>
 
-                  <td style={{ padding: "10px 14px", textAlign: "right", whiteSpace: "nowrap", position: "sticky", right: 0, backgroundColor: "#FAF8F5", zIndex: 1, boxShadow: "-2px 0 6px rgba(0,0,0,0.05)" }}>
+                  <td style={{ padding: "10px 14px", textAlign: "right", whiteSpace: "nowrap" }}>
                     <div style={{ display: "inline-flex", gap: "6px", alignItems: "center", justifyContent: "flex-end" }}>
                       {m.shortage > 0 && (
                         <Button
