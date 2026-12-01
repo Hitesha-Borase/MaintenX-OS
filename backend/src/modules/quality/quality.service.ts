@@ -1,4 +1,5 @@
 import { db, pool } from "../../config/database.js";
+import { notifyHandoff } from "../../shared/utils/notifyHandoff.js";
 import { ccpChecks, qaReleases, qualityHolds, deviations, capaRecords, productChecks, preopChecks, sanitationCipSteps, sanitationCipConfig, allergenAudits, lineReadiness, cleaningVerifications, processChecks, ncrs, qualityInvestigations, batchQualityReviews, batchHistory, batchQualityRecords, qaReleaseQueue, qaApprovedReleases, qaDispositionRecords, qaAuditTrail, qaReports, qaNotifications, qaProfiles, qaCertifications } from "../../db/schema/quality.js";
 import { batches, productionOrders } from "../../db/schema/production.js";
 import { users } from "../../db/schema/users.js";
@@ -681,6 +682,17 @@ export class QualityService {
       entityId: batch.batchNumber,
       newValues: { disposition: input.disposition, coaUrl },
       ipAddress,
+    });
+
+    await notifyHandoff({
+      tenantId,
+      plantId,
+      title: `QA Release ${input.disposition} — ${batch.batchNumber}`,
+      message: `Batch ${batch.batchNumber} disposition: ${input.disposition}. ${input.disposition === "RELEASED" ? "Finished goods ready for pick & dispatch." : "Review QA hold/disposition details."}`,
+      category: "QUALITY",
+      severity: input.disposition === "RELEASED" ? "INFO" : "CRITICAL",
+      targetRole: "WAREHOUSE",
+      linkUrl: input.disposition === "RELEASED" ? "/warehouse/finished-goods" : "/quality/release/blocked",
     });
 
     return release;
