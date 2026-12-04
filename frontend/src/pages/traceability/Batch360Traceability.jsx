@@ -206,7 +206,7 @@ export function Batch360Traceability() {
                   MOCK RECALL DRILL EXECUTION COMPLETED (Grade A+)
                 </h4>
                 <p style={{ fontSize: "12px", color: "#FCA5A5", marginTop: "2px" }}>
-                  Affected Product: {currentRecord.productName} • 24,000 Units • 2 DC Destinations (Whole Foods Atlanta, Target Charlotte)
+                  Affected Product: {currentRecord.productName} • 24,000 Units • 2 DC Destinations (Oakridge Fresh Regional DC, Pinnacle Metro DC)
                 </p>
                 <div style={{ display: "flex", gap: "16px", marginTop: "8px", fontSize: "11px", color: "#FFFFFF" }}>
                   <span>Time to 100% Traceability: <strong>4.2 seconds</strong></span>

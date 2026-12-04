@@ -187,19 +187,30 @@ export function LandingPage() {
     }
   };
 
-  const handleDemoSubmit = (e) => {
+  const handleDemoSubmit = async (e) => {
     e.preventDefault();
-    const userName = demoForm.name.trim() || "Enterprise Guest";
+    const userName = demoForm.name.trim();
     const userEmail = demoForm.email.trim();
-    if (!userEmail) return;
+    const plantName = demoForm.plant.trim();
+    if (!userName || !userEmail) return;
 
-    addToast(`Demo scheduled for ${userName}! Launching live factory environment...`, "success");
-    setIsDemoModalOpen(false);
-    setDemoForm({ name: "", email: "", plant: "" });
-    if (login) {
-      login("plant_manager");
+    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:4000/api/v1";
+    try {
+      const res = await fetch(`${apiBase}/public/demo-requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fullName: userName, email: userEmail, plantName })
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody?.message || "Failed to submit demo request");
+      }
+      addToast(`Thank you, ${userName}! Your demo request has been submitted. Our team will contact you shortly.`, "success");
+      setIsDemoModalOpen(false);
+      setDemoForm({ name: "", email: "", plant: "" });
+    } catch (err) {
+      addToast(err.message || "Could not submit demo request. Please try again.", "error");
     }
-    navigate("/command-center");
   };
 
   const handleLaunchApp = () => {
@@ -804,15 +815,15 @@ export function LandingPage() {
               <div className="saas-footer-col-title">Plant Facility</div>
               <div className="saas-footer-contact-item">
                 <MapPin size={15} color="#B27E33" style={{ marginTop: "3px", flexShrink: 0 }} />
-                <span>1390 Hopkins Street, Whitby, Ontario, L1N 2C3, Canada</span>
+                <span>100 Commerce Way, Demo City, ON L1A 2B3, Canada</span>
               </div>
               <div className="saas-footer-contact-item">
                 <Phone size={15} color="#B27E33" style={{ flexShrink: 0 }} />
-                <span>+1 (905) 666-2005</span>
+                <span>+1 (555) 010-2000</span>
               </div>
               <div className="saas-footer-contact-item">
                 <Mail size={15} color="#B27E33" style={{ flexShrink: 0 }} />
-                <span>operations@greatcanadianmeat.com</span>
+                <span>operations@demofoods.example</span>
               </div>
             </div>
           </div>
@@ -902,7 +913,7 @@ export function LandingPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. David Markov"
+                  placeholder="e.g. Alex Morgan"
                   value={demoForm.name}
                   onChange={(e) => setDemoForm({ ...demoForm, name: e.target.value })}
                   style={{

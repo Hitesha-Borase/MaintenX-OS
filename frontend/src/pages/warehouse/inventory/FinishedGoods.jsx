@@ -136,7 +136,7 @@ export function FinishedGoods() {
       qaStatus: "QA Released",
       palletSerial: "20 Pallets",
       shipmentStatus: "Ready to Ship",
-      destination: "Metro Supermarkets Distribution Hub",
+      destination: "Horizon Supermarkets Distribution Hub",
       tempCheck: "18.5°C Controlled",
       notes: ""
     });
@@ -787,7 +787,7 @@ export function FinishedGoods() {
               </label>
               <input
                 type="text"
-                placeholder="e.g. Metro Supermarkets Hub (Toronto)"
+                placeholder="e.g. Horizon Supermarkets Hub (Demo City)"
                 value={formData.destination}
                 onChange={(e) => setFormData({ ...formData, destination: e.target.value })}
                 className="form-input"

@@ -46,7 +46,7 @@ export function AIPlanningAssistant() {
   const [quickPrompts, setQuickPrompts] = useState([
     "How can we eliminate Line 1 changeover losses?",
     "What is the fastest way to resolve the 28mm HDPE cap shortage?",
-    "Simulate shifting Kroger order PO-KR-99321 to next Tuesday."
+    "Simulate shifting Crestview order PO-CR-99321 to next Tuesday."
   ]);
 
   useEffect(() => {
@@ -98,9 +98,9 @@ export function AIPlanningAssistant() {
       if (lower.includes("changeover") || lower.includes("line 1")) {
         reply = "Analysis of Line 1: Sequencing '500ml Sparkling Citrus Soda' directly before '1L Tonic Water' merges clean-in-place CIP-04 washout cycles, saving 45 minutes of mechanical swap time and 1,200 Liters of sanitization fluids.";
       } else if (lower.includes("shortage") || lower.includes("cap")) {
-        reply = "MRP Shortage Alert: 28mm HDPE Caps (PKG-2001) has a net deficit of 10,240 units. Authorizing an expedited LTL delivery from secondary vendor 'Crown Packaging' will arrive by Thursday 08:00, preventing a 12-hour Line 1 stoppage.";
-      } else if (lower.includes("kroger") || lower.includes("shift") || lower.includes("tuesday")) {
-        reply = "Simulation complete for Kroger order PO-KR-99321: Shifting the 25,000 unit run to Tuesday Shift B drops peak Line 1 capacity load from 98% to a balanced 84%, providing a safe 4-hour maintenance window for filler lubrication without breaching customer SLA.";
+        reply = "MRP Shortage Alert: 28mm HDPE Caps (PKG-2001) has a net deficit of 10,240 units. Authorizing an expedited LTL delivery from secondary vendor 'Summit Packaging' will arrive by Thursday 08:00, preventing a 12-hour Line 1 stoppage.";
+      } else if (lower.includes("crestview") || lower.includes("shift") || lower.includes("tuesday")) {
+        reply = "Simulation complete for Crestview order PO-CR-99321: Shifting the 25,000 unit run to Tuesday Shift B drops peak Line 1 capacity load from 98% to a balanced 84%, providing a safe 4-hour maintenance window for filler lubrication without breaching customer SLA.";
       } else {
         reply = `Evaluated schedule simulation for "${textToSend}". Live APS model calculated zero critical path violations. Work center Line 1 OEE projection improved by +1.4% with optimal sequencing.`;
       }
@@ -220,7 +220,7 @@ export function AIPlanningAssistant() {
             lineHeight: 1.6
           }}
         >
-          "Sequencing 500ml Sparkling Citrus Soda (SKU-5001) prior to 1L Tonic Water (SKU-5002) avoids a deep allergen CIP-04 flush, saving <strong style={{ color: "var(--text-primary)" }}>45 minutes</strong> of line downtime and ensuring on-time delivery for Kroger order PO-KR-99321."
+          "Sequencing 500ml Sparkling Citrus Soda (SKU-5001) prior to 1L Tonic Water (SKU-5002) avoids a deep allergen CIP-04 flush, saving <strong style={{ color: "var(--text-primary)" }}>45 minutes</strong> of line downtime and ensuring on-time delivery for Crestview order PO-CR-99321."
         </p>
 
         {/* Buttons Row - Wrap cleanly on mobile */}
@@ -310,7 +310,7 @@ export function AIPlanningAssistant() {
               <strong style={{ color: "var(--text-primary)", fontSize: "14px" }}>{simData.cipWash}</strong>
             </div>
             <div>
-              <span style={{ color: "var(--text-muted)", display: "block" }}>Kroger PO SLA:</span>
+              <span style={{ color: "var(--text-muted)", display: "block" }}>Crestview PO SLA:</span>
               <strong style={{ color: "#059669", fontSize: "14px" }}>{simData.sla}</strong>
             </div>
           </div>

@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
     // Dev Server Configuration
     server: {
       port: 5173,
+      strictPort: true,
       host: true,
       // API Proxy — CORS issues avoid karne ke liye backend ko proxy karo
       proxy: {

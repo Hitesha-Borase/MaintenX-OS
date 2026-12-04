@@ -28,6 +28,8 @@ import {
 } from "./planning.schema.js";
 import { calculateExponentialSmoothingForecast } from "../../shared/engines/forecastEngine.js";
 import { calculateNetRequirements } from "../../shared/engines/mrpEngine.js";
+import { warehouseService } from "../warehouse/warehouse.service.js";
+import { notifyHandoff } from "../../shared/utils/notifyHandoff.js";
 import { isValidUuid } from "../../shared/utils/tenantContext.js";
 
 
@@ -50,8 +52,8 @@ interface ServiceRiskRecord {
 let serviceRisksList: ServiceRiskRecord[] = [
   {
     id: "RSK-01",
-    customer: "Kroger Mid-Atlantic",
-    orderRef: "PO-KR-99321",
+    customer: "Crestview Mid-Atlantic",
+    orderRef: "PO-CR-99321",
     riskTitle: "28mm Tamper-Evident HDPE Cap Shortage Risk",
     potentialPenalty: "$14,500 (OTIF SLA Clause 4.2)",
     financialExposure: 14500,
@@ -64,8 +66,8 @@ let serviceRisksList: ServiceRiskRecord[] = [
   },
   {
     id: "RSK-02",
-    customer: "Whole Foods Market",
-    orderRef: "PO-WF-88901",
+    customer: "Oakridge Fresh Market",
+    orderRef: "PO-OF-88901",
     riskTitle: "Line 1 High-Capacity Scheduling Compression",
     potentialPenalty: "$8,200",
     financialExposure: 8200,
@@ -257,7 +259,7 @@ let demandHistory: any[] = [];
 let promotionsList = [
   {
     id: "PRM-101",
-    title: "Labor Day Juice Promo - Costco National",
+    title: "Labor Day Juice Promo - Atlas National",
     skuId: "SKU-001",
     productCode: "SKU-5001",
     productName: "500ml Sparkling Citrus Soda",
@@ -270,7 +272,7 @@ let promotionsList = [
   },
   {
     id: "PRM-102",
-    title: "Organic Quinine Autumn Feature - Whole Foods",
+    title: "Organic Quinine Autumn Feature - Oakridge Fresh",
     skuId: "SKU-002",
     productCode: "SKU-5002",
     productName: "1L Tonic Water Natural Quinine",
@@ -589,7 +591,7 @@ export class PlanningService {
         mapeAccuracy: f.mapeAccuracy ? Number(f.mapeAccuracy) : 96.5,
         reason: f.reason || (Number(f.overrideQuantity || 0) > 0 ? "Retailer promotion uplift expected" : "System baseline unadjusted"),
         justification: f.reason || "",
-        owner: f.owner || "Ronald Robinson",
+        owner: f.owner || "Sarah Jenkins",
         status: f.status || "Submitted",
         updatedAt: f.createdAt ? f.createdAt.toISOString() : new Date().toISOString()
       };
@@ -616,7 +618,7 @@ export class PlanningService {
         finalForecast: finalVal.toString(),
         modelType: input.method || input.modelType || "Moving Average (4-Week)",
         mapeAccuracy: "96.50",
-        owner: input.owner || "Ronald Robinson",
+        owner: input.owner || "Sarah Jenkins",
         reason: input.reason || input.justification || "",
         status: input.status || "Submitted",
       })
@@ -638,7 +640,7 @@ export class PlanningService {
       mapeAccuracy: 96.5,
       reason: fc.reason || input.reason || input.justification || "",
       justification: fc.reason || input.justification || input.reason || "",
-      owner: fc.owner || input.owner || "Ronald Robinson",
+      owner: fc.owner || input.owner || "Sarah Jenkins",
       status: fc.status || input.status || "Submitted",
       updatedAt: fc.createdAt ? fc.createdAt.toISOString() : new Date().toISOString()
     };
@@ -687,7 +689,7 @@ export class PlanningService {
           finalForecast: Number(updated.finalForecast),
           reason: updated.reason || input.reason || input.justification || "Manual Override updated",
           justification: updated.reason || input.justification || input.reason || "",
-          owner: updated.owner || input.owner || "Ronald Robinson",
+          owner: updated.owner || input.owner || "Sarah Jenkins",
           status: updated.status || input.status || "Submitted"
         };
       }
@@ -1784,7 +1786,7 @@ export class PlanningService {
         plant: targetPlant,
         period: targetPeriod,
         materials: [
-          { component: "Winpak Vacuum Barrier Pouches", skuCode: "PKG-1001", required: 10000, available: 2500, shortage: 7500, plannedPurchase: 8000, plannedProduction: 0, uom: "Units", status: "PO Recommended" },
+          { component: "Apex Vacuum Barrier Pouches", skuCode: "PKG-1001", required: 10000, available: 2500, shortage: 7500, plannedPurchase: 8000, plannedProduction: 0, uom: "Units", status: "PO Recommended" },
           { component: "Dextrose Monohydrate Teriyaki Blend", skuCode: "ING-1001", required: 850, available: 450, shortage: 400, plannedPurchase: 500, plannedProduction: 0, uom: "Kg", status: "PO Recommended" },
           { component: "Canada AAA Beef Flank Raw", skuCode: "ING-1002", required: 4500, available: 1200, shortage: 3300, plannedPurchase: 3500, plannedProduction: 0, uom: "Kg", status: "Expedite Purchase" },
           { component: "Soy Sauce & Ginger Marinade", skuCode: "ING-1003", required: 650, available: 800, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Liters", status: "Covered" }
@@ -1797,8 +1799,8 @@ export class PlanningService {
         plant: targetPlant,
         period: targetPeriod,
         materials: [
-          { component: "Viscofan Smoked Collagen Casings", skuCode: "PKG-1002", required: 5000, available: 6000, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
-          { component: "Ontario Fresh Pork Leg Raw Trim", skuCode: "ING-1004", required: 4200, available: 1800, shortage: 2400, plannedPurchase: 2500, plannedProduction: 0, uom: "Kg", status: "PO Recommended" },
+          { component: "Sierra Smoked Collagen Casings", skuCode: "PKG-1002", required: 5000, available: 6000, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
+          { component: "Prime Fresh Pork Leg Raw Trim", skuCode: "ING-1004", required: 4200, available: 1800, shortage: 2400, plannedPurchase: 2500, plannedProduction: 0, uom: "Kg", status: "PO Recommended" },
           { component: "Sodium Nitrite Cure Salt Premix", skuCode: "ING-1005", required: 120, available: 250, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Kg", status: "Covered" }
         ]
       },
@@ -1809,7 +1811,7 @@ export class PlanningService {
         plant: targetPlant,
         period: targetPeriod,
         materials: [
-          { component: "Multivac R535 Formable Web Film", skuCode: "PKG-1003", required: 8000, available: 9500, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
+          { component: "ThermoSeal R535 Formable Web Film", skuCode: "PKG-1003", required: 8000, available: 9500, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
           { component: "Lean Pork & Beef Trim 80/20", skuCode: "ING-1006", required: 3200, available: 3500, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Kg", status: "Covered" },
           { component: "Smoked Paprika & Garlic Seasoning", skuCode: "ING-1007", required: 280, available: 350, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Kg", status: "Covered" }
         ]
@@ -1848,7 +1850,7 @@ export class PlanningService {
       name: input.name || resolvedSku.name,
       quantity: input.quantity,
       uom: input.uom || resolvedSku.uom,
-      vendorName: input.vendorName || "Winpak Packaging & Specialty Films Ltd",
+      vendorName: input.vendorName || "Apex Packaging & Specialty Films Ltd",
       urgency: input.priority || "Expedite",
       notes: input.notes || "Automated MRP Deficit PO Requisition",
       status: "PO_CREATED",
@@ -1877,7 +1879,40 @@ export class PlanningService {
     }
 
     purchaseRequisitionsStore = [newReq, ...purchaseRequisitionsStore];
-    return newReq;
+
+    try {
+      const createdPo = await warehouseService.createPurchaseOrder(tenantId, {
+        supplierName: newReq.vendorName,
+        orderItem: `${newReq.name} (${newReq.reqNumber})`,
+        orderQty: `${newReq.quantity} ${newReq.uom}`,
+        totalAmountUSD: 0,
+        priority: newReq.urgency,
+        status: "Submitted",
+        buyer: "MRP Automated Requisition",
+        lines: [
+          {
+            item: newReq.name,
+            qty: `${newReq.quantity} ${newReq.uom}`,
+            unitPrice: "0.00",
+            total: 0
+          }
+        ]
+      });
+      await notifyHandoff({
+        tenantId,
+        plantId: resolvedPlant,
+        title: `New PO from MRP — ${createdPo?.poNumber || newReq.reqNumber}`,
+        message: `PR ${newReq.reqNumber} for ${newReq.name} (${newReq.quantity} ${newReq.uom}) created PO ${createdPo?.poNumber || ""} awaiting approval.`,
+        category: "PLANNING",
+        severity: "WARNING",
+        targetRole: "WAREHOUSE",
+        linkUrl: "/warehouse/purchasing",
+      });
+      return { ...newReq, poNumber: createdPo?.poNumber };
+    } catch (poErr: any) {
+      console.warn("Auto-PO creation from PR skipped:", poErr.message);
+      return newReq;
+    }
   }
 
   async listPurchaseRequisitions(tenantId: string) {
@@ -1903,11 +1938,11 @@ export class PlanningService {
       trackingId,
       skuId: input.skuId,
       skuCode: input.skuCode || "PKG-1001",
-      name: input.name || "Winpak High-Barrier Vacuum Pouch Film",
+      name: input.name || "Apex High-Barrier Vacuum Pouch Film",
       expediteMode: input.expediteMode || "Express Freight",
       leadTimeReductionHours: input.leadTimeReductionHours || 48,
       status: "EXPEDITE_CONFIRMED",
-      vendorName: input.vendorName || "Winpak Packaging & Specialty Films Ltd",
+      vendorName: input.vendorName || "Apex Packaging & Specialty Films Ltd",
       dispatchedAt: new Date().toISOString(),
       expectedArrival: new Date(Date.now() + 3 * 86400000).toISOString().substring(0, 10),
       notes: input.notes || "Supplier priority shipment expedited by Planner"
@@ -1992,8 +2027,8 @@ export class PlanningService {
             tenantId,
             plantId: effectivePlantId,
             riskCode: "RSK-01",
-            customer: "Kroger Mid-Atlantic",
-            orderRef: "PO-KR-99321",
+            customer: "Crestview Mid-Atlantic",
+            orderRef: "PO-CR-99321",
             riskTitle: "28mm Tamper-Evident HDPE Cap Shortage Risk",
             potentialPenalty: "$14,500 (OTIF SLA Clause 4.2)",
             financialExposure: "14500.00",
@@ -2006,8 +2041,8 @@ export class PlanningService {
             tenantId,
             plantId: effectivePlantId,
             riskCode: "RSK-02",
-            customer: "Whole Foods Market",
-            orderRef: "PO-WF-88901",
+            customer: "Oakridge Fresh Market",
+            orderRef: "PO-OF-88901",
             riskTitle: "Line 1 High-Capacity Scheduling Compression",
             potentialPenalty: "$8,200",
             financialExposure: "8200.00",
@@ -2049,7 +2084,7 @@ export class PlanningService {
     if (risk) {
       risk.isMitigated = true;
       risk.mitigatedAt = new Date().toISOString();
-      risk.mitigatedBy = input.authorizedBy || "Stefan Crawford (Plant Manager)";
+      risk.mitigatedBy = input.authorizedBy || "Alex Morgan (Plant Manager)";
     }
 
     // Persist in DB
@@ -2059,7 +2094,7 @@ export class PlanningService {
           .set({
             isMitigated: true,
             mitigatedAt: new Date(),
-            mitigatedBy: input.authorizedBy || "Stefan Crawford (Plant Manager)",
+            mitigatedBy: input.authorizedBy || "Alex Morgan (Plant Manager)",
             updatedAt: new Date()
           })
           .where(and(eq(serviceRisks.tenantId, tenantId), or(eq(serviceRisks.riskCode, input.riskId), eq(serviceRisks.id, input.riskId))));
@@ -2164,7 +2199,7 @@ export class PlanningService {
           version_id VARCHAR(100) NOT NULL,
           title VARCHAR(255) NOT NULL,
           status VARCHAR(50) DEFAULT 'Draft' NOT NULL,
-          created_by VARCHAR(255) DEFAULT 'Stefan Crawford (Plant Manager)',
+          created_by VARCHAR(255) DEFAULT 'Alex Morgan (Plant Manager)',
           orders_count INT DEFAULT 4,
           total_planned_hours NUMERIC(8,2) DEFAULT 80.00,
           utilization_percent NUMERIC(5,2) DEFAULT 90.00,
@@ -2197,7 +2232,7 @@ export class PlanningService {
           title: r.title,
           status: r.status,
           createdDate: r.createdAt ? new Date(r.createdAt).toISOString().substring(0, 16).replace("T", " ") : new Date().toISOString().substring(0, 16).replace("T", " "),
-          createdBy: r.createdBy || "Stefan Crawford (Plant Manager)",
+          createdBy: r.createdBy || "Alex Morgan (Plant Manager)",
           ordersCount: r.ordersCount || 4,
           totalPlannedHours: Number(r.totalPlannedHours) || 80.0,
           utilizationPercent: Number(r.utilizationPercent) || 89.5,
@@ -2215,7 +2250,7 @@ export class PlanningService {
           versionId: "V4.2",
           title: "Master Weekly Production Schedule V4.2",
           status: "Published",
-          createdBy: "Stefan Crawford (Plant Manager)",
+          createdBy: "Alex Morgan (Plant Manager)",
           ordersCount: 4,
           totalPlannedHours: "78.50",
           utilizationPercent: "88.00",
@@ -2228,11 +2263,11 @@ export class PlanningService {
           versionId: "V4.3-DRAFT",
           title: "Draft Production Schedule Revision V4.3",
           status: "Validated",
-          createdBy: "Stefan Crawford (Plant Manager)",
+          createdBy: "Alex Morgan (Plant Manager)",
           ordersCount: 5,
           totalPlannedHours: "94.00",
           utilizationPercent: "92.00",
-          reason: "Incorporated Whole Foods urgent demand PO-WF-88901 into Line 1.",
+          reason: "Incorporated Oakridge Fresh urgent demand PO-OF-88901 into Line 1.",
           changesDescription: "+1 Production run added on Line 1. Changeover gap adjusted."
         }
       ];
@@ -2244,7 +2279,7 @@ export class PlanningService {
         title: r.title,
         status: r.status,
         createdDate: r.createdAt ? new Date(r.createdAt).toISOString().substring(0, 16).replace("T", " ") : new Date().toISOString().substring(0, 16).replace("T", " "),
-        createdBy: r.createdBy || "Stefan Crawford (Plant Manager)",
+        createdBy: r.createdBy || "Alex Morgan (Plant Manager)",
         ordersCount: r.ordersCount || 4,
         totalPlannedHours: Number(r.totalPlannedHours) || 80.0,
         utilizationPercent: Number(r.utilizationPercent) || 89.5,
@@ -2295,7 +2330,7 @@ export class PlanningService {
       versionId: verId,
       title: input.title,
       status: input.status || "Draft",
-      createdBy: input.createdBy || "Stefan Crawford (Plant Manager)",
+      createdBy: input.createdBy || "Alex Morgan (Plant Manager)",
       ordersCount: activeOrdersCount,
       totalPlannedHours: computedPlannedHours.toString(),
       utilizationPercent: "89.50",
@@ -2329,7 +2364,7 @@ export class PlanningService {
         title: input.title,
         status: input.status || "Draft",
         createdDate: new Date().toISOString().substring(0, 16).replace("T", " "),
-        createdBy: input.createdBy || "Stefan Crawford (Plant Manager)",
+        createdBy: input.createdBy || "Alex Morgan (Plant Manager)",
         ordersCount: activeOrdersCount,
         totalPlannedHours: computedPlannedHours,
         utilizationPercent: 89.5,
@@ -2426,11 +2461,21 @@ export class PlanningService {
       version.status = "Published";
     }
 
+    await notifyHandoff({
+      tenantId,
+      title: `Production Schedule Published — ${input.versionId}`,
+      message: `Master schedule ${input.versionId} published by ${input.publishedBy || "Planner"}. Ready for shop-floor execution.`,
+      category: "PLANNING",
+      severity: "INFO",
+      targetRole: "SUPERVISOR",
+      linkUrl: "/linelead/production-orders",
+    });
+
     return {
       success: true,
       versionId: input.versionId,
       status: "PUBLISHED",
-      publishedBy: input.publishedBy || "Stefan Crawford (Plant Manager)",
+      publishedBy: input.publishedBy || "Alex Morgan (Plant Manager)",
       publishedAt: new Date().toISOString(),
       dispatchedTerminalsCount: 3,
       message: `Master schedule ${input.versionId} published and broadcast to all plant line HMIs!`
@@ -2446,9 +2491,9 @@ export class PlanningService {
     if (lower.includes("changeover") || lower.includes("line 1")) {
       reply = "Analysis of Line 1: Sequencing '500ml Sparkling Citrus Soda' directly before '1L Tonic Water' merges clean-in-place CIP-04 washout cycles, saving 45 minutes of mechanical swap time and 1,200 Liters of sanitization fluids.";
     } else if (lower.includes("shortage") || lower.includes("cap")) {
-      reply = "MRP Shortage Alert: 28mm HDPE Caps (PKG-2001) has a net deficit of 10,240 units. Authorizing an expedited LTL delivery from secondary vendor 'Crown Packaging' will arrive by Thursday 08:00, preventing a 12-hour Line 1 stoppage.";
-    } else if (lower.includes("kroger") || lower.includes("shift") || lower.includes("tuesday")) {
-      reply = "Simulation complete for Kroger order PO-KR-99321: Shifting the 25,000 unit run to Tuesday Shift B drops peak Line 1 capacity load from 98% to a balanced 84%, providing a safe 4-hour maintenance window for filler lubrication without breaching customer SLA.";
+      reply = "MRP Shortage Alert: 28mm HDPE Caps (PKG-2001) has a net deficit of 10,240 units. Authorizing an expedited LTL delivery from secondary vendor 'Summit Packaging' will arrive by Thursday 08:00, preventing a 12-hour Line 1 stoppage.";
+    } else if (lower.includes("crestview") || lower.includes("shift") || lower.includes("tuesday")) {
+      reply = "Simulation complete for Crestview order PO-CR-99321: Shifting the 25,000 unit run to Tuesday Shift B drops peak Line 1 capacity load from 98% to a balanced 84%, providing a safe 4-hour maintenance window for filler lubrication without breaching customer SLA.";
     } else {
       reply = `Evaluated schedule simulation for "${promptText}". Live APS model calculated zero critical path violations. Work center Line 1 OEE projection improved by +1.4% with optimal sequencing.`;
     }
@@ -2555,7 +2600,7 @@ export class PlanningService {
       quickPrompts: [
         "How can we eliminate Line 1 changeover losses?",
         "What is the fastest way to resolve the 28mm HDPE cap shortage?",
-        "Simulate shifting Kroger order PO-KR-99321 to next Tuesday."
+        "Simulate shifting Crestview order PO-CR-99321 to next Tuesday."
       ],
       recommendations: [
         {
@@ -2572,7 +2617,7 @@ export class PlanningService {
         },
         {
           id: "rec-3",
-          title: "Shift Kroger PO-KR-99321 to Tuesday Shift B",
+          title: "Shift Crestview PO-CR-99321 to Tuesday Shift B",
           impact: "Balance capacity from 98% to 84%",
           type: "Load Balancing"
         }
@@ -2709,7 +2754,7 @@ export class PlanningService {
       },
       aiRecommendation: {
         title: "AI Planning Assistant — Heuristic Optimization Advice",
-        text: "Kroger urgent demand PO-KR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts.",
+        text: "Crestview urgent demand PO-CR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts.",
         savingsMinutes: 45
       }
     };

@@ -2014,7 +2014,7 @@ export function Traceability() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px", padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "12px" }}>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Logistics Carrier:</span>
-                  <strong style={{ color: "var(--text-primary)" }}>Challenger Freight Lines Ltd.</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>Vanguard Freight Lines Ltd.</strong>
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Trailer / Seal #:</span>

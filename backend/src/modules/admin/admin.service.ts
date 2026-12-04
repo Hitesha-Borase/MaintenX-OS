@@ -53,7 +53,7 @@ let inMemoryInvitations: InvitationRecord[] = [
     email: "clara.oswald@flowstate.io",
     role: "Quality Analyst",
     department: "Quality",
-    invitedBy: "Ronald Robinson",
+    invitedBy: "Sarah Jenkins",
     sentDate: "2026-08-30",
     status: "Pending",
   },
@@ -63,7 +63,7 @@ let inMemoryInvitations: InvitationRecord[] = [
     email: "james.holden@flowstate.io",
     role: "Controls Engineer",
     department: "Maintenance",
-    invitedBy: "Ronald Robinson",
+    invitedBy: "Sarah Jenkins",
     sentDate: "2026-08-31",
     status: "Pending",
   },
@@ -883,7 +883,7 @@ export class AdminService {
       email,
       role: input.role || "Quality Analyst",
       department: input.department || "Quality",
-      invitedBy: input.invitedBy || "Ronald Robinson",
+      invitedBy: input.invitedBy || "Sarah Jenkins",
       sentDate,
       status: "Pending",
     };
@@ -898,7 +898,7 @@ export class AdminService {
           email,
           role: input.role || "Quality Analyst",
           department: input.department || "Quality",
-          invitedBy: input.invitedBy || "Ronald Robinson",
+          invitedBy: input.invitedBy || "Sarah Jenkins",
           sentDate,
           status: "Pending",
         })
@@ -987,7 +987,7 @@ export class AdminService {
             email: cleanId.includes("@") ? cleanId : `${cleanId.toLowerCase()}@example.com`,
             role: "Quality Analyst",
             department: "Quality",
-            invitedBy: "Ronald Robinson",
+            invitedBy: "Sarah Jenkins",
             sentDate: todayDate,
             status: "Pending",
           })
@@ -1589,7 +1589,7 @@ export class AdminService {
             tenantId: demoTenant.id,
             code: "PLT-MEAT-01",
             name: "Plant 1 - Meat Processing & Smokehouse Facility",
-            city: "Oshawa",
+            city: "Demo City",
             state: "Ontario",
             country: "Canada",
             timezone: "America/Toronto",
@@ -2494,7 +2494,7 @@ export class AdminService {
 
       logs = dbLogs.map((item, idx) => {
         const u = userList.find((usr) => usr.id === item.userId);
-        const userName = u ? `${u.firstName} ${u.lastName}` : "Ronald Robinson";
+        const userName = u ? `${u.firstName} ${u.lastName}` : "Sarah Jenkins";
         return {
           auditId: `AUD-${item.id.substring(0, 4).toUpperCase() || (3600 + idx)}`,
           id: item.id,
@@ -2972,7 +2972,7 @@ export class AdminService {
       tier: data.tier || "ENTERPRISE TIER ACTIVE",
       edgeHealth: data.edgeHealth || "99.99% HEALTH",
       status: data.status || "PUBLISHED",
-      generatedBy: data.generatedBy || "Ronald Robinson",
+      generatedBy: data.generatedBy || "Sarah Jenkins",
       metrics: data.metrics || {},
     };
 
@@ -3034,7 +3034,7 @@ export class AdminService {
         tier: reports.tenantTier,
         edgeHealth: reports.edgeTelemetryHealth,
         status: "AUDITED",
-        generatedBy: "Ronald Robinson",
+        generatedBy: "Sarah Jenkins",
         metrics: reports,
       }).onConflictDoNothing();
 

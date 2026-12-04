@@ -94,7 +94,7 @@ export function ReceiveMaterial() {
                     key={order.id}
                     type="button"
                     onClick={() => {
-                      setVendor("Amcor Rigid Packaging");
+                      setVendor("Vanguard Rigid Packaging");
                       setMaterial(`500ml PET Bottles (${order.sku?.name || "SD HD"})`);
                       setMaterialCode("PKG-PET-500");
                       setQty(order.targetQuantity || "25000");

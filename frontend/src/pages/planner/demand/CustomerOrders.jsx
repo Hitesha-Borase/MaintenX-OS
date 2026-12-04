@@ -658,7 +658,7 @@ export function CustomerOrders() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Costco Wholesale EMEA"
+                    placeholder="e.g. Atlas Wholesale EMEA"
                     value={newOrder.customer}
                     onChange={(e) => setNewOrder({ ...newOrder, customer: e.target.value })}
                     className="form-input"

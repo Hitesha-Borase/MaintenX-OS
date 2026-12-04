@@ -13,9 +13,9 @@ export function ServiceLevel() {
   const [validating, setValidating] = useState(false);
 
   const slaData = [
-    { customer: "Costco Wholesale", SLA: "98.5%", limit: "98.0%", penaltyExposure: "$0", status: "Compliant" },
-    { customer: "Walmart Stores", SLA: "97.4%", limit: "98.0%", penaltyExposure: "$1,200", status: "Warning" },
-    { customer: "Target Corp", SLA: "99.1%", limit: "98.0%", penaltyExposure: "$0", status: "Compliant" }
+    { customer: "Atlas Wholesale Club", SLA: "98.5%", limit: "98.0%", penaltyExposure: "$0", status: "Compliant" },
+    { customer: "Summit Retail Partners", SLA: "97.4%", limit: "98.0%", penaltyExposure: "$1,200", status: "Warning" },
+    { customer: "Pinnacle Markets", SLA: "99.1%", limit: "98.0%", penaltyExposure: "$0", status: "Compliant" }
   ];
 
   const handleValidate = () => {
@@ -26,7 +26,7 @@ export function ServiceLevel() {
     setValidating(true);
     setTimeout(() => {
       setValidating(false);
-      addToast("Service Level Agreement compliance checks completed. Walmart flagged for corrective action.", "success");
+      addToast("Service Level Agreement compliance checks completed. Summit Retail Partners flagged for corrective action.", "success");
       setIsSLAModalOpen(false);
     }, 1200);
   };
@@ -93,7 +93,7 @@ export function ServiceLevel() {
             <div>Current Overall Level: <strong style={{ color: "#059669" }}>98.2%</strong></div>
             <div style={{ display: "flex", gap: "4px", alignItems: "center", color: "#D97706" }}>
               <AlertTriangle size={14} />
-              <span>Walmart Stores at <strong>97.4%</strong> — below 98.0% minimum SLA threshold</span>
+              <span>Summit Retail Partners at <strong>97.4%</strong> — below 98.0% minimum SLA threshold</span>
             </div>
           </div>
           <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>

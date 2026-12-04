@@ -235,7 +235,7 @@ async function runTask27Tests() {
       {
         userId: "usr-operator-1",
         email: "david.markov@maintenx.com",
-        userName: "David Markov",
+        userName: "Marcus Vance",
         role: "OPERATOR",
         companyId,
         plantId
@@ -285,7 +285,7 @@ async function runTask27Tests() {
       {
         userId: "usr-operator-1",
         email: "david.markov@maintenx.com",
-        userName: "David Markov",
+        userName: "Marcus Vance",
         role: "OPERATOR",
         companyId,
         plantId

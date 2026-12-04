@@ -1,4 +1,5 @@
 import { pool } from "../../config/database.js";
+import { notifyHandoff } from "../../shared/utils/notifyHandoff.js";
 
 export interface UserContext {
   tenantId?: string | null;
@@ -1056,6 +1057,17 @@ export class CIService {
       entityType: "CAPA Action",
       entityId: newId,
       newValues: { id: newId, description: data.description, owner: data.owner, dueDate: data.dueDate },
+    });
+
+    await notifyHandoff({
+      tenantId: userContext?.tenantId,
+      plantId: userContext?.plantId,
+      title: `New CAPA Action Assigned — ${newId}`,
+      message: `${data.description || "CAPA Action"} | Owner: ${data.owner || "Unassigned"} | Due: ${data.dueDate || "TBD"}`,
+      category: "CI",
+      severity: data.priority === "Critical" ? "CRITICAL" : "INFO",
+      targetRole: "CI",
+      linkUrl: "/ci/capa/corrective",
     });
 
     return this.mapCapa(res.rows[0]);

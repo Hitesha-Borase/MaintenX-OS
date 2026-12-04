@@ -25,7 +25,7 @@ export function ServiceRisk() {
   const [riskList, setRiskList] = useState([
     {
       id: "RSK-01",
-      customer: "Kroger Mid-Atlantic",
+      customer: "Crestview Mid-Atlantic",
       orderRef: "PO-KR-99321",
       riskTitle: "28mm Tamper-Evident HDPE Cap Shortage Risk",
       potentialPenalty: "$14,500 (OTIF SLA Clause 4.2)",
@@ -37,7 +37,7 @@ export function ServiceRisk() {
     },
     {
       id: "RSK-02",
-      customer: "Whole Foods Market",
+      customer: "Oakridge Fresh Market",
       orderRef: "PO-WF-88901",
       riskTitle: "Line 1 High-Capacity Scheduling Compression",
       potentialPenalty: "$8,200",

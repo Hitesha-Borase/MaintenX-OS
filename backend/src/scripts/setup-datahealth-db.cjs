@@ -52,7 +52,7 @@ async function setup() {
     await client.query(`
       INSERT INTO public.data_health_duplicates (id, entity_type, primary_record, duplicate_record, similarity, status) VALUES
       ('DUP-01', 'Raw Ingredient', 'ING-1001 (Liquid Cane Sugar)', 'ING-9004 (Liquid Cane Sugar 67 Bx)', '98% Match', 'Potential Duplicate'),
-      ('DUP-02', 'Customer Account', 'CUST-401 (Whole Foods Market)', 'CUST-499 (Whole Foods Direct TX)', '92% Match', 'Potential Duplicate')
+      ('DUP-02', 'Customer Account', 'CUST-401 (Oakridge Fresh Market)', 'CUST-499 (Oakridge Direct Depot)', '92% Match', 'Potential Duplicate')
       ON CONFLICT (id) DO NOTHING;
     `);
     console.log('Seeded baseline Duplicates records');
