@@ -84,6 +84,9 @@ export function PurchasingSupplierHub() {
         : [];
       if (Array.isArray(supsList) && supsList.length >= 0) {
         setSuppliers(supsList);
+        if (supsList.length > 0) {
+          setSupplierName((prev) => prev || supsList[0].name);
+        }
       }
 
       const metrics = supsRes?.metrics || supsRes?.data?.metrics;
@@ -104,11 +107,11 @@ export function PurchasingSupplierHub() {
   const [isEditPoModalOpen, setIsEditPoModalOpen] = useState(false);
   const [selectedPoForModal, setSelectedPoForModal] = useState(null);
   const [editingPo, setEditingPo] = useState(null);
-  const [supplierName, setSupplierName] = useState(suppliers[0]?.name || "Citrus Valley Farms Co.");
-  const [orderItem, setOrderItem] = useState("Aseptic HDPE Bottle Preforms (28mm)");
-  const [orderQty, setOrderQty] = useState("15,000 units");
-  const [totalAmount, setTotalAmount] = useState("14500");
-  const [deliveryDueDate, setDeliveryDueDate] = useState("2026-09-18");
+  const [supplierName, setSupplierName] = useState("");
+  const [orderItem, setOrderItem] = useState("");
+  const [orderQty, setOrderQty] = useState("");
+  const [totalAmount, setTotalAmount] = useState("");
+  const [deliveryDueDate, setDeliveryDueDate] = useState("");
 
   // Supplier Modals & Edit States
   const [selectedSupplierForModal, setSelectedSupplierForModal] = useState(null);
@@ -260,15 +263,15 @@ export function PurchasingSupplierHub() {
       category: newSupplier.category,
       materialsSupplied: newSupplier.materialsSupplied || "Packaging & Ingredients",
       status: "Active",
-      otifScore: 98.0,
-      qualityAcceptanceRate: 99.5,
-      avgLeadTimeDays: parseFloat(newSupplier.avgLeadTimeDays) || 4.0,
+      otifScore: 0,
+      qualityAcceptanceRate: 0,
+      avgLeadTimeDays: parseFloat(newSupplier.avgLeadTimeDays) || 0,
       riskRating: newSupplier.riskRating,
-      contactEmail: newSupplier.contactEmail || "procurement@vendor.com",
-      contactPhone: newSupplier.contactPhone || "+1 (555) 000-0000",
-      lastOrder: "Pending Initial PO",
+      contactEmail: newSupplier.contactEmail || "",
+      contactPhone: newSupplier.contactPhone || "",
+      lastOrder: "No POs yet",
       openOrdersCount: 0,
-      activeContractsCount: 1
+      activeContractsCount: 0
     };
 
     try {
@@ -614,7 +617,7 @@ export function PurchasingSupplierHub() {
             OTIF: <strong style={{ color: "#10B981" }}>{val}%</strong>
           </div>
           <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-            QA: <strong style={{ color: "#0284C7" }}>{row.qualityAcceptanceRate || 99.4}%</strong>
+            QA: <strong style={{ color: "#0284C7" }}>{row.qualityAcceptanceRate ?? "0.00"}%</strong>
           </div>
         </div>
       )
@@ -624,7 +627,7 @@ export function PurchasingSupplierHub() {
       accessor: "lastOrder",
       render: (val) => (
         <span style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", minWidth: "120px", display: "inline-block" }}>
-          {val || "2026-08-28"}
+          {val || "—"}
         </span>
       )
     },
@@ -633,7 +636,7 @@ export function PurchasingSupplierHub() {
       accessor: "openOrdersCount",
       render: (val) => (
         <Badge variant={val > 0 ? "blue" : "slate"}>
-          {val ?? 1} Open
+          {val ?? 0} Open
         </Badge>
       )
     },
@@ -732,7 +735,7 @@ export function PurchasingSupplierHub() {
               title="Approved Active Vendors"
               value={(supplierMetrics.activeVendors ?? suppliers.length).toString()}
               unit="Companies"
-              trend={{ value: "100% Audited", isPositive: true, text: "ISO compliant" }}
+              trend={{ value: (supplierMetrics.activeVendors ?? 0) > 0 ? `${supplierMetrics.activeVendors} Active` : "No active vendors", isPositive: true, text: "in directory" }}
               icon={Building2}
               colorVariant="blue"
             />
@@ -740,7 +743,7 @@ export function PurchasingSupplierHub() {
               title="Fleet Mean OTIF"
               value={supplierMetrics.meanOtif || "0.0%"}
               unit="On-Time In-Full"
-              trend={{ value: "+1.8%", isPositive: true, text: "vs last quarter" }}
+              trend={{ value: parseFloat(supplierMetrics.meanOtif) > 0 ? "From completed POs" : "No deliveries yet", isPositive: true, text: "" }}
               icon={Truck}
               colorVariant="emerald"
             />
@@ -748,7 +751,7 @@ export function PurchasingSupplierHub() {
               title="Average Lead Time"
               value={supplierMetrics.avgLeadTime || "0.0 Days"}
               unit="SLA Commitment"
-              trend={{ value: "Low Transit Risk", isPositive: true, text: "contract terms" }}
+              trend={{ value: parseFloat(supplierMetrics.avgLeadTime) > 0 ? "Configured SLA" : "No SLA set", isPositive: true, text: "" }}
               icon={Clock}
               colorVariant="amber"
             />
@@ -756,7 +759,7 @@ export function PurchasingSupplierHub() {
               title="Inbound Quality Rate"
               value={supplierMetrics.inboundQualityRate || "0.0%"}
               unit="Acceptance Rate"
-              trend={{ value: "Zero Rejections", isPositive: true, text: "CoA Verified" }}
+              trend={{ value: parseFloat(supplierMetrics.inboundQualityRate) > 0 ? "From CoA / lots" : "No lots inspected", isPositive: true, text: "" }}
               icon={CheckCircle2}
               colorVariant="cyan"
             />
@@ -828,7 +831,7 @@ export function PurchasingSupplierHub() {
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: "var(--text-muted)" }}>
-                      <span>Active Contracts: {sup.activeContractsCount || 1}</span>
+                      <span>Active Contracts / POs: {sup.activeContractsCount ?? 0}</span>
                       <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         <button
                           onClick={() => setSelectedSupplierForModal(sup)}
@@ -1178,7 +1181,10 @@ export function PurchasingSupplierHub() {
               </div>
 
               <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "rgba(16, 185, 129, 0.08)", borderLeft: "3px solid #10B981", fontSize: "12px" }}>
-                <strong>Quality Certification:</strong> ISO-9001 / GFSI / HACCP Audit Passed. Valid Certificate on File.
+                <strong>Quality Status:</strong>{" "}
+                {parseFloat(selectedSupplierForModal.qualityAcceptanceRate) > 0
+                  ? `${selectedSupplierForModal.qualityAcceptanceRate}% lot acceptance from inbound QA.`
+                  : "No inbound lots inspected yet for this vendor."}
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
@@ -1238,7 +1244,8 @@ export function PurchasingSupplierHub() {
             <form onSubmit={handleCreatePO} style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
               <div>
                 <label className="form-label">Vendor / Approved Supplier *</label>
-                <select className="form-select" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} style={{ backgroundColor: "var(--bg-card)" }}>
+                <select className="form-select" required value={supplierName} onChange={(e) => setSupplierName(e.target.value)} style={{ backgroundColor: "var(--bg-card)" }}>
+                  <option value="">-- Select Approved Vendor --</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.name}>
                       {s.name} ({s.category})

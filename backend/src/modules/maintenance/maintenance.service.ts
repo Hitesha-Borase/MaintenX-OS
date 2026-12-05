@@ -2436,7 +2436,7 @@ export class MaintenanceService {
     const plantOverall = {
       mtbfHours: plantTotalBreakdowns > 0 ? plantRel.mtbfHours : (assetRows.length > 0 ? Number(assetRows[0]?.mtbfHours || 720) : 0),
       mttrHours: plantRel.mttrHours,
-      overallAvailability: plantRel.availabilityPercent,
+      overallAvailability: assetRows.length > 0 ? plantRel.availabilityPercent : 0,
       repeatFailureRate: plantTotalBreakdowns > 0 ? Number(((totalRepeatBreakdowns / plantTotalBreakdowns) * 100).toFixed(1)) : 0,
       unplannedDowntimeHoursMonth: Number(plantTotalRepairHours.toFixed(1)),
       totalMaintenanceCostMonth: completedWOs.length * 250,
@@ -2454,7 +2454,7 @@ export class MaintenanceService {
     const completedPMWOs = pmWOs.filter((w: any) => ["COMPLETED", "CLOSED", "VERIFIED"].includes(w.status));
     const pmCompliancePercent = pmWOs.length > 0
       ? Number(((completedPMWOs.length / pmWOs.length) * 100).toFixed(1))
-      : 100;
+      : 0;
 
     // Mathematical Weibull & Hazard Rate modeling derived from live metrics
     const hazardRate = plantOverall.mtbfHours > 0

@@ -152,6 +152,10 @@ export function BreakdownList() {
 
   // Active Count & Metrics
   const activeCount = breakdowns.filter((b) => b.status !== "Resolved" && b.status !== "Closed").length;
+  const resolvedBreakdowns = breakdowns.filter((b) => b.status === "Resolved" || b.status === "Closed");
+  const avgMttrHours = resolvedBreakdowns.length > 0
+    ? (resolvedBreakdowns.reduce((sum, b) => sum + (Number(b.durationMinutes) || 0), 0) / resolvedBreakdowns.length / 60).toFixed(1)
+    : "0.0";
   const totalDowntimeMin = breakdowns.reduce((sum, b) => sum + (b.durationMinutes || 0), 0);
   const totalCostUSD = breakdowns.reduce((sum, b) => sum + (b.impact?.downtimeCostUSD || 0), 0);
   const processingBdCount = breakdowns.filter((b) => getBreakdownStage(b) === "PROCESSING").length;
@@ -782,9 +786,15 @@ export function BreakdownList() {
         />
         <StatCard
           title="Avg Restoration (MTTR)"
-          value="1.3"
+          value={avgMttrHours}
           unit="hrs"
-          trend={{ value: "Within 1.5h SLA", isPositive: true, text: "target SLA" }}
+          trend={{
+            value: resolvedBreakdowns.length > 0
+              ? (Number(avgMttrHours) <= 1.5 ? "Within 1.5h SLA" : "Above 1.5h SLA")
+              : "No resolved stoppages",
+            isPositive: resolvedBreakdowns.length === 0 || Number(avgMttrHours) <= 1.5,
+            text: resolvedBreakdowns.length > 0 ? "target SLA" : ""
+          }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />

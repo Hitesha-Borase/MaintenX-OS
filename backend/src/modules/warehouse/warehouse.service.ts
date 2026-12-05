@@ -1695,9 +1695,10 @@ export class WarehouseService {
 
   async listSuppliers(tenantId: string) {
     let dbSuppliers: any[] = [];
+    const tId = isValidUuid(tenantId) ? tenantId : null;
     try {
-      const condition = isValidUuid(tenantId)
-        ? or(eq(suppliers.tenantId, tenantId), isNull(suppliers.tenantId))
+      const condition = tId
+        ? or(eq(suppliers.tenantId, tId), isNull(suppliers.tenantId))
         : undefined;
       dbSuppliers = condition
         ? await db.select().from(suppliers).where(condition).orderBy(desc(suppliers.createdAt))
@@ -1707,14 +1708,108 @@ export class WarehouseService {
       dbSuppliers = [];
     }
 
-    const activeVendors = dbSuppliers.filter(s => s.status === "Active").length;
-    const count = dbSuppliers.length;
-    const meanOtif = count > 0 ? (dbSuppliers.reduce((sum, s) => sum + (parseFloat(s.otifScore) || 0), 0) / count).toFixed(1) : "0.0";
-    const avgLead = count > 0 ? (dbSuppliers.reduce((sum, s) => sum + (parseFloat(s.avgLeadTimeDays) || 0), 0) / count).toFixed(1) : "0.0";
-    const meanQuality = count > 0 ? (dbSuppliers.reduce((sum, s) => sum + (parseFloat(s.qualityAcceptanceRate) || 0), 0) / count).toFixed(1) : "0.0";
+    let poRows: any[] = [];
+    let lotRows: any[] = [];
+    let grnRows: any[] = [];
+    try {
+      const poRes = await pool.query(
+        `SELECT * FROM public.purchase_orders WHERE ($1::uuid IS NULL OR tenant_id = $1 OR tenant_id IS NULL) ORDER BY created_at DESC`,
+        [tId]
+      );
+      poRows = poRes.rows || [];
+    } catch {}
+    try {
+      lotRows = tId
+        ? await db.select().from(inventoryLots).where(eq(inventoryLots.tenantId, tId))
+        : await db.select().from(inventoryLots);
+    } catch {}
+    try {
+      grnRows = tId
+        ? await db.select().from(goodsReceipts).where(eq(goodsReceipts.tenantId, tId))
+        : await db.select().from(goodsReceipts);
+    } catch {}
+
+    const enrichedSuppliers = dbSuppliers.map((s) => {
+      const sName = (s.name || "").trim().toLowerCase();
+      const sCode = (s.supplierCode || "").trim().toLowerCase();
+
+      const supPOs = poRows.filter(
+        (p) =>
+          (sCode && (p.supplier_code || "").trim().toLowerCase() === sCode) ||
+          (sName && (p.supplier_name || "").trim().toLowerCase() === sName)
+      );
+      const supGrns = grnRows.filter(
+        (g) => sName && (g.vendorName || "").trim().toLowerCase() === sName
+      );
+      const supLots = lotRows.filter(
+        (l) => sName && (l.supplierName || "").trim().toLowerCase() === sName
+      );
+
+      const openOrdersCount = supPOs.filter(
+        (p) => !["Received", "Completed", "Cancelled"].includes(p.status || "")
+      ).length;
+      const receivedPOs = supPOs.filter(
+        (p) => p.status === "Received" || p.status === "Completed"
+      );
+
+      let otifScore = "0.00";
+      if (receivedPOs.length > 0) {
+        const onTime = receivedPOs.filter((p) => {
+          if (!p.delivery_due_date) return true;
+          const due = new Date(p.delivery_due_date);
+          const actual = p.updated_at ? new Date(p.updated_at) : new Date();
+          return actual <= new Date(due.getTime() + 86400000);
+        }).length;
+        otifScore = ((onTime / receivedPOs.length) * 100).toFixed(2);
+      } else if (supGrns.length > 0) {
+        otifScore = "100.00";
+      }
+
+      let qualityAcceptanceRate = "0.00";
+      if (supLots.length > 0) {
+        const accepted = supLots.filter(
+          (l) => !["QUARANTINED", "REJECTED"].includes((l.status || "").toUpperCase())
+        ).length;
+        qualityAcceptanceRate = ((accepted / supLots.length) * 100).toFixed(2);
+      }
+
+      const lastOrder =
+        supPOs[0]?.order_date ||
+        (supGrns[0]?.receivedDate ? new Date(supGrns[0].receivedDate).toISOString().substring(0, 10) : null) ||
+        "No POs yet";
+
+      return {
+        ...s,
+        otifScore,
+        qualityAcceptanceRate,
+        openOrdersCount,
+        activeContractsCount: supPOs.length,
+        lastOrder,
+        hasDeliveryData: receivedPOs.length > 0 || supGrns.length > 0,
+        hasQualityData: supLots.length > 0
+      };
+    });
+
+    const activeVendors = enrichedSuppliers.filter((s) => s.status === "Active").length;
+    const otifSuppliers = enrichedSuppliers.filter((s) => s.hasDeliveryData);
+    const leadSuppliers = enrichedSuppliers.filter((s) => (parseFloat(s.avgLeadTimeDays) || 0) > 0);
+    const qaSuppliers = enrichedSuppliers.filter((s) => s.hasQualityData);
+
+    const meanOtif =
+      otifSuppliers.length > 0
+        ? (otifSuppliers.reduce((sum, s) => sum + (parseFloat(s.otifScore) || 0), 0) / otifSuppliers.length).toFixed(1)
+        : "0.0";
+    const avgLead =
+      leadSuppliers.length > 0
+        ? (leadSuppliers.reduce((sum, s) => sum + (parseFloat(s.avgLeadTimeDays) || 0), 0) / leadSuppliers.length).toFixed(1)
+        : "0.0";
+    const meanQuality =
+      qaSuppliers.length > 0
+        ? (qaSuppliers.reduce((sum, s) => sum + (parseFloat(s.qualityAcceptanceRate) || 0), 0) / qaSuppliers.length).toFixed(1)
+        : "0.0";
 
     return {
-      suppliers: dbSuppliers,
+      suppliers: enrichedSuppliers,
       metrics: {
         activeVendors,
         meanOtif: `${meanOtif}%`,
@@ -1733,17 +1828,17 @@ export class WarehouseService {
       supplierCode: supCode,
       name: input.name,
       category: input.category || "Raw Material Concentrate",
-      materialsSupplied: input.materialsSupplied || "Packaging & Ingredients",
+      materialsSupplied: input.materialsSupplied || "",
       status: input.status || "Active",
-      otifScore: input.otifScore ? String(input.otifScore) : "98.00",
-      qualityAcceptanceRate: input.qualityAcceptanceRate ? String(input.qualityAcceptanceRate) : "99.50",
-      avgLeadTimeDays: input.avgLeadTimeDays ? String(input.avgLeadTimeDays) : "4.00",
+      otifScore: input.otifScore !== undefined ? String(input.otifScore) : "0.00",
+      qualityAcceptanceRate: input.qualityAcceptanceRate !== undefined ? String(input.qualityAcceptanceRate) : "0.00",
+      avgLeadTimeDays: input.avgLeadTimeDays !== undefined ? String(input.avgLeadTimeDays) : "0.00",
       riskRating: input.riskRating || "Low Risk",
-      contactEmail: input.contactEmail || "procurement@vendor.com",
-      contactPhone: input.contactPhone || "+1 (555) 000-0000",
-      lastOrder: input.lastOrder || "Pending Initial PO",
-      openOrdersCount: input.openOrdersCount || 0,
-      activeContractsCount: input.activeContractsCount || 1,
+      contactEmail: input.contactEmail || "",
+      contactPhone: input.contactPhone || "",
+      lastOrder: input.lastOrder || "No POs yet",
+      openOrdersCount: input.openOrdersCount ?? 0,
+      activeContractsCount: input.activeContractsCount ?? 0,
     };
 
     await db.insert(suppliers).values(newRecord as any);

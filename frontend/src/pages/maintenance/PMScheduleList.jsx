@@ -335,6 +335,8 @@ export function PMScheduleList({ initialViewMode }) {
   // Overall Calendar Metrics
   const totalMonthTasks = Object.values(pmsByDay).reduce((sum, list) => sum + list.length, 0);
   const totalMonthHours = (totalMonthTasks * 0.9).toFixed(1);
+  const completedPmCount = pmSchedules.filter((p) => ["Completed", "Verified", "CLOSED"].includes(p.status)).length;
+  const pmComplianceRate = pmSchedules.length > 0 ? `${Math.round((completedPmCount / pmSchedules.length) * 100)}%` : "0%";
 
   const daysOfWeek = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -588,7 +590,7 @@ export function PMScheduleList({ initialViewMode }) {
         />
         <StatCard
           title="PM Compliance"
-          value="98.2%"
+          value={pmComplianceRate}
           unit="On-Time Rate"
           icon={CheckCircle2}
           colorVariant="emerald"

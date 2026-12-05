@@ -153,7 +153,9 @@ export function MaintenanceHistory() {
   const totalCompleted = filteredRecords.length;
   const totalDowntimeHours = (filteredRecords.reduce((sum, r) => sum + r.downtimeMinutes, 0) / 60).toFixed(1);
   const totalCostUSD = filteredRecords.reduce((sum, r) => sum + r.costUSD, 0);
-  const firstTimeFixRate = "96.4%";
+  const firstTimeFixRate = totalCompleted > 0
+    ? `${Math.round((filteredRecords.filter((r) => !r.isRework && r.status !== "Reopened").length / totalCompleted) * 100)}%`
+    : "0%";
 
   const getTypeBadge = (type) => {
     switch (type) {

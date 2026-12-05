@@ -73,7 +73,7 @@ export function ReliabilityAnalytics() {
   const plantOverall = activeMetrics.plantOverall || {
     mtbfHours: 0,
     mttrHours: 0,
-    overallAvailability: 100,
+    overallAvailability: 0,
     repeatFailureRate: 0,
     unplannedDowntimeHoursMonth: 0,
     totalMaintenanceCostMonth: 0,
@@ -87,9 +87,9 @@ export function ReliabilityAnalytics() {
   const weibull = activeMetrics.weibull || {
     beta: 1.00,
     betaRegime: "Random failure regime (Normal operating zone)",
-    etaHours: plantOverall.mtbfHours || 720,
-    pmComplianceRatio: 100,
-    hazardRatePerHour: plantOverall.mtbfHours > 0 ? Number((1 / plantOverall.mtbfHours).toFixed(4)) : 0.0014
+    etaHours: plantOverall.mtbfHours || 0,
+    pmComplianceRatio: 0,
+    hazardRatePerHour: plantOverall.mtbfHours > 0 ? Number((1 / plantOverall.mtbfHours).toFixed(4)) : 0
   };
 
   const rankingColumns = [
@@ -288,9 +288,13 @@ export function ReliabilityAnalytics() {
         />
         <StatCard
           title="Asset Availability"
-          value={`${plantOverall.overallAvailability || 100}%`}
+          value={`${plantOverall.overallAvailability ?? 0}%`}
           unit=""
-          trend={{ value: "Target: 95.0%", isPositive: (plantOverall.overallAvailability || 100) >= 95, text: "uptime" }}
+          trend={{
+            value: assetRankingList.length > 0 ? "Target: 95.0%" : "No assets in fleet",
+            isPositive: assetRankingList.length === 0 || (plantOverall.overallAvailability ?? 0) >= 95,
+            text: assetRankingList.length > 0 ? "uptime" : ""
+          }}
           icon={Gauge}
           colorVariant="blue"
         />
