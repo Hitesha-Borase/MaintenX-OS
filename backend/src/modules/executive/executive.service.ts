@@ -612,17 +612,17 @@ export class ExecutiveService {
       : [];
     const topLosses = ciLossRows.length > 0
       ? ciLossRows.map(l => ({
-          category: l.category,
-          eventName: l.eventName,
-          lineId: l.lineId,
-          hoursLost: Number(l.hoursLost || 0),
-          financialImpactUSD: Number(l.financialImpactUSD || 0)
-        }))
+        category: l.category,
+        eventName: l.eventName,
+        lineId: l.lineId,
+        hoursLost: Number(l.hoursLost || 0),
+        financialImpactUSD: Number(l.financialImpactUSD || 0)
+      }))
       : [
-          { category: "Downtime Loss", eventName: "Pasteurizer Divert Valve Jam & Thermal Drop", lineId: "LINE-2", hoursLost: 2.25, financialImpactUSD: 14200 },
-          { category: "Quality / Defect Loss", eventName: "Capping Torque Under-specification Rejection", lineId: "LINE-1", hoursLost: 1.2, financialImpactUSD: 6800 },
-          { category: "Scrap / Rework Loss", eventName: "Label Wrinkling and Skewed Sleeve Shrinkage", lineId: "LINE-1", hoursLost: 0.8, financialImpactUSD: 3100 }
-        ];
+        { category: "Downtime Loss", eventName: "Pasteurizer Divert Valve Jam & Thermal Drop", lineId: "LINE-2", hoursLost: 2.25, financialImpactUSD: 14200 },
+        { category: "Quality / Defect Loss", eventName: "Capping Torque Under-specification Rejection", lineId: "LINE-1", hoursLost: 1.2, financialImpactUSD: 6800 },
+        { category: "Scrap / Rework Loss", eventName: "Label Wrinkling and Skewed Sleeve Shrinkage", lineId: "LINE-1", hoursLost: 0.8, financialImpactUSD: 3100 }
+      ];
 
     // 11. Plant Performance Portfolio Rows
     const plantsPortfolio = (activePlantList.length > 0 ? activePlantList : inMemoryExecutivePlants).map(p => {
@@ -903,8 +903,8 @@ export class ExecutiveService {
       const oeeNum = Math.min(99.5, Math.max(65.0, 80 + ((idx * 4.3) % 15) + (attainment > 90 ? 3.5 : 0)));
       const fpyNum = Math.min(99.9, Math.max(92.0, 96.5 + ((idx * 1.2) % 3.2)));
       const laborNum = Math.min(98.5, Math.max(85.0, 91.0 + ((idx * 2.8) % 7.5)));
-      const throughputVal = plantLines.length > 0 
-        ? `${(plantLines.length * 5200).toLocaleString()}/hr` 
+      const throughputVal = plantLines.length > 0
+        ? `${(plantLines.length * 5200).toLocaleString()}/hr`
         : `${(12000 + (idx * 3500)).toLocaleString()}/hr`;
 
       const auditEntry = inMemoryExecutivePlants.find(imp => imp.id === p.id || imp.plant === p.name);
@@ -945,7 +945,7 @@ export class ExecutiveService {
       const [dbPlant] = await db.select().from(plants).where(eq(plants.id, input.plantId)).limit(1);
       if (dbPlant) plantName = dbPlant.name;
     }
-    
+
     // Also update any matching in-memory entry if present
     const memPlant = inMemoryExecutivePlants.find(p => p.id === input.plantId || p.name === plantName || p.plant === plantName);
     if (memPlant) {
@@ -983,16 +983,16 @@ export class ExecutiveService {
     // 1. Fetch target batch from PostgreSQL
     const batchQuery = isTenantValid
       ? and(
-          eq(batches.tenantId, tenantId),
-          or(
-            eq(batches.batchNumber, batchNumberOrId),
-            isValidUuid(batchNumberOrId) ? eq(batches.id, batchNumberOrId) : sql`1=0`
-          )
-        )
-      : or(
+        eq(batches.tenantId, tenantId),
+        or(
           eq(batches.batchNumber, batchNumberOrId),
           isValidUuid(batchNumberOrId) ? eq(batches.id, batchNumberOrId) : sql`1=0`
-        );
+        )
+      )
+      : or(
+        eq(batches.batchNumber, batchNumberOrId),
+        isValidUuid(batchNumberOrId) ? eq(batches.id, batchNumberOrId) : sql`1=0`
+      );
 
     let [targetBatch] = await db.select().from(batches).where(batchQuery).limit(1);
 
@@ -1001,16 +1001,16 @@ export class ExecutiveService {
     if (!targetBatch) {
       const orderQuery = isTenantValid
         ? and(
-            eq(productionOrders.tenantId, tenantId),
-            or(
-              eq(productionOrders.orderNumber, batchNumberOrId),
-              isValidUuid(batchNumberOrId) ? eq(productionOrders.id, batchNumberOrId) : sql`1=0`
-            )
-          )
-        : or(
+          eq(productionOrders.tenantId, tenantId),
+          or(
             eq(productionOrders.orderNumber, batchNumberOrId),
             isValidUuid(batchNumberOrId) ? eq(productionOrders.id, batchNumberOrId) : sql`1=0`
-          );
+          )
+        )
+        : or(
+          eq(productionOrders.orderNumber, batchNumberOrId),
+          isValidUuid(batchNumberOrId) ? eq(productionOrders.id, batchNumberOrId) : sql`1=0`
+        );
 
       const [order] = await db.select().from(productionOrders).where(orderQuery).limit(1);
       if (order) {
@@ -1084,7 +1084,7 @@ export class ExecutiveService {
         const totalItemCost = actualOutputUnits * qtyRequired * itemUnitCost;
 
         const isPack = (item.stage || "").toUpperCase() === "PACKAGING" ||
-                       (compSku && compSku.category === "PACKAGING");
+          (compSku && compSku.category === "PACKAGING");
 
         if (isPack) {
           packagingMaterialCost += totalItemCost;
@@ -1243,7 +1243,7 @@ export class ExecutiveService {
               actualVolume: po.producedQuantity && Number(po.producedQuantity) > 0 ? po.producedQuantity : po.targetQuantity,
               uom: "Units",
               status: "Completed"
-            }).catch(() => {});
+            }).catch(() => { });
           }
           dbBatches = isTenantValid
             ? await db.select().from(batches).where(eq(batches.tenantId, tenantId))
@@ -1268,8 +1268,8 @@ export class ExecutiveService {
         const targetBatchNumber = validBatch ? validBatch.batchNumber : dbBatches[0].batchNumber;
         const calculated = await this.calculateActualProductionCost(tenantId, targetBatchNumber);
 
-        const varianceStr = calculated.varianceAmount >= 0 
-          ? `+$${calculated.varianceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
+        const varianceStr = calculated.varianceAmount >= 0
+          ? `+$${calculated.varianceAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : `-$${Math.abs(calculated.varianceAmount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
         const currentData = {
@@ -1347,7 +1347,7 @@ export class ExecutiveService {
         }
 
         const netVar = totalActualSpend - totalStandardBudget;
-        const totalCostVarianceStr = netVar >= 0 
+        const totalCostVarianceStr = netVar >= 0
           ? `+$${netVar.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
           : `-$${Math.abs(netVar).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 
