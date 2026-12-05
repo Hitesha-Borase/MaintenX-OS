@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
+import apiClient from "../../services/apiClient";
 import { Modal } from "./Modal";
 import { Search, Wrench, Activity, ShieldCheck, FileText, AlertTriangle, ArrowRight, Layers, Package, Boxes, Calendar, ClipboardCheck, Warehouse } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -10,7 +11,34 @@ import { useMasterData } from "../../context/MasterDataContext";
 export function GlobalSearchModal() {
   const { isSearchOpen, setIsSearchOpen } = useApp();
   const [query, setQuery] = useState("");
+  const [remoteResults, setRemoteResults] = useState([]);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const q = query.trim();
+    if (!isSearchOpen || !q) {
+      setRemoteResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      apiClient
+        .get("/search", { params: { q } })
+        .then((res) => {
+          const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+          setRemoteResults(
+            list.map((item) => ({
+              type: item.type || "Search Match",
+              icon: Search,
+              title: item.title || item.code,
+              subtitle: item.subtitle || "",
+              route: item.route || "/command-center",
+            }))
+          );
+        })
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query, isSearchOpen]);
   const { assets = [], workOrders = [], solutions = [] } = useCMMS() || {};
   const { productionOrders = [], batches = [] } = useProduction() || {};
   const { skus = [] } = useMasterData() || {};
@@ -118,8 +146,11 @@ export function GlobalSearchModal() {
         route: `/troubleshooting?search=${s.failureCode || s.title}`
       }));
 
-    return [...lotMatches, ...batchMatches, ...orderMatches, ...ccpMatches, ...assetMatches, ...woMatches, ...solMatches];
-  }, [query, assets, workOrders, solutions, batches, productionOrders]);
+    const local = [...lotMatches, ...batchMatches, ...orderMatches, ...ccpMatches, ...assetMatches, ...woMatches, ...solMatches];
+    const seen = new Set(local.map((x) => `${x.title}::${x.route}`));
+    const extra = remoteResults.filter((r) => !seen.has(`${r.title}::${r.route}`));
+    return [...extra, ...local];
+  }, [query, assets, workOrders, solutions, batches, productionOrders, remoteResults]);
 
   const handleSelect = (route) => {
     setIsSearchOpen(false);

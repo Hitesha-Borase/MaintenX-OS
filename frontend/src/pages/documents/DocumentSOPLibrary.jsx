@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileText,
   Plus,
@@ -18,10 +18,60 @@ import { Button } from "../../components/common/Button";
 import { DataTable } from "../../components/tables/DataTable";
 import { INITIAL_DOCUMENTS } from "../../data/mockDocuments";
 import { useApp } from "../../context/AppContext";
+import { Modal } from "../../components/common/Modal";
+import documentsService from "../../services/documentsService";
 
 export function DocumentSOPLibrary() {
   const { addToast } = useApp();
   const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [newDoc, setNewDoc] = useState({ docCode: "", title: "", category: "SOP", version: "v1.0", fileUrl: "" });
+
+  const loadDocuments = () => {
+    documentsService
+      .getDocuments()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (list.length > 0) {
+          setDocuments(
+            list.map((d) => ({
+              id: d.docCode || d.id,
+              title: d.title,
+              version: d.version || "v1.0",
+              category: d.category || "SOP",
+              linkedAssets: d.linkedAssets || ["Plant-Wide"],
+              fileType: d.fileUrl ? "LINK" : "PDF",
+              size: d.size || "DB Record",
+              effectiveDate: d.effectiveDate ? String(d.effectiveDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
+              status: d.status || "APPROVED",
+              fileUrl: d.fileUrl || "",
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadDocuments();
+  }, []);
+
+  const handleCreateDocument = async (e) => {
+    e.preventDefault();
+    if (!newDoc.title.trim()) {
+      addToast("Please enter a document title.", "warning");
+      return;
+    }
+    try {
+      await documentsService.createDocument(newDoc);
+      addToast("Document saved to PostgreSQL repository.", "success");
+      setIsUploadOpen(false);
+      setNewDoc({ docCode: "", title: "", category: "SOP", version: "v1.0", fileUrl: "" });
+      loadDocuments();
+    } catch (err) {
+      addToast(err?.message || "Failed to save document.", "error");
+    }
+  };
 
   const columns = [
     {
@@ -85,7 +135,10 @@ export function DocumentSOPLibrary() {
           icon={Download}
           onClick={(e) => {
             e.stopPropagation();
-            addToast(`Downloading ${row.title} (${row.fileType})...`);
+            if (row.fileUrl) {
+              window.open(row.fileUrl, "_blank", "noopener,noreferrer");
+            }
+            addToast(`Opening ${row.title} (${row.fileType})...`);
           }}
         >
           Download
@@ -111,7 +164,7 @@ export function DocumentSOPLibrary() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Button variant="primary" icon={Plus} onClick={() => addToast("Upload Document / SOP modal opened.")}>
+          <Button variant="primary" icon={Plus} onClick={() => setIsUploadOpen(true)}>
             + Upload Document
           </Button>
         </div>
@@ -163,6 +216,59 @@ export function DocumentSOPLibrary() {
           exportFilename="flowstate_documents_library.csv"
         />
       </Card>
+
+      <Modal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        title="Register SOP / Engineering Document"
+        subtitle="Persist document metadata into PostgreSQL"
+        maxWidth="520px"
+      >
+        <form onSubmit={handleCreateDocument} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="Document Code (e.g. SOP-BOT-009)"
+            value={newDoc.docCode}
+            onChange={(e) => setNewDoc((p) => ({ ...p, docCode: e.target.value }))}
+          />
+          <input
+            type="text"
+            className="form-input"
+            placeholder="Document Title *"
+            value={newDoc.title}
+            onChange={(e) => setNewDoc((p) => ({ ...p, title: e.target.value }))}
+            required
+          />
+          <div style={{ display: "flex", gap: "10px" }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Category (SOP, Manual, P&ID)"
+              value={newDoc.category}
+              onChange={(e) => setNewDoc((p) => ({ ...p, category: e.target.value }))}
+            />
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Version (e.g. v1.0)"
+              value={newDoc.version}
+              onChange={(e) => setNewDoc((p) => ({ ...p, version: e.target.value }))}
+            />
+          </div>
+          <input
+            type="url"
+            className="form-input"
+            placeholder="File URL (optional)"
+            value={newDoc.fileUrl}
+            onChange={(e) => setNewDoc((p) => ({ ...p, fileUrl: e.target.value }))}
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "8px" }}>
+            <Button type="button" variant="secondary" onClick={() => setIsUploadOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary">Save Document</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
