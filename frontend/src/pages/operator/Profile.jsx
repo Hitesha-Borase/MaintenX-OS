@@ -5,19 +5,22 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { EditProfileModal } from "../../components/common/EditProfileModal";
 import { useApp } from "../../context/AppContext";
+import { useRole } from "../../context/RoleContext";
 import { dashboardService } from "../../services/dashboardService";
 
 export function Profile() {
   const { addToast } = useApp();
+  const { currentRole } = useRole();
+  const sessionUser = currentRole?.user || {};
   const [isEditing, setIsEditing] = useState(false);
   const [profileData, setProfileData] = useState({
-    name: "",
-    title: "",
-    employeeId: "",
-    email: "",
-    phone: "",
-    plant: "",
-    shift: ""
+    name: sessionUser.name || "",
+    title: sessionUser.role || currentRole?.label || "Line Operator",
+    employeeId: sessionUser.employeeId || "EMP-3092",
+    email: sessionUser.email || "",
+    phone: sessionUser.phone || "+1 (555) 234-9011",
+    plant: sessionUser.plant || "Plant 1 — Main Processing Facility",
+    shift: sessionUser.shift || "Shift A (06:00 - 14:00)"
   });
 
   const [certifications, setCertifications] = useState([]);
@@ -27,14 +30,18 @@ export function Profile() {
     dashboardService.getOperatorProfile()
       .then(data => {
         if (data) {
+          const sameUser =
+            !sessionUser?.email ||
+            !data.email ||
+            data.email.toLowerCase() === sessionUser.email.toLowerCase();
           setProfileData({
-            name: data.name || "Marcus Chen",
-            title: data.title || "Lead Line Operator",
-            employeeId: data.employeeId || "EMP-3092",
-            email: data.email || "operator@maintenx.io",
-            phone: data.phone || "+1 (555) 234-9011",
-            plant: data.plant || "Plant 1 — Main Processing Facility",
-            shift: data.shift || "Shift A (06:00 - 14:00)"
+            name: (sameUser ? data.name : sessionUser.name) || sessionUser.name || "Line Operator",
+            title: (sameUser ? data.title : (sessionUser.role || currentRole?.label)) || "Line Operator",
+            employeeId: (sameUser ? data.employeeId : sessionUser.employeeId) || "EMP-3092",
+            email: (sameUser ? data.email : sessionUser.email) || sessionUser.email || "operator@maintenx.com",
+            phone: data.phone || sessionUser.phone || "+1 (555) 234-9011",
+            plant: data.plant || sessionUser.plant || "Plant 1 — Main Processing Facility",
+            shift: data.shift || sessionUser.shift || "Shift A (06:00 - 14:00)"
           });
           if (data.certifications && Array.isArray(data.certifications)) {
             setCertifications(data.certifications);
@@ -42,7 +49,7 @@ export function Profile() {
         }
       })
       .catch(err => console.warn("[OperatorProfile] Failed to fetch profile:", err.message));
-  }, []);
+  }, [sessionUser?.email]);
 
   const handleSaveProfile = async (data) => {
     setProfileData(prev => ({ ...prev, ...data }));

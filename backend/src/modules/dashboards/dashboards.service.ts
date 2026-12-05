@@ -2425,20 +2425,28 @@ export class DashboardsService {
   }
 
   async completeOperatorJob(tenantId: string, jobId: string) {
-    try {
-      await db.execute(sql`
-        UPDATE production_orders 
-        SET status = 'COMPLETED', actual_end = NOW(), updated_at = NOW() 
-        WHERE (id::text = ${jobId} OR order_number = ${jobId})
-      `);
-    } catch (e: any) {
-      console.warn("completeOperatorJob DB error:", e.message);
-    }
+    const validTenant = isValidUuid(tenantId) ? tenantId : null;
+    const result = validTenant
+      ? await db.execute(sql`
+          UPDATE production_orders
+          SET status = 'COMPLETED', actual_end = NOW(), updated_at = NOW()
+          WHERE tenant_id = ${validTenant}::uuid
+            AND (id::text = ${jobId} OR order_number = ${jobId})
+          RETURNING id, order_number, status
+        `)
+      : await db.execute(sql`
+          UPDATE production_orders
+          SET status = 'COMPLETED', actual_end = NOW(), updated_at = NOW()
+          WHERE (id::text = ${jobId} OR order_number = ${jobId})
+          RETURNING id, order_number, status
+        `);
 
+    const updated = (result as any)?.rows?.[0];
     return {
-      message: `Job ${jobId} status set to COMPLETED in PostgreSQL database.`,
-      jobId,
-      status: "Completed"
+      message: `Job ${updated?.order_number || jobId} has been marked as COMPLETED.`,
+      jobId: updated?.id || jobId,
+      orderNumber: updated?.order_number || jobId,
+      status: updated?.status || "COMPLETED"
     };
   }
 
@@ -4021,7 +4029,7 @@ export class DashboardsService {
 
 
   // ─── Operator Profile ────────────────────────────────────────────────────────
-  async getOperatorProfile(tenantId: string) {
+  async getOperatorProfile(tenantId: string, currentUser?: { id?: string; email?: string }) {
     const { validTenant } = await resolveValidTenantAndPlant(tenantId);
     
     let dbUser: any = null;
@@ -4029,26 +4037,62 @@ export class DashboardsService {
     let dbPlant: any = null;
 
     try {
-      const uRes: any = await db.execute(sql`
-        SELECT id, first_name, last_name, email, phone 
-        FROM public.users 
-        WHERE tenant_id = ${validTenant} 
-        LIMIT 1
-      `);
-      const uRows = (uRes as any)?.rows || (Array.isArray(uRes) ? uRes : []);
+      const userId = currentUser?.id && isValidUuid(currentUser.id) ? currentUser.id : null;
+      const userEmail = currentUser?.email ? currentUser.email.trim().toLowerCase() : null;
+
+      let uRes: any = null;
+      if (userId) {
+        uRes = await db.execute(sql`
+          SELECT id, first_name, last_name, email, phone
+          FROM public.users
+          WHERE id = ${userId}::uuid
+          LIMIT 1
+        `);
+      } else if (userEmail) {
+        uRes = await db.execute(sql`
+          SELECT id, first_name, last_name, email, phone
+          FROM public.users
+          WHERE LOWER(email) = ${userEmail}
+          LIMIT 1
+        `);
+      }
+
+      let uRows = (uRes as any)?.rows || (Array.isArray(uRes) ? uRes : []);
+      if (uRows.length === 0) {
+        const fallbackRes: any = await db.execute(sql`
+          SELECT id, first_name, last_name, email, phone 
+          FROM public.users 
+          WHERE tenant_id = ${validTenant} 
+          LIMIT 1
+        `);
+        uRows = (fallbackRes as any)?.rows || (Array.isArray(fallbackRes) ? fallbackRes : []);
+      }
       if (uRows.length > 0) dbUser = uRows[0];
     } catch (e: any) {
       console.warn("[getOperatorProfile] user fetch error:", e.message);
     }
 
     try {
-      const sRes: any = await db.execute(sql`
-        SELECT employee_code, name, designation, shift_code, phone, email, certifications 
-        FROM public.staff 
-        WHERE tenant_id = ${validTenant} 
-        LIMIT 1
-      `);
-      const sRows = (sRes as any)?.rows || (Array.isArray(sRes) ? sRes : []);
+      const staffEmail = (dbUser?.email || currentUser?.email || "").trim().toLowerCase();
+      let sRes: any = null;
+      if (staffEmail) {
+        sRes = await db.execute(sql`
+          SELECT employee_code, name, designation, shift_code, phone, email, certifications 
+          FROM public.staff 
+          WHERE tenant_id = ${validTenant} AND LOWER(email) = ${staffEmail}
+          LIMIT 1
+        `);
+      }
+      let sRows = (sRes as any)?.rows || (Array.isArray(sRes) ? sRes : []);
+      if (sRows.length === 0) {
+        const fallbackStaff: any = await db.execute(sql`
+          SELECT employee_code, name, designation, shift_code, phone, email, certifications 
+          FROM public.staff 
+          WHERE tenant_id = ${validTenant} 
+          LIMIT 1
+        `);
+        sRows = (fallbackStaff as any)?.rows || (Array.isArray(fallbackStaff) ? fallbackStaff : []);
+      }
       if (sRows.length > 0) dbStaff = sRows[0];
     } catch (e: any) {
       console.warn("[getOperatorProfile] staff fetch error:", e.message);
