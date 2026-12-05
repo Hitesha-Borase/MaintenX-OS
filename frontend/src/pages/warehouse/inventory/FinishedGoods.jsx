@@ -363,15 +363,15 @@ export function FinishedGoods() {
           title="Ready For Dispatch"
           value={metrics.readyForDispatch}
           unit="Ready to Ship"
-          trend={{ value: "Customer orders confirmed", isPositive: true, text: "" }}
+          trend={{ value: finishedGoodsList.length > 0 ? "Customer orders confirmed" : "No orders scheduled", isPositive: true, text: "" }}
           icon={Truck}
           colorVariant="emerald"
         />
         <StatCard
           title="QA Release Rate"
-          value={metrics.qaReleaseRate}
+          value={finishedGoodsList.length > 0 ? metrics.qaReleaseRate : "0%"}
           unit="CoA Verified"
-          trend={{ value: "Database Validated", isPositive: true, text: "" }}
+          trend={{ value: finishedGoodsList.length > 0 ? "Database Validated" : "No lots evaluated", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />
@@ -379,7 +379,7 @@ export function FinishedGoods() {
           title="High-Bay Occupancy"
           value={metrics.highBayOccupancy}
           unit="Capacity"
-          trend={{ value: "Plenty of staging buffer", isPositive: true, text: "" }}
+          trend={{ value: finishedGoodsList.length > 0 ? "Active storage" : "0% utilized", isPositive: true, text: "" }}
           icon={Layers}
           colorVariant="amber"
         />

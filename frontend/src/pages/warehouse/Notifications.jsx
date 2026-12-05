@@ -14,28 +14,7 @@ export function Notifications() {
   const [activeTab, setActiveTab] = useState("All");
   const [loading, setLoading] = useState(false);
 
-  const [notifications, setNotifications] = useState([
-    { 
-      id: 1, 
-      title: "Carrier Arrived at Dock 4", 
-      msg: "Lot delivery of ADM Cane Sugar arrived. Awaiting staging sign-off.", 
-      time: "5 min ago", 
-      path: "/warehouse/receiving/receive",
-      type: "primary",
-      badge: "DELIVERY",
-      read: false
-    },
-    { 
-      id: 2, 
-      title: "Urgent Staging Pick Required", 
-      msg: "Line 1 Aseptic run requires 1,500 Orange Caps stage pick.", 
-      time: "15 min ago", 
-      path: "/warehouse/picking/execution",
-      type: "danger",
-      badge: "URGENT",
-      read: false
-    }
-  ]);
+  const [notifications, setNotifications] = useState([]);
 
   const fetchNotifications = async () => {
     try {

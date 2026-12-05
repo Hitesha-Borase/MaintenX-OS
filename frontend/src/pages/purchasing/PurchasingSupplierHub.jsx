@@ -905,15 +905,25 @@ export function PurchasingSupplierHub() {
               title="Inbound Shipments In Flight"
               value={purchaseOrders.filter((p) => p.status.includes("Transit") || p.status.includes("Submitted")).length.toString()}
               unit="En Route"
-              trend={{ value: "Dock ETA on schedule", isPositive: true, text: "live ASNs" }}
+              trend={{
+                value: purchaseOrders.some((p) => p.status.includes("Transit") || p.status.includes("Submitted")) ? "Dock ETA on schedule" : "No active shipments",
+                isPositive: true,
+                text: "live ASNs"
+              }}
               icon={Truck}
               colorVariant="blue"
             />
             <StatCard
               title="Expedited / Priority Freight"
-              value="1"
+              value={purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length.toString()}
               unit="Emergency"
-              trend={{ value: "Pasteurizer Gaskets", isPositive: false, text: "for HT-105" }}
+              trend={{
+                value: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length > 0
+                  ? (purchaseOrders.find((p) => p.priority === "Emergency" || p.priority === "Expedited")?.items || "Urgent PO")
+                  : "No emergency freight",
+                isPositive: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length === 0,
+                text: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length > 0 ? "priority" : "all clear"
+              }}
               icon={AlertTriangle}
               colorVariant="rose"
             />
@@ -921,7 +931,11 @@ export function PurchasingSupplierHub() {
               title="Received & Staged"
               value={purchaseOrders.filter((p) => p.status === "Received").length.toString()}
               unit="Completed"
-              trend={{ value: "100% Inbound Matched", isPositive: true, text: "barcode verified" }}
+              trend={{
+                value: purchaseOrders.some((p) => p.status === "Received") ? "100% Inbound Matched" : "0% Matched",
+                isPositive: true,
+                text: "barcode verified"
+              }}
               icon={CheckCircle2}
               colorVariant="cyan"
             />

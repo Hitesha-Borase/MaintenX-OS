@@ -112,14 +112,14 @@ export function CMMSProvider({ children }) {
   // 10. Machine / IoT Live Simulation & Streaming
   const [isLiveTelemetryStreaming, setIsLiveTelemetryStreaming] = useState(true);
   const [iotTelemetry, setIotTelemetry] = useState({
-    vibration: 2.1,
-    temperature: 62.4,
-    pressure: 6.2,
-    rpm: 1200,
-    powerKW: 45.2,
-    flowRate: 9400,
-    status: "Normal",
-    lastUpdated: new Date().toLocaleTimeString()
+    vibration: isTenantActive ? 0 : 2.1,
+    temperature: isTenantActive ? 0 : 62.4,
+    pressure: isTenantActive ? 0 : 6.2,
+    rpm: isTenantActive ? 0 : 1200,
+    powerKW: isTenantActive ? 0 : 45.2,
+    flowRate: isTenantActive ? 0 : 9400,
+    status: isTenantActive ? "Offline" : "Normal",
+    lastUpdated: isTenantActive ? "—" : new Date().toLocaleTimeString()
   });
 
   // Subscribe to live SSE telemetry stream
@@ -717,7 +717,7 @@ export function CMMSProvider({ children }) {
 
   // Real-time IoT simulation heartbeat
   useEffect(() => {
-    if (!isLiveTelemetryStreaming) return;
+    if (!isLiveTelemetryStreaming || !assets || assets.length === 0) return;
     const interval = setInterval(() => {
       setIotTelemetry((prev) => {
         const vibDelta = (Math.random() - 0.5) * 0.15;
@@ -727,12 +727,19 @@ export function CMMSProvider({ children }) {
         const powerDelta = (Math.random() - 0.5) * 0.8;
         const flowDelta = Math.floor((Math.random() - 0.5) * 50);
 
-        const newVib = Math.max(0.8, Math.min(4.5, +(prev.vibration + vibDelta).toFixed(2)));
-        const newTemp = Math.max(40, Math.min(85, +(prev.temperature + tempDelta).toFixed(1)));
-        const newPres = Math.max(3.0, Math.min(9.0, +(prev.pressure + presDelta).toFixed(2)));
-        const newRpm = Math.max(900, Math.min(1400, prev.rpm + rpmDelta));
-        const newPower = Math.max(20, Math.min(80, +(prev.powerKW + powerDelta).toFixed(1)));
-        const newFlow = Math.max(7000, Math.min(11000, prev.flowRate + flowDelta));
+        const baseVib = prev.vibration || 2.1;
+        const baseTemp = prev.temperature || 62.4;
+        const basePres = prev.pressure || 6.2;
+        const baseRpm = prev.rpm || 1200;
+        const basePower = prev.powerKW || 45.2;
+        const baseFlow = prev.flowRate || 9400;
+
+        const newVib = Math.max(0.8, Math.min(4.5, +(baseVib + vibDelta).toFixed(2)));
+        const newTemp = Math.max(40, Math.min(85, +(baseTemp + tempDelta).toFixed(1)));
+        const newPres = Math.max(3.0, Math.min(9.0, +(basePres + presDelta).toFixed(2)));
+        const newRpm = Math.max(900, Math.min(1400, baseRpm + rpmDelta));
+        const newPower = Math.max(20, Math.min(80, +(basePower + powerDelta).toFixed(1)));
+        const newFlow = Math.max(7000, Math.min(11000, baseFlow + flowDelta));
 
         return {
           vibration: newVib,
@@ -748,7 +755,7 @@ export function CMMSProvider({ children }) {
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [isLiveTelemetryStreaming]);
+  }, [isLiveTelemetryStreaming, assets?.length]);
 
   // Asset Actions
   const addAsset = async (newAsset) => {

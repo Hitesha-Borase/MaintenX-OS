@@ -1400,9 +1400,9 @@ export class WarehouseService {
         totalMonitoredSkus: inventoryStatusStore.length,
         healthyBuffers: inventoryStatusStore.filter(s => s.bufferStatus === "OK").length,
         underSafetyBuffer: inventoryStatusStore.filter(s => s.bufferStatus !== "OK").length,
-        rawMaterialsCount: 14,
-        packagingCount: 8,
-        totalLots: lots.length || 22,
+        rawMaterialsCount: lots.filter(l => l.lotType === "RAW_MATERIAL" || l.lotType === "RAW").length,
+        packagingCount: lots.filter(l => l.lotType === "PACKAGING").length,
+        totalLots: lots.length,
         lastAudit: new Date().toISOString().split("T")[0]
       }
     };
@@ -2451,17 +2451,17 @@ export class WarehouseService {
         supplier: "Citrus Valley Farms Co.",
         poNumber: "PO-2026-0881"
       })),
-      dockBays: [
-        { bay: "Dock 01", material: "Citrus Puree (STG-01)", status: "Active", pallets: 6 },
-        { bay: "Dock 02", material: "Liquid Sugar (STG-02)", status: "Active", pallets: 4 },
-        { bay: "Dock 03", material: "Packaging Cans (STG-03)", status: "Active", pallets: 12 },
-        { bay: "Dock 04", material: "Glass Bottles (STG-04)", status: "Active", pallets: 8 }
-      ],
+      dockBays: wmsPutAwayStore.map((p, idx) => ({
+        bay: `Dock 0${idx + 1}`,
+        material: `${p.material} (${p.source || "STG"})`,
+        status: "Active",
+        pallets: 2
+      })),
       metrics: {
-        activeStagedPallets: "12 Pallets",
-        coldChainMonitored: "4 Lots (3.4°C)",
+        activeStagedPallets: `${wmsPutAwayStore.length * 2} Pallets`,
+        coldChainMonitored: `${wmsPutAwayStore.filter(p => (p.material || "").toLowerCase().includes("orange") || (p.material || "").toLowerCase().includes("cold")).length} Lots`,
         awaitingPutAway: `${wmsPutAwayStore.length} Batches`,
-        avgDockDwellTime: "38 Mins"
+        avgDockDwellTime: wmsPutAwayStore.length > 0 ? "38 Mins" : "0 Mins"
       }
     };
   }
@@ -3278,7 +3278,7 @@ export class WarehouseService {
     const totalCount = allFormatted.length;
     const readyCount = allFormatted.filter(g => (g.status === "RELEASED" || g.status === "QA Released") && g.shipmentStatus !== "Dispatched").length;
     const qaReleasedCount = allFormatted.filter(g => g.status === "RELEASED" || g.status === "QA Released").length;
-    const qaRate = totalCount > 0 ? `${Math.round((qaReleasedCount / totalCount) * 100)}%` : "100%";
+    const qaRate = totalCount > 0 ? `${Math.round((qaReleasedCount / totalCount) * 100)}%` : "0%";
 
     return {
       finishedGoods: filtered,
@@ -5436,7 +5436,7 @@ export class WarehouseService {
         totalItems: packagingMaterialsStore.length,
         secureStockCount: packagingMaterialsStore.filter(p => p.status === "Secure Stock").length,
         lowStockAlerts: packagingMaterialsStore.filter(p => p.status.includes("Low")).length,
-        totalUnits: "109,500 Pcs"
+        totalUnits: packagingMaterialsStore.length > 0 ? `${packagingMaterialsStore.length} Items` : "0 Pcs"
       }
     };
   }
@@ -6582,33 +6582,9 @@ let shipmentTrackingStore = [
   { id: "TRK-9010", orderId: "ORD-992", dest: "Pinnacle Regional Demo Hub", destination: "Pinnacle Regional Demo Hub", status: "Delivered", eta: "Delivered 2026-08-31", carrier: "Titan Freight", trailerNo: "TR-8812" }
 ];
 
-let warehouseReportsStore = [
-  { id: "REP-01", name: "Inbound Deliveries Logs", date: "2026-08-31", type: "Delivery Audit", format: "PDF", itemsCount: 42 },
-  { id: "REP-02", name: "Cycle Stock Variance Audit", date: "2026-08-31", type: "Inventory Variance", format: "XLSX", itemsCount: 128 }
-];
+let warehouseReportsStore: any[] = [];
 
-let warehouseNotificationsStore = [
-  { 
-    id: 1, 
-    title: "Carrier Arrived at Dock 4", 
-    msg: "Lot delivery of ADM Cane Sugar arrived. Awaiting staging sign-off.", 
-    time: "5 min ago", 
-    path: "/warehouse/receiving/receive",
-    type: "primary",
-    badge: "DELIVERY",
-    read: false
-  },
-  { 
-    id: 2, 
-    title: "Urgent Staging Pick Required", 
-    msg: "Line 1 Aseptic run requires 1,500 Orange Caps stage pick.", 
-    time: "15 min ago", 
-    path: "/warehouse/picking/execution",
-    type: "danger",
-    badge: "URGENT",
-    read: false
-  }
-];
+let warehouseNotificationsStore: any[] = [];
 
 let warehouseProfileStore = {
   id: "USR-WH-091",

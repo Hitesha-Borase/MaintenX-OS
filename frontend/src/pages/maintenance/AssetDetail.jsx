@@ -60,30 +60,30 @@ export function AssetDetail() {
 
   // Selected asset state (defaults to URL param or first asset)
   const initialAsset = assets.find((a) => a.id === id || a.assetCode === id) || assets[0] || {
-    id: id || "FM-001",
-    name: "Industrial Asset",
-    type: "Packaging & Bottling",
-    plant: "Plant 1 - North Facility",
-    department: "Packaging",
-    line: "Line 1",
-    location: "Bay 4A",
-    criticality: "High",
-    status: "Operational",
-    health: 95,
-    manufacturer: "Standard OEM",
-    model: "Series-2026",
-    serialNumber: `SN-${id || "FM-001"}`,
-    commissionDate: new Date().toISOString().substring(0, 10),
-    warrantyExpiry: "2027-03-15",
-    nameplatePower: "45 kW",
-    ratedSpeed: "600 BPM",
-    vibration: 1.5,
-    temperature: 55.0,
-    pressure: 6.0,
-    oilLevel: 92,
-    runtimeHours: 14820,
-    mtbf: 400,
-    mttr: 1.5
+    id: id || "",
+    name: "No Asset Selected",
+    type: "—",
+    plant: "—",
+    department: "—",
+    line: "—",
+    location: "—",
+    criticality: "—",
+    status: "—",
+    health: 0,
+    manufacturer: "",
+    model: "",
+    serialNumber: "",
+    commissionDate: "",
+    warrantyExpiry: "",
+    nameplatePower: "",
+    ratedSpeed: "",
+    vibration: null,
+    temperature: null,
+    pressure: null,
+    oilLevel: null,
+    runtimeHours: 0,
+    mtbf: 0,
+    mttr: 0
   };
 
   const [selectedAssetId, setSelectedAssetId] = useState(initialAsset.id || initialAsset.assetCode);
@@ -136,9 +136,9 @@ export function AssetDetail() {
   };
 
   // Associated records
-  const linkedWOs = workOrders.filter((w) => w.assetId === currentAsset.id);
-  const linkedPMs = pmSchedules.filter((p) => p.assetId === currentAsset.id);
-  const linkedBDs = breakdowns.filter((b) => b.assetId === currentAsset.id);
+  const linkedWOs = currentAsset.id ? workOrders.filter((w) => w.assetId === currentAsset.id) : [];
+  const linkedPMs = currentAsset.id ? pmSchedules.filter((p) => p.assetId === currentAsset.id) : [];
+  const linkedBDs = currentAsset.id ? breakdowns.filter((b) => b.assetId === currentAsset.id) : [];
   const activeWOCount = linkedWOs.filter((w) => w.status !== "Completed" && w.status !== "Closed").length;
   const activeBDCount = linkedBDs.filter((b) => b.status !== "Resolved" && b.status !== "Closed").length;
 
@@ -208,14 +208,14 @@ export function AssetDetail() {
                 <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.2 }}>
                   {currentAsset.name}
                 </h1>
-                <Badge variant="cyan">{currentAsset.id}</Badge>
-                <Badge variant={statusColor} dot>{currentAsset.status || "Operational"}</Badge>
+                {currentAsset.id && <Badge variant="cyan">{currentAsset.id}</Badge>}
+                <Badge variant={statusColor} dot>{currentAsset.status || "—"}</Badge>
                 <Badge variant={currentAsset.criticality === "Critical" ? "rose" : "amber"}>
-                  {currentAsset.criticality || "Medium"} Criticality
+                  {currentAsset.criticality && currentAsset.criticality !== "—" ? `${currentAsset.criticality} Criticality` : "—"}
                 </Badge>
               </div>
               <div style={{ display: "flex", gap: "16px", marginTop: "6px", fontSize: "12px", color: "var(--text-muted)", flexWrap: "wrap" }}>
-                <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.plant || "Plant 1"}</strong></span>
+                <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.plant || "—"}</strong></span>
                 <span>•</span>
                 <span>Line: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.line}</strong></span>
                 <span>•</span>
@@ -272,17 +272,21 @@ export function AssetDetail() {
       >
         <StatCard
           title="Health Index"
-          value={`${currentAsset.health || 94}%`}
+          value={`${currentAsset.health ?? 0}%`}
           unit=""
-          trend={{ value: currentAsset.health > 80 ? "Optimal Condition" : "Inspection Due", isPositive: currentAsset.health > 80, text: "real-time" }}
+          trend={{
+            value: currentAsset.id ? (currentAsset.health > 80 ? "Optimal Condition" : "Inspection Due") : "No asset data",
+            isPositive: (currentAsset.health ?? 0) > 80 || !currentAsset.id,
+            text: currentAsset.id ? "real-time" : ""
+          }}
           icon={Activity}
-          colorVariant={currentAsset.health > 80 ? "emerald" : currentAsset.health > 60 ? "amber" : "rose"}
+          colorVariant={(currentAsset.health ?? 0) > 80 ? "emerald" : (currentAsset.health ?? 0) > 60 ? "amber" : "slate"}
         />
         <StatCard
           title="MTBF (Reliability)"
-          value={`${currentAsset.mtbf || 385}`}
+          value={`${currentAsset.mtbf ?? 0}`}
           unit="hrs"
-          trend={{ value: "Operating Window", isPositive: true, text: "mean time between" }}
+          trend={{ value: currentAsset.id ? "Operating Window" : "No asset data", isPositive: true, text: "mean time between" }}
           icon={Clock}
           colorVariant="cyan"
         />
@@ -333,7 +337,7 @@ export function AssetDetail() {
             <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Serial Number</span>
               <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--accent-blue)", fontFamily: "var(--font-mono)", marginTop: "4px" }}>
-                {currentAsset.serialNumber || `SN-${currentAsset.id || currentAsset.assetCode}`}
+                {currentAsset.serialNumber || (currentAsset.id || currentAsset.assetCode ? `SN-${currentAsset.id || currentAsset.assetCode}` : "—")}
               </div>
             </div>
             <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
@@ -382,7 +386,7 @@ export function AssetDetail() {
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Bearing Vibration</span>
               <div style={{ fontSize: "18px", fontWeight: 800, color: Number(iotTelemetry?.vibration || 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {iotTelemetry?.vibration != null ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : "—"}
+                {currentAsset.id && iotTelemetry?.vibration ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>ISO-10816 limit: &lt; 3.0 mm/s</span>
             </div>
@@ -390,7 +394,7 @@ export function AssetDetail() {
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Housing Temp</span>
               <div style={{ fontSize: "18px", fontWeight: 800, color: Number(iotTelemetry?.temperature || 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {iotTelemetry?.temperature != null ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : "—"}
+                {currentAsset.id && iotTelemetry?.temperature ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Thermal ceiling: &lt; 80.0°C</span>
             </div>
@@ -398,7 +402,7 @@ export function AssetDetail() {
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Pneumatic Line Pressure</span>
               <div style={{ fontSize: "18px", fontWeight: 800, color: "#F59E0B", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {iotTelemetry?.pressure != null ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : "—"}
+                {currentAsset.id && iotTelemetry?.pressure ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Operating nominal: 6.0 ± 0.5 Bar</span>
             </div>
