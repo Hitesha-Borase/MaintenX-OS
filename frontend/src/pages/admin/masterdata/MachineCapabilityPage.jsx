@@ -373,7 +373,18 @@ export function MachineCapabilityPage() {
       >
         <StatCard
           title="Fleet Health Score"
-          value="95.4%"
+          value={
+            assets.length > 0
+              ? `${(
+                  (assets.filter((a) => {
+                    const st = (a.status || "Active").toLowerCase();
+                    return st === "active" || st === "running" || st === "online" || st === "operational";
+                  }).length /
+                    assets.length) *
+                  100
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Overall"
           trend={{ value: "Asset health telemetry active", isPositive: true, text: "" }}
           icon={ShieldCheck}

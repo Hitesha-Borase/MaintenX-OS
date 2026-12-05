@@ -243,14 +243,31 @@ export function ProductFamiliesPage() {
         />
         <StatCard
           title="Target Gross Margin"
-          value="58.2%"
+          value={
+            productFamilies.length > 0
+              ? `${(
+                  productFamilies.reduce((acc, f) => {
+                    const num = parseFloat(String(f.targetMargin || "0").replace(/[^0-9.]/g, ""));
+                    return acc + (Number.isNaN(num) ? 0 : num);
+                  }, 0) / productFamilies.length
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Blended"
           icon={Percent}
           colorVariant="amber"
         />
         <StatCard
           title="Allergen Segregation"
-          value="100%"
+          value={
+            productFamilies.length > 0
+              ? `${Math.round(
+                  (productFamilies.filter((f) => Boolean(f.allergenRisk)).length /
+                    productFamilies.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Compliant"
           icon={ShieldCheck}
           colorVariant="emerald"
@@ -469,7 +486,7 @@ export function ProductFamiliesPage() {
       {/* ADD FAMILY MODAL */}
       {isModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
-          <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Boxes size={18} color="#C89547" />
@@ -624,7 +641,7 @@ export function ProductFamiliesPage() {
       {/* EDIT FAMILY MODAL */}
       {editingFamily && (
         <div className="modal-backdrop" onClick={() => setEditingFamily(null)}>
-          <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Edit2 size={16} color="#C89547" />
@@ -741,7 +758,7 @@ export function ProductFamiliesPage() {
       {/* VIEW PRODUCT FAMILY DETAILS MODAL */}
       {viewingFamily && (
         <div className="modal-backdrop" onClick={() => setViewingFamily(null)}>
-          <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Eye size={18} color="#C89547" />

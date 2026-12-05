@@ -326,7 +326,15 @@ export function QualitySpecsPage() {
         />
         <StatCard
           title="Audit Trail Versioning"
-          value="100%"
+          value={
+            qualitySpecs.length > 0
+              ? `${Math.round(
+                  (qualitySpecs.filter((s) => Boolean(s.revision)).length /
+                    qualitySpecs.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Part 11 Validated"
           trend={{ value: "Dual revision verification", isPositive: true, text: "" }}
           icon={CheckCircle2}

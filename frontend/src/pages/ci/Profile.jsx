@@ -29,7 +29,7 @@ export function Profile() {
   const { currentRole } = useRole();
   const { currentUser } = useCI();
 
-  const user = currentUser || currentRole?.user || {};
+  const user = currentRole?.user || currentUser || {};
 
   useEffect(() => {
     ciService.getDashboardSummary().catch((err) => console.warn("Profile sync:", err.message));
@@ -41,16 +41,17 @@ export function Profile() {
     try {
       parsed = saved ? JSON.parse(saved) : null;
     } catch (_) {}
+    const sameUser = !user?.email || !parsed?.email || parsed.email.toLowerCase() === user.email.toLowerCase();
 
     return {
-      name: parsed?.name || user.name || "Continuous Improvement Engineer",
-      role: parsed?.role || currentRole?.label || "Lead CI & Manufacturing Engineer",
+      name: user.name || (sameUser ? parsed?.name : "") || "Continuous Improvement Engineer",
+      role: user.role || currentRole?.label || (sameUser ? parsed?.role : "") || "Lead CI & Manufacturing Engineer",
       department: "Continuous Improvement & Engineering",
-      email: parsed?.email || user.email || "ci.engineer@maintenx.internal",
-      phone: parsed?.phone || "+1 (555) 492-8830",
-      employeeId: parsed?.employeeId || "EMP-8842",
-      plant: parsed?.plant || user.plant || "Plant 1 — Main Processing Facility",
-      shift: parsed?.shift || "Day Shift (08:00 - 17:00)",
+      email: user.email || (sameUser ? parsed?.email : "") || "ci@maintenx.com",
+      phone: (sameUser ? parsed?.phone : "") || user.phone || "+1 (555) 492-8830",
+      employeeId: (sameUser ? parsed?.employeeId : "") || user.employeeId || "EMP-8842",
+      plant: user.plant || (sameUser ? parsed?.plant : "") || "Plant 1 — Main Processing Facility",
+      shift: (sameUser ? parsed?.shift : "") || user.shift || "Day Shift (08:00 - 17:00)",
       timezone: "UTC-05:00 (Eastern Time)",
       emailAlerts: true,
       pushAlerts: true,

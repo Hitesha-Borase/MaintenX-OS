@@ -2060,9 +2060,6 @@ export class MasterDataService {
   // 11. LINE TARGETS
   // ==========================================
   async listLineTargets(tenantId?: string) {
-    if (tenantId) {
-      return [];
-    }
     try {
       const res = await db.execute(sql`
         SELECT 
@@ -2122,7 +2119,7 @@ export class MasterDataService {
   }
 
   async createLineTarget(tenantId: string | undefined, input: any) {
-    const targetIdVal = input.targetId || `TGT-0${inMemoryLineTargets.length + 1}`;
+    const targetIdVal = input.targetId || `TGT-${Date.now().toString().slice(-6)}`;
     const plantIdVal = input.plantId || "PLT-01";
     const lineIdVal = input.lineId || "LIN-01";
     const lineNameVal = input.lineName || "High-Speed Bottling Line 1";
@@ -2177,6 +2174,7 @@ export class MasterDataService {
       }
     } catch (err: any) {
       console.warn("DB createLineTarget error:", err.message);
+      throw new Error(`Database error saving line target: ${err.message}`);
     }
 
     const newTarget: any = {

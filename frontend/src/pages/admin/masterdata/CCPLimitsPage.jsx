@@ -161,7 +161,15 @@ export function CCPLimitsPage() {
         />
         <StatCard
           title="Automated Diverts"
-          value="100%"
+          value={
+            ccpLimits.length > 0
+              ? `${Math.round(
+                  (ccpLimits.filter((c) => Boolean(c.divertAction || c.automatedAction)).length /
+                    ccpLimits.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="PLC Interlocked"
           icon={Zap}
           colorVariant="emerald"
@@ -175,7 +183,15 @@ export function CCPLimitsPage() {
         />
         <StatCard
           title="Audit Compliance"
-          value="100%"
+          value={
+            ccpLimits.length > 0
+              ? `${Math.round(
+                  (ccpLimits.filter((c) => (c.status || "Active").toLowerCase() !== "inactive").length /
+                    ccpLimits.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="FSMA / GFSI"
           icon={CheckCircle2}
           colorVariant="emerald"
