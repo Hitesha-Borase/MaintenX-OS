@@ -2961,6 +2961,7 @@ export class MasterDataService {
       }
     } catch (err: any) {
       console.warn("DB insert sku error:", err.message);
+      throw new Error(`Database error saving SKU: ${err.message}`);
     }
 
     return newSku;
