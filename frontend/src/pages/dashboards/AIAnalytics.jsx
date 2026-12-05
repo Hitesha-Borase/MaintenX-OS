@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   BrainCircuit,
   Sparkles,
@@ -26,6 +26,23 @@ import aiService from "../../services/aiService";
 export function AIAnalytics() {
   const { addToast } = useApp();
   const [insights, setInsights] = useState(PREDICTIVE_INSIGHTS);
+
+  useEffect(() => {
+    aiService
+      .getInsights()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (list.length > 0) {
+          setInsights(
+            list.map((item) => ({
+              ...item,
+              approvalStatus: item.approvalStatus || (item.status === "Approved" ? "Approved by Operator - Action Dispatched" : item.status === "Rejected" ? "Rejected by Supervisor" : "Pending Review"),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [chatMessages, setChatMessages] = useState([
     {
       sender: "AI",

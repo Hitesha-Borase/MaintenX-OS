@@ -59,6 +59,7 @@ export function AdminSupportPage() {
     try {
       await masterAdminService.createSupportTicket({
         subject: form.subject.trim(),
+        message: form.description.trim(),
         description: form.description.trim(),
         priority: form.priority,
         companyName: companyName,
