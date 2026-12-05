@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   DollarSign,
   TrendingDown,
@@ -14,12 +14,39 @@ import { Card } from "../../components/common/Card";
 import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
-import { COSTING_DATA } from "../../data/mockCosting";
 import { useApp } from "../../context/AppContext";
+import executiveService from "../../services/executiveService";
+
+const EMPTY_COSTING_DATA = {
+  batchCostSummary: {
+    batchId: "—",
+    productName: "No Batch Selected",
+    totalBatchCost: 0,
+    costPerUnit: 0,
+    targetCostPerUnit: 0,
+    variancePercent: 0,
+  },
+  costBreakdown: [],
+};
 
 export function CostingAnalytics() {
   const { addToast } = useApp();
-  const summary = COSTING_DATA.batchCostSummary;
+  const [costData, setCostData] = useState(EMPTY_COSTING_DATA);
+  const summary = costData.batchCostSummary;
+
+  useEffect(() => {
+    executiveService
+      .getManufacturingCost?.()
+      .then((res) => {
+        if (res && typeof res === "object") {
+          setCostData((prev) => ({
+            batchCostSummary: res.batchCostSummary || prev.batchCostSummary,
+            costBreakdown: Array.isArray(res.costBreakdown) ? res.costBreakdown : prev.costBreakdown,
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const getTagBadge = (tag) => {
     switch (tag) {

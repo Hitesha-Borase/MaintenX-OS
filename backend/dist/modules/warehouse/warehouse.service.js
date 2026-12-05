@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.warehouseService = exports.WarehouseService = void 0;
 const database_js_1 = require("../../config/database.js");
+const notifyHandoff_js_1 = require("../../shared/utils/notifyHandoff.js");
 const warehouse_js_1 = require("../../db/schema/warehouse.js");
 const traceability_js_1 = require("../../db/schema/traceability.js");
 const masterData_js_1 = require("../../db/schema/masterData.js");
@@ -1278,7 +1279,7 @@ class WarehouseService {
             orderNumber: r.orderNumber,
             customer: r.customerName || "Commercial Distribution Hub",
             customerName: r.customerName,
-            dest: r.destination || "Target regional hub",
+            dest: r.destination || "Regional distribution hub",
             destination: r.destination,
             cargo: r.quantity || "12 Pallets",
             quantity: r.quantity,
@@ -1304,90 +1305,158 @@ class WarehouseService {
     // ==========================================
     // PURCHASE ORDERS (PROCUREMENT & INBOUND PIPELINE)
     // ==========================================
-    async listPurchaseOrders(tenantId) {
-        const totalSpend = purchaseOrdersStore.reduce((sum, p) => sum + (p.totalAmountUSD || 0), 0);
-        const inFlight = purchaseOrdersStore.filter((p) => p.status.includes("Transit") || p.status.includes("Submitted")).length;
-        const receivedCount = purchaseOrdersStore.filter((p) => p.status === "Received").length;
+    // PURCHASE ORDERS (Backed by public.purchase_orders)
+    // ==========================================
+    mapPoRow(r) {
         return {
-            purchaseOrders: purchaseOrdersStore,
+            id: r.id,
+            poNumber: r.po_number,
+            supplierName: r.supplier_name,
+            supplierCode: r.supplier_code,
+            orderDate: r.order_date,
+            deliveryDueDate: r.delivery_due_date,
+            totalAmountUSD: parseFloat(r.total_amount_usd) || 0,
+            itemsCount: r.items_count ?? 1,
+            status: r.status || "Submitted",
+            receivingStatus: r.receiving_status || "Pending Dock Arrival",
+            buyer: r.buyer || "Materials Procurement Lead",
+            priority: r.priority || "Standard",
+            lines: Array.isArray(r.lines) ? r.lines : [],
+        };
+    }
+    async listPurchaseOrders(tenantId) {
+        const tId = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
+        const { rows } = await database_js_1.pool.query(`SELECT * FROM public.purchase_orders
+       WHERE ($1::uuid IS NULL OR tenant_id = $1 OR tenant_id IS NULL)
+       ORDER BY created_at DESC`, [tId]);
+        const list = rows.map((r) => this.mapPoRow(r));
+        const totalSpend = list.reduce((sum, p) => sum + (p.totalAmountUSD || 0), 0);
+        const inFlight = list.filter((p) => p.status.includes("Transit") || p.status.includes("Submitted") || p.status === "Confirmed").length;
+        const expedited = list.filter((p) => /expedite|emergency|urgent|high/i.test(p.priority || "")).length;
+        const receivedCount = list.filter((p) => p.status === "Received").length;
+        return {
+            purchaseOrders: list,
             metrics: {
                 activeSpend: totalSpend,
                 inboundShipments: inFlight,
-                expeditedFreight: 1,
+                expeditedFreight: expedited,
                 receivedAndStaged: receivedCount
             }
         };
     }
     async createPurchaseOrder(tenantId, input) {
         const poNumber = input.poNumber || `PO-SUP-2026-${Math.floor(600 + Math.random() * 400)}`;
+        const tId = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
         let matchedSup = null;
         try {
             const sups = await database_js_1.db.select().from(warehouse_js_1.suppliers).where((0, drizzle_orm_1.eq)(warehouse_js_1.suppliers.name, input.supplierName || "")).limit(1);
             matchedSup = sups[0];
         }
         catch { }
-        const newPO = {
+        const amount = parseFloat(input.totalAmountUSD || input.totalAmount) || 0;
+        const lines = input.lines || [
+            {
+                item: input.orderItem || "Raw Material / Packaging Item",
+                qty: input.orderQty || "1,000 units",
+                unitPrice: (amount / 1000).toFixed(2),
+                total: amount
+            }
+        ];
+        const poId = `po-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+        const { rows } = await database_js_1.pool.query(`INSERT INTO public.purchase_orders (
+        id, tenant_id, po_number, supplier_name, supplier_code,
+        order_date, delivery_due_date, total_amount_usd, items_count,
+        status, receiving_status, buyer, priority, lines
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)
+      RETURNING *`, [
+            poId,
+            tId,
             poNumber,
-            supplierName: input.supplierName || "Citrus Valley Farms Co.",
-            supplierCode: input.supplierCode || matchedSup?.supplierCode || `VND-${Math.floor(10 + Math.random() * 90)}`,
-            orderDate: input.orderDate || new Date().toISOString().substring(0, 10),
-            deliveryDueDate: input.deliveryDueDate || "2026-09-20",
-            totalAmountUSD: parseFloat(input.totalAmountUSD || input.totalAmount) || 14500,
-            itemsCount: input.itemsCount || 1,
-            status: input.status || "Submitted",
-            receivingStatus: input.receivingStatus || "Pending Dock Arrival",
-            buyer: input.buyer || "Materials Procurement Lead",
-            priority: input.priority || "Standard",
-            lines: input.lines || [
-                {
-                    item: input.orderItem || "Aseptic HDPE Bottle Preforms (28mm)",
-                    qty: input.orderQty || "15,000 units",
-                    unitPrice: ((parseFloat(input.totalAmountUSD || input.totalAmount) || 14500) / 15000).toFixed(2),
-                    total: parseFloat(input.totalAmountUSD || input.totalAmount) || 14500
-                }
-            ]
-        };
-        purchaseOrdersStore = [newPO, ...purchaseOrdersStore];
-        return newPO;
+            input.supplierName || "Winpak Packaging & Specialty Films Ltd",
+            input.supplierCode || matchedSup?.supplierCode || `VND-${Math.floor(10 + Math.random() * 90)}`,
+            input.orderDate || new Date().toISOString().substring(0, 10),
+            input.deliveryDueDate || new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10),
+            amount,
+            input.itemsCount || lines.length || 1,
+            input.status || "Submitted",
+            input.receivingStatus || "Pending Dock Arrival",
+            input.buyer || "Materials Procurement Lead",
+            input.priority || "Standard",
+            JSON.stringify(lines)
+        ]);
+        return this.mapPoRow(rows[0]);
     }
     async updatePurchaseOrder(tenantId, poNumber, input) {
-        const index = purchaseOrdersStore.findIndex(p => p.poNumber === poNumber);
-        if (index === -1)
+        const tId = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
+        const existingRes = await database_js_1.pool.query(`SELECT * FROM public.purchase_orders WHERE po_number = $1 AND ($2::uuid IS NULL OR tenant_id = $2 OR tenant_id IS NULL) LIMIT 1`, [poNumber, tId]);
+        if (!existingRes.rows[0])
             throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
-        purchaseOrdersStore[index] = {
-            ...purchaseOrdersStore[index],
-            ...input,
-            totalAmountUSD: input.totalAmountUSD !== undefined ? parseFloat(input.totalAmountUSD) : purchaseOrdersStore[index].totalAmountUSD
-        };
-        return purchaseOrdersStore[index];
+        const cur = existingRes.rows[0];
+        const { rows } = await database_js_1.pool.query(`UPDATE public.purchase_orders SET
+        supplier_name = $1,
+        delivery_due_date = $2,
+        total_amount_usd = $3,
+        status = $4,
+        receiving_status = $5,
+        priority = $6,
+        lines = $7::jsonb,
+        updated_at = now()
+      WHERE id = $8
+      RETURNING *`, [
+            input.supplierName ?? cur.supplier_name,
+            input.deliveryDueDate ?? cur.delivery_due_date,
+            input.totalAmountUSD !== undefined ? parseFloat(input.totalAmountUSD) : cur.total_amount_usd,
+            input.status ?? cur.status,
+            input.receivingStatus ?? cur.receiving_status,
+            input.priority ?? cur.priority,
+            JSON.stringify(input.lines ?? cur.lines ?? []),
+            cur.id
+        ]);
+        return this.mapPoRow(rows[0]);
+    }
+    async updatePurchaseOrderStatus(tenantId, poNumber, status, receivingStatus) {
+        const tId = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
+        const { rows } = await database_js_1.pool.query(`UPDATE public.purchase_orders
+       SET status = $1, receiving_status = $2, updated_at = now()
+       WHERE po_number = $3 AND ($4::uuid IS NULL OR tenant_id = $4 OR tenant_id IS NULL)
+       RETURNING *`, [status, receivingStatus, poNumber, tId]);
+        if (!rows[0])
+            throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
+        return this.mapPoRow(rows[0]);
     }
     async approvePurchaseOrder(tenantId, poNumber) {
-        const po = purchaseOrdersStore.find(p => p.poNumber === poNumber);
-        if (!po)
-            throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
-        po.status = "Confirmed";
-        po.receivingStatus = "Dock Ready / Dispatched";
+        const po = await this.updatePurchaseOrderStatus(tenantId, poNumber, "Confirmed", "Dock Ready / Dispatched");
+        await (0, notifyHandoff_js_1.notifyHandoff)({
+            tenantId,
+            title: `PO Approved — ${poNumber}`,
+            message: `Purchase Order ${poNumber} (${po.supplierName}) is confirmed and ready for inbound receiving.`,
+            category: "WAREHOUSE",
+            severity: "INFO",
+            targetRole: "WAREHOUSE",
+            linkUrl: "/warehouse/receiving/incoming",
+        });
         return po;
     }
     async receivePurchaseOrder(tenantId, poNumber) {
-        const po = purchaseOrdersStore.find(p => p.poNumber === poNumber);
-        if (!po)
-            throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
-        po.status = "Received";
-        po.receivingStatus = "Received Full (Put-Away Complete)";
+        const po = await this.updatePurchaseOrderStatus(tenantId, poNumber, "Received", "Received Full (Put-Away Complete)");
+        await (0, notifyHandoff_js_1.notifyHandoff)({
+            tenantId,
+            title: `PO Received — ${poNumber}`,
+            message: `Purchase Order ${poNumber} (${po.supplierName}) received into inventory. Materials available for production.`,
+            category: "WAREHOUSE",
+            severity: "INFO",
+            targetRole: "PLANNER",
+            linkUrl: "/warehouse/inventory/raw",
+        });
         return po;
     }
     async cancelPurchaseOrder(tenantId, poNumber) {
-        const po = purchaseOrdersStore.find(p => p.poNumber === poNumber);
-        if (!po)
-            throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
-        po.status = "Cancelled";
-        po.receivingStatus = "Cancelled";
-        return po;
+        return this.updatePurchaseOrderStatus(tenantId, poNumber, "Cancelled", "Cancelled");
     }
     async printPurchaseOrder(tenantId, poNumber) {
-        const po = purchaseOrdersStore.find(p => p.poNumber === poNumber);
-        if (!po)
+        const tId = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
+        const { rows } = await database_js_1.pool.query(`SELECT po_number FROM public.purchase_orders WHERE po_number = $1 AND ($2::uuid IS NULL OR tenant_id = $2 OR tenant_id IS NULL) LIMIT 1`, [poNumber, tId]);
+        if (!rows[0])
             throw new AppError_js_1.NotFoundError(`Purchase Order ${poNumber}`);
         return {
             success: true,
@@ -3117,7 +3186,7 @@ class WarehouseService {
                 finishedGoods: s.finishedGoods || "Finished Goods Consignment",
                 batchLot: s.batchLot || "LOT-FG",
                 quantity: s.quantity || "0 Cases",
-                carrier: s.carrier || "Challenger Freight Lines",
+                carrier: s.carrier || "Vanguard Freight Lines",
                 shipDate: s.dispatchDate ? (typeof s.dispatchDate === 'string' ? s.dispatchDate.substring(0, 10) : new Date(s.dispatchDate).toISOString().substring(0, 10)) : "",
                 destination: s.destination || s.customerOrderDeliveryAddress || "Logistics Depot",
                 status: s.status || "Scheduled",
@@ -3298,7 +3367,7 @@ class WarehouseService {
                 finishedGoods: resolvedFinishedGoods,
                 batchLot: input.batchLot ? String(input.batchLot).trim() : null,
                 quantity: rawQtyStr,
-                carrier: input.carrier ? String(input.carrier).trim() : "Challenger Freight Lines",
+                carrier: input.carrier ? String(input.carrier).trim() : "Vanguard Freight Lines",
                 destination: input.destination ? String(input.destination).trim() : (linkedCustomerOrder?.deliveryAddress || "Regional Distribution Depot"),
                 status: input.status || "Scheduled",
                 trailerNo: input.trailerNo ? String(input.trailerNo).trim() : `TR-${Math.floor(5000 + Math.random() * 4000)}`,
@@ -4462,6 +4531,16 @@ class WarehouseService {
                 .set(shipmentUpdateData)
                 .where((0, drizzle_orm_1.eq)(warehouse_js_1.shipmentOrders.id, shipment.id))
                 .returning();
+            await (0, notifyHandoff_js_1.notifyHandoff)({
+                tenantId: shipment.tenantId || tenantId,
+                plantId: shipment.plantId,
+                title: `Shipment Dispatched — ${updatedShipment.shipmentNumber}`,
+                message: `Shipment ${updatedShipment.shipmentNumber} has been dispatched${updatedShipment.carrier ? ` via ${updatedShipment.carrier}` : ""}.`,
+                category: "WAREHOUSE",
+                severity: "INFO",
+                targetRole: "PLANNER",
+                linkUrl: "/warehouse/shipping/tracking",
+            });
             // =========================================================================
             // DEVELOPER 3: Prompt #11 - Customer Order Fulfillment / Order Closure
             // Customer Order -> Shipment Order -> Successful Dispatch -> Customer Order = FULFILLED
@@ -5573,8 +5652,8 @@ class WarehouseService {
 }
 exports.WarehouseService = WarehouseService;
 let shipmentTrackingStore = [
-    { id: "TRK-9011", orderId: "ORD-991", dest: "Walmart Logistics - Houston", destination: "Walmart Logistics - Houston", status: "In Transit", eta: "2026-09-01 10:00", carrier: "Swift Transportation", trailerNo: "TR-4401" },
-    { id: "TRK-9010", orderId: "ORD-992", dest: "Target regional Chicago", destination: "Target regional Chicago", status: "Delivered", eta: "Delivered 2026-08-31", carrier: "Titan Freight", trailerNo: "TR-8812" }
+    { id: "TRK-9011", orderId: "ORD-991", dest: "Summit Retail Logistics - Demo Hub", destination: "Summit Retail Logistics - Demo Hub", status: "In Transit", eta: "2026-09-01 10:00", carrier: "Horizon Express Freight", trailerNo: "TR-4401" },
+    { id: "TRK-9010", orderId: "ORD-992", dest: "Pinnacle Regional Demo Hub", destination: "Pinnacle Regional Demo Hub", status: "Delivered", eta: "Delivered 2026-08-31", carrier: "Titan Freight", trailerNo: "TR-8812" }
 ];
 let warehouseReportsStore = [
     { id: "REP-01", name: "Inbound Deliveries Logs", date: "2026-08-31", type: "Delivery Audit", format: "PDF", itemsCount: 42 },

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   BrainCircuit,
   Sparkles,
@@ -19,13 +19,32 @@ import { Card } from "../../components/common/Card";
 import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
-import { AI_AGENTS, PREDICTIVE_INSIGHTS, AI_QA_EXAMPLES } from "../../data/mockAIInsights";
 import { useApp } from "../../context/AppContext";
 import aiService from "../../services/aiService";
 
+const AI_AGENTS = [];
+const AI_QA_EXAMPLES = [];
+
 export function AIAnalytics() {
   const { addToast } = useApp();
-  const [insights, setInsights] = useState(PREDICTIVE_INSIGHTS);
+  const [insights, setInsights] = useState([]);
+
+  useEffect(() => {
+    aiService
+      .getInsights()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (list.length > 0) {
+          setInsights(
+            list.map((item) => ({
+              ...item,
+              approvalStatus: item.approvalStatus || (item.status === "Approved" ? "Approved by Operator - Action Dispatched" : item.status === "Rejected" ? "Rejected by Supervisor" : "Pending Review"),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [chatMessages, setChatMessages] = useState([
     {
       sender: "AI",
@@ -92,22 +111,13 @@ export function AIAnalytics() {
       };
       setChatMessages((prev) => [...prev, aiMsg]);
     } catch (err) {
-      console.warn("AI Backend query error, using local fallback:", err.message);
-      let matched = AI_QA_EXAMPLES.find(
-        (ex) =>
-          ex.query.toLowerCase().includes(q.toLowerCase()) ||
-          q.toLowerCase().includes("line 2") ||
-          q.toLowerCase().includes("vibration") ||
-          q.toLowerCase().includes("filler") ||
-          q.toLowerCase().includes("pm")
-      );
-
+      console.warn("AI Backend query error:", err.message);
       const aiMsg = {
         sender: "AI",
-        text: matched ? matched.answer : `Analysis of active SCADA stream: For query "${q}", telemetry across active lines indicates normal operating bounds.`,
+        text: `Unable to reach AI service (${err.message}). Please verify the backend AI endpoint is running.`,
         time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        tag: matched?.tag || "AI_RECOMMENDATION",
-        sources: matched?.sources || ["Real-Time SCADA Gateway", "CMMS Telemetry DB"]
+        tag: "SYSTEM_ALERT",
+        sources: ["Backend API"]
       };
       setChatMessages((prev) => [...prev, aiMsg]);
     } finally {

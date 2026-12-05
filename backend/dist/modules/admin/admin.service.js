@@ -50,7 +50,7 @@ let inMemoryInvitations = [
         email: "clara.oswald@flowstate.io",
         role: "Quality Analyst",
         department: "Quality",
-        invitedBy: "Ronald Robinson",
+        invitedBy: "Sarah Jenkins",
         sentDate: "2026-08-30",
         status: "Pending",
     },
@@ -60,7 +60,7 @@ let inMemoryInvitations = [
         email: "james.holden@flowstate.io",
         role: "Controls Engineer",
         department: "Maintenance",
-        invitedBy: "Ronald Robinson",
+        invitedBy: "Sarah Jenkins",
         sentDate: "2026-08-31",
         status: "Pending",
     },
@@ -822,7 +822,7 @@ class AdminService {
             email,
             role: input.role || "Quality Analyst",
             department: input.department || "Quality",
-            invitedBy: input.invitedBy || "Ronald Robinson",
+            invitedBy: input.invitedBy || "Sarah Jenkins",
             sentDate,
             status: "Pending",
         };
@@ -836,7 +836,7 @@ class AdminService {
                 email,
                 role: input.role || "Quality Analyst",
                 department: input.department || "Quality",
-                invitedBy: input.invitedBy || "Ronald Robinson",
+                invitedBy: input.invitedBy || "Sarah Jenkins",
                 sentDate,
                 status: "Pending",
             })
@@ -919,7 +919,7 @@ class AdminService {
                     email: cleanId.includes("@") ? cleanId : `${cleanId.toLowerCase()}@example.com`,
                     role: "Quality Analyst",
                     department: "Quality",
-                    invitedBy: "Ronald Robinson",
+                    invitedBy: "Sarah Jenkins",
                     sentDate: todayDate,
                     status: "Pending",
                 })
@@ -1489,7 +1489,7 @@ class AdminService {
                     tenantId: demoTenant.id,
                     code: "PLT-MEAT-01",
                     name: "Plant 1 - Meat Processing & Smokehouse Facility",
-                    city: "Oshawa",
+                    city: "Demo City",
                     state: "Ontario",
                     country: "Canada",
                     timezone: "America/Toronto",
@@ -2333,7 +2333,7 @@ class AdminService {
             const userList = await database_js_1.db.select().from(index_js_1.users);
             logs = dbLogs.map((item, idx) => {
                 const u = userList.find((usr) => usr.id === item.userId);
-                const userName = u ? `${u.firstName} ${u.lastName}` : "Ronald Robinson";
+                const userName = u ? `${u.firstName} ${u.lastName}` : "Sarah Jenkins";
                 return {
                     auditId: `AUD-${item.id.substring(0, 4).toUpperCase() || (3600 + idx)}`,
                     id: item.id,
@@ -2787,7 +2787,7 @@ class AdminService {
             tier: data.tier || "ENTERPRISE TIER ACTIVE",
             edgeHealth: data.edgeHealth || "99.99% HEALTH",
             status: data.status || "PUBLISHED",
-            generatedBy: data.generatedBy || "Ronald Robinson",
+            generatedBy: data.generatedBy || "Sarah Jenkins",
             metrics: data.metrics || {},
         };
         await database_js_1.db.insert(index_js_1.systemGovernanceReports).values(newReport)
@@ -2843,7 +2843,7 @@ class AdminService {
                 tier: reports.tenantTier,
                 edgeHealth: reports.edgeTelemetryHealth,
                 status: "AUDITED",
-                generatedBy: "Ronald Robinson",
+                generatedBy: "Sarah Jenkins",
                 metrics: reports,
             }).onConflictDoNothing();
             if (activeTenantId) {

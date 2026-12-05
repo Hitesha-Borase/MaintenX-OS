@@ -606,25 +606,15 @@ export function UsersPage() {
               </div>
 
               <div>
-                <label className="form-label">Department</label>
+                <label className="form-label">Initial Status</label>
                 <select
-                  value={formData.department || defaultDeptName}
-                  onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                  value={formData.status || "Active"}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                   className="form-input"
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  {allDepartments && allDepartments.length > 0 ? (
-                    allDepartments.map((d) => {
-                      const val = typeof d === "string" ? d : (d.name || d.code);
-                      return (
-                        <option key={d.id || d.departmentId || val} value={val}>
-                          {val}
-                        </option>
-                      );
-                    })
-                  ) : (
-                    <option value="">-- No Departments Registered --</option>
-                  )}
+                  <option value="Active">Active</option>
+                  <option value="Pending Invite">Pending Invite</option>
                 </select>
               </div>
 
@@ -911,6 +901,19 @@ export function UsersPage() {
                     <option value="Suspended">Suspended</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="form-label">Initial Status</label>
+                <select
+                  value={formData.status || "Active"}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                >
+                  <option value="Active">Active</option>
+                  <option value="Pending Invite">Pending Invite</option>
+                </select>
               </div>
 
               <div>

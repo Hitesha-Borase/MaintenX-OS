@@ -1078,7 +1078,7 @@ export class MasterAdminService {
       throw new ValidationError("Plan name and monthly price are required");
     }
 
-    const planId = input.name.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
+    const planId = (input.id || input.name).toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
     const [newPlan] = await db
       .insert(plans)
       .values({
@@ -1761,16 +1761,19 @@ export class MasterAdminService {
 
   async createSupportTicket(
     input: {
-      companyName: string;
+      companyName?: string;
       subject: string;
       description?: string;
+      message?: string;
       priority?: string;
       tenantId?: string;
     },
     actor?: ActorContext
   ) {
-    if (!input.companyName || !input.subject) {
-      throw new ValidationError("Company name and subject are required");
+    const companyName = input.companyName || "MaintenX Tenant";
+    const ticketDescription = input.description || input.message || null;
+    if (!input.subject) {
+      throw new ValidationError("Subject is required");
     }
 
     const ticketId = `TKT-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -1778,10 +1781,10 @@ export class MasterAdminService {
       .insert(supportTickets)
       .values({
         id: ticketId,
-        companyName: input.companyName,
+        companyName,
         tenantId: input.tenantId as any,
         subject: input.subject,
-        description: input.description || null,
+        description: ticketDescription,
         priority: input.priority || "Medium",
         status: "Open",
       })

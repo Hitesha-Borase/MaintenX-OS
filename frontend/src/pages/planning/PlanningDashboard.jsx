@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   CalendarRange,
   Layers,
@@ -28,6 +28,23 @@ export function PlanningDashboard() {
   const { demandOrders = [] } = usePlanning();
   const [plans, setPlans] = useState(INITIAL_PLANNING_ORDERS);
   const [mrpList, setMrpList] = useState(MRP_ITEMS);
+
+  useEffect(() => {
+    planningService
+      .getMrpRequirements()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        if (list.length > 0) {
+          setMrpList(
+            list.map((m) => ({
+              ...m,
+              status: m.status || (Number(m.netRequirement || 0) > 0 ? "Shortage - PO Required" : "Covered"),
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const activePlans = demandOrders.length > 0 ? demandOrders.map(d => ({
     id: d.id,

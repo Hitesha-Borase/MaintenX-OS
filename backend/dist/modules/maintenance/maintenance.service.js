@@ -591,7 +591,7 @@ class MaintenanceService {
         const historyItems = [];
         for (const wo of completedWOs) {
             const ast = wo.asset || (wo.assetId ? assetMap.get(wo.assetId) : null);
-            const tech = wo.assignedUser ? `${wo.assignedUser.firstName} ${wo.assignedUser.lastName}` : "David Markov";
+            const tech = wo.assignedUser ? `${wo.assignedUser.firstName} ${wo.assignedUser.lastName}` : "Marcus Vance";
             const dateObj = wo.completedAt || wo.updatedAt || wo.createdAt;
             const dStr = dateObj ? new Date(dateObj).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
             const tStr = dateObj ? new Date(dateObj).toTimeString().slice(0, 5) : "10:00";
@@ -620,7 +620,7 @@ class MaintenanceService {
                 continue;
             const ast = dt.assetId ? assetMap.get(dt.assetId) : null;
             const loggedUser = dt.loggedBy ? userMap.get(dt.loggedBy) : null;
-            const tech = loggedUser ? `${loggedUser.firstName} ${loggedUser.lastName}` : "David Markov";
+            const tech = loggedUser ? `${loggedUser.firstName} ${loggedUser.lastName}` : "Marcus Vance";
             const dateObj = dt.endTime || dt.startTime;
             const dStr = dateObj ? new Date(dateObj).toISOString().split("T")[0] : new Date().toISOString().split("T")[0];
             const tStr = dateObj ? new Date(dateObj).toTimeString().slice(0, 5) : "12:00";
@@ -856,7 +856,7 @@ class MaintenanceService {
             if (user)
                 return user.id;
         }
-        // Clean out parenthesized role/specialty, e.g. "Ronald Robinson (Electrical Specialist)" -> "Ronald Robinson"
+        // Clean out parenthesized role/specialty, e.g. "Sarah Jenkins (Electrical Specialist)" -> "Sarah Jenkins"
         const cleanName = raw.replace(/\(.*?\)/g, "").trim();
         if (!cleanName)
             return null;
@@ -1151,7 +1151,7 @@ class MaintenanceService {
             const freq = s.frequency ? s.frequency.charAt(0).toUpperCase() + s.frequency.slice(1).toLowerCase() : "Weekly";
             const dueStr = s.nextDueDate ? new Date(s.nextDueDate).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10);
             const lastCompStr = s.lastPerformedDate ? new Date(s.lastPerformedDate).toISOString().substring(0, 10) : "-";
-            const assignedTo = s.checklistTemplate?.assignedTo || "David Markov (Maintenance Lead)";
+            const assignedTo = s.checklistTemplate?.assignedTo || "Marcus Vance (Maintenance Lead)";
             return {
                 id: s.scheduleCode || s.id,
                 scheduleCode: s.scheduleCode,
@@ -1229,7 +1229,7 @@ class MaintenanceService {
             nextDueDate,
             status: statusValue,
             checklistTemplate: {
-                assignedTo: input.assignedTo || "David Markov (Maintenance Lead)",
+                assignedTo: input.assignedTo || "Marcus Vance (Maintenance Lead)",
                 templateId: input.templateId || "CHK-001",
                 priority: input.priority || "P2 - High",
                 estimatedMinutes: 45,
@@ -1251,8 +1251,8 @@ class MaintenanceService {
             dueNext: `${dueStr} 08:00`,
             lastCompleted: "-",
             status: schedule.status,
-            assignedTo: input.assignedTo || "David Markov (Maintenance Lead)",
-            assignedTechnician: input.assignedTo || "David Markov (Maintenance Lead)",
+            assignedTo: input.assignedTo || "Marcus Vance (Maintenance Lead)",
+            assignedTechnician: input.assignedTo || "Marcus Vance (Maintenance Lead)",
             templateId: input.templateId || "CHK-001",
             priority: input.priority || "P2 - High",
             isActive: true,
@@ -1306,7 +1306,7 @@ class MaintenanceService {
             dueDate: dueStr,
             dueNext: `${dueStr} 08:00`,
             status: updated.status,
-            assignedTo: input.assignedTo || updated.checklistTemplate?.assignedTo || "David Markov",
+            assignedTo: input.assignedTo || updated.checklistTemplate?.assignedTo || "Marcus Vance",
             isActive: updated.isActive,
         };
     }
@@ -1362,7 +1362,7 @@ class MaintenanceService {
             const updatedTemplate = {
                 templateId: input.templateId || existingSchedule.checklistTemplate?.templateId || "CHK-001",
                 templateName: input.templateName || existingSchedule.checklistTemplate?.templateName || existingSchedule.title,
-                technician: input.technician || existingSchedule.checklistTemplate?.assignedTo || "David Markov",
+                technician: input.technician || existingSchedule.checklistTemplate?.assignedTo || "Marcus Vance",
                 technicianNotes: input.technicianNotes || "",
                 status: executionStatus,
                 executedAt: new Date().toISOString(),
@@ -1939,7 +1939,7 @@ class MaintenanceService {
         const pmCompliance = pmList.length > 0
             ? `${Math.round((completedPms / pmList.length) * 100)}%`
             : "100%";
-        const fullName = targetUser ? `${targetUser.firstName} ${targetUser.lastName}`.trim() : "David Markov";
+        const fullName = targetUser ? `${targetUser.firstName} ${targetUser.lastName}`.trim() : "Marcus Vance";
         const initials = targetUser
             ? `${targetUser.firstName?.[0] || 'D'}${targetUser.lastName?.[0] || 'M'}`.toUpperCase()
             : "DM";
@@ -1994,7 +1994,7 @@ class MaintenanceService {
             const existingStaff = await database_js_1.db.select().from(masterData_js_1.staff).where((0, drizzle_orm_1.or)((0, drizzle_orm_1.eq)(masterData_js_1.staff.employeeCode, "EMP-DM01"), (0, drizzle_orm_1.ilike)(masterData_js_1.staff.name, input.name || ""))).limit(1);
             if (existingStaff[0]) {
                 await database_js_1.db.update(masterData_js_1.staff).set({
-                    name: input.name || "David Markov",
+                    name: input.name || "Marcus Vance",
                     phone: input.phone || null,
                     shiftCode: input.shift || "Shift A",
                     designation: input.role || "Senior Maintenance Technician",
@@ -2007,7 +2007,7 @@ class MaintenanceService {
                     tenantId: (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0",
                     plantId: firstPlant?.id || "bead41e2-b735-41b8-bd00-bdba1682fb6a",
                     employeeCode: "EMP-DM01",
-                    name: input.name || "David Markov",
+                    name: input.name || "Marcus Vance",
                     phone: input.phone || null,
                     shiftCode: input.shift || "Shift A",
                     designation: input.role || "Senior Maintenance Technician",
@@ -2276,7 +2276,7 @@ class MaintenanceService {
                 plantId: "PLT-01",
                 sourceBreakdownId: "BD-2026-092",
                 leadInvestigator: "David Kim (Lead CI)",
-                teamMembers: ["David Markov (Maint)", "Ronald Robinson (Prod)", "Stephanie Kuzmych (QA)"],
+                teamMembers: ["Marcus Vance (Maint)", "Sarah Jenkins (Prod)", "Dr. Rachel Thorne (QA)"],
                 currentPhase: "Occurrence Cause",
                 status: "Active Root Cause Analysis",
                 severity: "Critical",
@@ -2292,7 +2292,7 @@ class MaintenanceService {
                 lineName: "Line 1 — Aseptic Bottling",
                 plantId: "PLT-01",
                 sourceBreakdownId: "BD-2026-088",
-                leadInvestigator: "David Markov (Senior Reliability)",
+                leadInvestigator: "Marcus Vance (Senior Reliability)",
                 teamMembers: ["Devang Patel (Line Lead)", "David Kim (Lead CI)"],
                 currentPhase: "Hypothesis & Tests",
                 status: "Active Root Cause Analysis",

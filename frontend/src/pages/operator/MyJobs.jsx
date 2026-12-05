@@ -86,6 +86,7 @@ const getSafeStr = (val, fallback = "") => {
   // ── Per-button loading ───────────────────────────────────────────────────
   const [startingJob, setStartingJob]     = useState(false);
   const [completingJobId, setCompletingJobId] = useState(null);
+  const [queueFilter, setQueueFilter] = useState("active"); // "active" | "completed" | "all"
 
   // ── Safe toast ───────────────────────────────────────────────────────────
   const notify = useCallback(
@@ -134,6 +135,9 @@ const getSafeStr = (val, fallback = "") => {
     setCompletingJobId(jobId);
     try {
       const res = await dashboardService.completeOperatorJob(jobId);
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: "COMPLETED" } : j))
+      );
       notify(
         res?.message || `Job ${orderNumber} has been marked as Completed.`,
         "info"
@@ -146,15 +150,37 @@ const getSafeStr = (val, fallback = "") => {
     }
   };
 
+  const displayedJobs = jobs.filter((j) => {
+    if (queueFilter === "active") return !isCompleted(j.status);
+    if (queueFilter === "completed") return isCompleted(j.status);
+    return true;
+  });
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
 
-      {/* Page title */}
-      <div>
+      {/* Page title & Queue Filter */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
           My Assigned Jobs &amp; Production Queue
         </h1>
+        <div style={{ display: "flex", gap: "8px" }}>
+          {[
+            { id: "active", label: `Active Queue (${jobs.filter((j) => !isCompleted(j.status)).length})` },
+            { id: "completed", label: `Completed (${jobs.filter((j) => isCompleted(j.status)).length})` },
+            { id: "all", label: `All (${jobs.length})` }
+          ].map((tab) => (
+            <Button
+              key={tab.id}
+              variant={queueFilter === tab.id ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => setQueueFilter(tab.id)}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {/* Job cards */}
@@ -165,15 +191,15 @@ const getSafeStr = (val, fallback = "") => {
               Loading assigned production jobs...
             </span>
           </Card>
-        ) : jobs.length === 0 ? (
+        ) : displayedJobs.length === 0 ? (
           <Card style={{ padding: "40px", textAlign: "center", backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)" }}>
             <Briefcase size={32} color="var(--text-muted)" style={{ margin: "0 auto 12px" }} />
             <span style={{ fontSize: "14px", color: "var(--text-secondary)" }}>
-              No assigned production jobs found in the queue.
+              No {queueFilter === "completed" ? "completed" : queueFilter === "active" ? "active" : "assigned"} production jobs found.
             </span>
           </Card>
         ) : (
-          jobs.map((job) => {
+          displayedJobs.map((job) => {
             const running   = isRunning(job.status);
             const completed = isCompleted(job.status);
 

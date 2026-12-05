@@ -569,7 +569,7 @@ export class DashboardsController {
 
   // ─── Operator Profile ────────────────────────────────────────────────────────
   async getOperatorProfile(request: FastifyRequest, reply: FastifyReply) {
-    const data = await dashboardsService.getOperatorProfile(request.user.tenantId);
+    const data = await dashboardsService.getOperatorProfile(request.user.tenantId, request.user);
     return reply.send(formatSuccess(data));
   }
 

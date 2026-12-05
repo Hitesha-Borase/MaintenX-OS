@@ -298,7 +298,15 @@ export function ItemMasterPage() {
         />
         <StatCard
           title="Single Source Compliance"
-          value="100%"
+          value={
+            skus.length > 0
+              ? `${Math.round(
+                  (skus.filter((i) => (i.code || i.skuCode) && i.uom && i.category).length /
+                    skus.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Certified"
           trend={{ value: "Unified ID master architecture", isPositive: true, text: "" }}
           icon={ShieldCheck}
