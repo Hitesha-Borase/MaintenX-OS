@@ -14,10 +14,10 @@ export function MachineCost() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const [machineCostMtd, setMachineCostMtd] = useState("$52,300");
-  const [stdTarget, setStdTarget] = useState("$50,000");
-  const [electricitySteam, setElectricitySteam] = useState("$14,200");
-  const [toolingAmortization, setToolingAmortization] = useState("$18,000");
+  const [machineCostMtd, setMachineCostMtd] = useState("$0");
+  const [stdTarget, setStdTarget] = useState("$0");
+  const [electricitySteam, setElectricitySteam] = useState("$0");
+  const [toolingAmortization, setToolingAmortization] = useState("$0");
   const [machineRates, setMachineRates] = useState([]);
 
   const fetchMachineData = async () => {

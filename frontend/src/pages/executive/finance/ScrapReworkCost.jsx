@@ -12,11 +12,11 @@ export function ScrapReworkCost() {
   const { addToast } = useApp();
 
   const [scrapEvents, setScrapEvents] = useState([]);
-  const [scrapCostMtd, setScrapCostMtd] = useState("$4,200");
-  const [scrapTarget, setScrapTarget] = useState("<$3,000");
-  const [reworkCostMtd, setReworkCostMtd] = useState("$1,800");
-  const [reworkTarget, setReworkTarget] = useState("<$2,000");
-  const [yieldLossMargin, setYieldLossMargin] = useState("3.1%");
+  const [scrapCostMtd, setScrapCostMtd] = useState("$0");
+  const [scrapTarget, setScrapTarget] = useState("$0");
+  const [reworkCostMtd, setReworkCostMtd] = useState("$0");
+  const [reworkTarget, setReworkTarget] = useState("$0");
+  const [yieldLossMargin, setYieldLossMargin] = useState("0%");
   const [yieldLimit, setYieldLimit] = useState("2.5%");
   const [loading, setLoading] = useState(true);
   const [auditing, setAuditing] = useState(false);
