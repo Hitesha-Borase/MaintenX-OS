@@ -68,6 +68,26 @@ export function PlantsPage() {
 
   const totalLines = useMemo(() => lines.length, [lines]);
 
+  const totalRatedCapacity = useMemo(() => {
+    const sum = plants.reduce((acc, p) => {
+      const raw = p.dailyCapacity || p.ratedCapacity || "";
+      const num = parseInt(String(raw).replace(/[^0-9]/g, ""), 10);
+      return acc + (Number.isNaN(num) ? 0 : num);
+    }, 0);
+    if (sum >= 1000) {
+      return `${Math.round(sum / 1000)}k`;
+    }
+    return sum.toString();
+  }, [plants]);
+
+  const siteAvailability = useMemo(() => {
+    if (plants.length === 0) return "0%";
+    const activeCount = plants.filter(
+      (p) => (p.status || "Active").toLowerCase() === "active"
+    ).length;
+    return `${Math.round((activeCount / plants.length) * 100)}%`;
+  }, [plants]);
+
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!newPlant.name.trim() || !newPlant.code.trim()) {
@@ -221,14 +241,14 @@ export function PlantsPage() {
         />
         <StatCard
           title="Total Rated Capacity"
-          value="450k"
+          value={totalRatedCapacity}
           unit="Units/Day"
           icon={Gauge}
           colorVariant="amber"
         />
         <StatCard
           title="Site Availability"
-          value="99.8%"
+          value={siteAvailability}
           unit="Operational"
           icon={ShieldCheck}
           colorVariant="emerald"

@@ -478,8 +478,8 @@ export class MasterDataService {
           location: `${p.city}, ${p.state || ""}, ${p.country || ""}`.replace(/,\s*,/g, ",").replace(/,\s*$/, ""),
           status: p.isActive ? "Active" : "Inactive",
           isActive: p.isActive,
-          capacity: "350,000 Units/Day",
-          dailyCapacity: "350,000 Units/Day",
+          capacity: p.dailyCapacity || "350,000 Units/Day",
+          dailyCapacity: p.dailyCapacity || "350,000 Units/Day",
           linesCount: 0,
           createdAt: p.createdAt,
           updatedAt: p.updatedAt,
@@ -545,6 +545,7 @@ export class MasterDataService {
           state,
           country,
           timezone,
+          dailyCapacity: newPlant.dailyCapacity,
           isActive,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -584,6 +585,9 @@ export class MasterDataService {
         if (parts[2]) updateData.country = parts[2];
       }
       if (input.timezone) updateData.timezone = input.timezone.replace(/\s*\(.*\)/, "").trim();
+      if (input.dailyCapacity !== undefined || input.capacity !== undefined) {
+        updateData.dailyCapacity = input.dailyCapacity || input.capacity;
+      }
       if (input.status !== undefined) updateData.isActive = input.status === "Active" || input.status === true;
 
       await db
@@ -655,17 +659,16 @@ export class MasterDataService {
     const costCenter = input.costCenter || "CC-101";
     const operatingShifts = input.operatingShifts || "3 Shifts (24/7 Continuous)";
     const status = input.status || "Active";
-    const targetId = input.id || input.departmentId || `DEP-${Date.now().toString().slice(-4)}`;
     const plantId = input.plantId || null;
 
     try {
       const res = await db.execute(sql`
-        INSERT INTO public.departments (id, plant_id, code, name, dept_head, cost_center, operating_shifts, status, created_at, updated_at)
-        VALUES (${targetId}, ${plantId}, ${code}, ${name}, ${deptHead}, ${costCenter}, ${operatingShifts}, ${status}, NOW(), NOW())
+        INSERT INTO public.departments (id, tenant_id, plant_id, code, name, dept_head, manager_name, cost_center, operating_shifts, status, is_active, created_at)
+        VALUES (gen_random_uuid(), ${tenantId || null}::uuid, ${plantId}, ${code}, ${name}, ${deptHead}, ${deptHead}, ${costCenter}, ${operatingShifts}, ${status}, ${status === "Active"}, NOW())
         RETURNING *
       `);
       const row = (res as any)?.rows?.[0] || (Array.isArray(res) ? res[0] : null);
-      const newId = row?.id ? String(row.id) : targetId;
+      const newId = row?.id ? String(row.id) : "";
       return {
         id: newId,
         departmentId: newId,
@@ -695,8 +698,7 @@ export class MasterDataService {
           cost_center = COALESCE(${input.costCenter || null}, cost_center),
           operating_shifts = COALESCE(${input.operatingShifts || null}, operating_shifts),
           status = COALESCE(${input.status || null}, status),
-          plant_id = COALESCE(${input.plantId || null}, plant_id),
-          updated_at = NOW()
+          plant_id = COALESCE(${input.plantId || null}, plant_id)
         WHERE id::text = ${id} OR code = ${id} OR lower(code) = lower(${id})
       `);
       return { id, ...input };

@@ -244,8 +244,8 @@ class MasterDataService {
                     location: `${p.city}, ${p.state || ""}, ${p.country || ""}`.replace(/,\s*,/g, ",").replace(/,\s*$/, ""),
                     status: p.isActive ? "Active" : "Inactive",
                     isActive: p.isActive,
-                    capacity: "350,000 Units/Day",
-                    dailyCapacity: "350,000 Units/Day",
+                    capacity: p.dailyCapacity || "350,000 Units/Day",
+                    dailyCapacity: p.dailyCapacity || "350,000 Units/Day",
                     linesCount: 0,
                     createdAt: p.createdAt,
                     updatedAt: p.updatedAt,
@@ -310,6 +310,7 @@ class MasterDataService {
                     state,
                     country,
                     timezone,
+                    dailyCapacity: newPlant.dailyCapacity,
                     isActive,
                     createdAt: new Date(),
                     updatedAt: new Date(),
@@ -355,6 +356,9 @@ class MasterDataService {
             }
             if (input.timezone)
                 updateData.timezone = input.timezone.replace(/\s*\(.*\)/, "").trim();
+            if (input.dailyCapacity !== undefined || input.capacity !== undefined) {
+                updateData.dailyCapacity = input.dailyCapacity || input.capacity;
+            }
             if (input.status !== undefined)
                 updateData.isActive = input.status === "Active" || input.status === true;
             await database_js_1.db

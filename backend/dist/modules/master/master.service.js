@@ -1466,18 +1466,20 @@ class MasterAdminService {
         return results;
     }
     async createSupportTicket(input, actor) {
-        if (!input.companyName || !input.subject) {
-            throw new AppError_js_1.ValidationError("Company name and subject are required");
+        const companyName = input.companyName || "MaintenX Tenant";
+        const ticketDescription = input.description || input.message || null;
+        if (!input.subject) {
+            throw new AppError_js_1.ValidationError("Subject is required");
         }
         const ticketId = `TKT-${Math.floor(1000 + Math.random() * 9000)}`;
         const [ticket] = await database_js_1.db
             .insert(index_js_1.supportTickets)
             .values({
             id: ticketId,
-            companyName: input.companyName,
+            companyName,
             tenantId: input.tenantId,
             subject: input.subject,
-            description: input.description || null,
+            description: ticketDescription,
             priority: input.priority || "Medium",
             status: "Open",
         })
