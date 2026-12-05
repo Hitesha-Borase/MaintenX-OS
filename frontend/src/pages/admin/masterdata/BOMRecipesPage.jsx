@@ -293,7 +293,15 @@ export function BOMRecipesPage() {
         />
         <StatCard
           title="Audit Traceability"
-          value={boms.length > 0 ? "100%" : "0%"}
+          value={
+            boms.length > 0
+              ? `${Math.round(
+                  (boms.filter((b) => Boolean(b.revision) && (b.status === "Active" || Boolean(b.updatedBy) || Boolean(b.approvedBy))).length /
+                    boms.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="21 CFR P11"
           trend={{ value: "Revision comparison enabled", isPositive: true, text: "" }}
           icon={ShieldCheck}

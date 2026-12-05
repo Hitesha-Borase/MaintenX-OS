@@ -221,14 +221,39 @@ export function PackagingMasterPage() {
         />
         <StatCard
           title="Pallet Multipliers"
-          value="100%"
+          value={
+            packConfigs.length > 0
+              ? `${Math.round(
+                  (packConfigs.filter(
+                    (p) =>
+                      Number(p.casesPerPallet) > 0 ||
+                      Number(p.unitsPerPallet) > 0 ||
+                      Boolean(p.palletConfig)
+                  ).length /
+                    packConfigs.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Standardized"
           icon={Truck}
           colorVariant="amber"
         />
         <StatCard
           title="Secondary Packaging"
-          value="Audited"
+          value={
+            packConfigs.length > 0
+              ? `${Math.round(
+                  (packConfigs.filter(
+                    (p) =>
+                      Boolean(p.packagingType) &&
+                      (p.status || "Active").toLowerCase() === "active"
+                  ).length /
+                    packConfigs.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="GMP Compliant"
           icon={ShieldCheck}
           colorVariant="emerald"

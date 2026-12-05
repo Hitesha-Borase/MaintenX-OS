@@ -216,7 +216,16 @@ export function LabourStandardsPage() {
         />
         <StatCard
           title="Labor Variance Target"
-          value="< 2.0%"
+          value={
+            labourStandards.length > 0
+              ? `${(
+                  labourStandards.reduce((acc, l) => {
+                    const v = parseFloat(String(l.varianceTarget || l.laborVarianceTarget || "2.0").replace(/[^0-9.]/g, ""));
+                    return acc + (Number.isNaN(v) ? 2.0 : v);
+                  }, 0) / labourStandards.length
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Variance"
           icon={ShieldCheck}
           colorVariant="emerald"
