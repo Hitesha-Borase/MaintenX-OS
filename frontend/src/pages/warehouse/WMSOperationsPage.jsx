@@ -84,43 +84,22 @@ export function WMSOperationsPage() {
   const [receivingTasks, setReceivingTasks] = useState([]);
 
   // Tab 2: Put Away Data
-  const [putAwayTasks, setPutAwayTasks] = useState([
-    { id: "PTA-441", lot: "LOT-RM-ORG-4402", material: "Valencia Organic Orange Concentrate", qty: "3,800 kg (5 Plts)", source: "Dock STG-01", targetBin: "Cold Zone A - Rack R04-B2", priority: "High", status: "Ready for Put-Away" },
-    { id: "PTA-442", lot: "LOT-PKG-CAN-9140", material: "330ml Aluminum Cans", qty: "120,000 cans (12 Plts)", source: "Dock STG-03", targetBin: "Packaging Bay 3 - Racks P01-P06", priority: "Standard", status: "In Progress" },
-    { id: "PTA-443", lot: "LOT-RM-SGR-1108", material: "Non-GMO Liquid Cane Sugar", qty: "4,800 L (4 Drums)", source: "Dock STG-02", targetBin: "Ambient Bay 2 - Bin G-12", priority: "Standard", status: "Ready for Put-Away" }
-  ]);
+  const [putAwayTasks, setPutAwayTasks] = useState([]);
 
   // Tab 3: Stock Movement Data
-  const [movementLogs, setMovementLogs] = useState([
-    { id: "MOV-8801", lot: "LOT-RM-GNG-0092", material: "Organic Ginger Root Extract", qty: "60 kg", fromBin: "Ambient Bay 2 - Bin G-12", toBin: "Weighing Station Aisle 1", operator: "J. Henderson", time: "10:15 AM", reason: "Batch Kitting" },
-    { id: "MOV-8802", lot: "LOT-PKG-BX-5520", material: "24-Pack Master Cartons", qty: "500 trays", fromBin: "Packaging Bay 3 - P02", toBin: "Packaging Line 2 Infeed", operator: "M. Ramirez", time: "09:40 AM", reason: "Line Replenishment" }
-  ]);
+  const [movementLogs, setMovementLogs] = useState([]);
 
   // Tab 4: Transfers Data
-  const [transfers, setTransfers] = useState([
-    { id: "TRF-701", fromFacility: "Main Plant WH-01", toFacility: "Distribution Center WH-02", item: "Finished Sparkling Yuzu Tea", qty: "18,000 cans (15 Plts)", carrier: "Titan Logistics", eta: "Today 14:00", status: "In Transit" },
-    { id: "TRF-702", fromFacility: "Distribution Center WH-02", toFacility: "Main Plant WH-01", item: "Empty Returnable Plastic Pallets", qty: "200 Pallets", carrier: "In-House Shunt", eta: "Today 16:30", status: "Scheduled" }
-  ]);
+  const [transfers, setTransfers] = useState([]);
 
   // Tab 5: Picking Data
-  const [pickOrders, setPickOrders] = useState([
-    { id: "PCK-501", orderRef: "WO-BATCH-2026-0891", lineItem: "Orange Concentrate + Citric Acid", targetWorkCenter: "Blending Tank T-101", itemsCount: 4, pickedItems: 3, status: "Picking Active" },
-    { id: "PCK-502", orderRef: "WO-BATCH-2026-0892", lineItem: "Natural Terpene Emulsion", targetWorkCenter: "Flavor Add Skid S-04", itemsCount: 2, pickedItems: 0, status: "Pending Release" },
-    { id: "PCK-503", orderRef: "SO-CUST-8819", lineItem: "Finished Yuzu Cans 330ml", targetWorkCenter: "Outbound Bay 2", itemsCount: 1, pickedItems: 1, status: "Pick Complete" }
-  ]);
+  const [pickOrders, setPickOrders] = useState([]);
 
   // Tab 6: Staging Data
-  const [stagingBays, setStagingBays] = useState([
-    { bay: "Stage Bay STG-PROD-01", destination: "Canning Line 1", stagedItem: "330ml Aluminum Cans + Ends", lot: "LOT-PKG-CAN-9140", pallets: 6, stagedBy: "K. Vance", status: "Staged Ready" },
-    { bay: "Stage Bay STG-PROD-02", destination: "Batch Blending Tank 2", stagedItem: "Liquid Cane Sugar 67.5° Brix", lot: "LOT-RM-SGR-1108", pallets: 4, stagedBy: "D. Kim", status: "Staged Ready" },
-    { bay: "Stage Bay STG-DOCK-04", destination: "Dock Outbound 4", stagedItem: "Yuzu Sparkling Tea Cases", lot: "LOT-FG-2026-0885", pallets: 10, stagedBy: "M. Ramirez", status: "Awaiting Dispatch" }
-  ]);
+  const [stagingBays, setStagingBays] = useState([]);
 
   // Tab 7: Dispatch Data
-  const [dispatchOrders, setDispatchOrders] = useState([
-    { id: "DSP-1041", shipmentId: "SHP-2026-881", customer: "Horizon Supermarkets Distribution", destination: "Demo City Hub, ON", carrier: "Vanguard Freight Lines", trailerNo: "TR-5510", sealNo: "SL-99410", pallets: 24, status: "Loading Complete" },
-    { id: "DSP-1042", shipmentId: "SHP-2026-882", customer: "Atlas Wholesale East Depot", destination: "NorthBay Depot, ON", carrier: "NorthStar Transport", trailerNo: "TR-8822", sealNo: "SL-99411", pallets: 26, status: "Dispatched" }
-  ]);
+  const [dispatchOrders, setDispatchOrders] = useState([]);
 
   // Modal State for Action Execution
   const [activeModal, setActiveModal] = useState(null); // 'RECEIVE' | 'PUTAWAY' | 'MOVE' | 'TRANSFER' | 'PICK' | 'STAGE' | 'DISPATCH'

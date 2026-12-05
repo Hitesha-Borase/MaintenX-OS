@@ -201,50 +201,7 @@ export function BarcodeScan() {
   ];
 
   // Scanned History Logs
-  const [scanHistory, setScanHistory] = useState([
-    {
-      id: "SCN-1092",
-      time: "12:14:22 PM",
-      symbology: "GS1-128",
-      rawCode: "(01)00890281940212(10)LOT-RM-ORG-4402(17)261231(400)PO-SUP-2026-441",
-      lotCode: "LOT-RM-ORG-4402",
-      materialName: "Valencia Organic Orange Concentrate",
-      supplier: "Citrus Valley Farms Co.",
-      poNumber: "PO-SUP-2026-441",
-      quantity: "4,500 kg",
-      dockBay: "Dock Bay 01",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    },
-    {
-      id: "SCN-1091",
-      time: "11:50:04 AM",
-      symbology: "SSCC-18",
-      rawCode: "(00)308902810091402218(10)LOT-PKG-CAN-9140(400)PO-SUP-2026-446",
-      lotCode: "LOT-PKG-CAN-9140",
-      materialName: "500ml PET Bottles",
-      supplier: "Vanguard Rigid Packaging",
-      poNumber: "PO-SUP-2026-446",
-      quantity: "120,000 units",
-      dockBay: "Dock Bay 04",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    },
-    {
-      id: "SCN-1090",
-      time: "10:32:18 AM",
-      symbology: "DataMatrix",
-      rawCode: "(01)00890281940809(10)LOT-RM-SGR-1108(400)PO-SUP-2026-447",
-      lotCode: "LOT-RM-SGR-1108",
-      materialName: "Liquid Cane Sugar 67.5° Brix",
-      supplier: "Dominion Cane Sugars",
-      poNumber: "PO-SUP-2026-447",
-      quantity: "6,000 L",
-      dockBay: "Dock Bay 02",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    }
-  ]);
+  const [scanHistory, setScanHistory] = useState([]);
 
   // Set first preset as active on initial mount so screen is never blank!
   useEffect(() => {

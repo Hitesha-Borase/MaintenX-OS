@@ -38,24 +38,9 @@ export function OEEPage() {
     };
   }, []);
 
-  const defaultLines = [
-    { line: "Line 1 (Aseptic Bottling 500ml)", oee: 88.4, avail: 94.0, perf: 96.0, qual: 98.0, status: "Optimal" },
-    { line: "Line 2 (Formulation & Blending)", oee: 84.1, avail: 88.0, perf: 97.0, qual: 98.5, status: "Thermal Loss" },
-    { line: "Line 3 (Canning & Seaming 330ml)", oee: 86.8, avail: 94.5, perf: 94.5, qual: 97.8, status: "Optimal" }
-  ];
+  const lineOEE = oeeData?.lineMatrix?.length ? oeeData.lineMatrix : [];
 
-  const lineOEE = oeeData?.lineMatrix?.length ? oeeData.lineMatrix : defaultLines;
-
-  const rawLosses = oeeData?.sixBigLosses?.length
-    ? oeeData.sixBigLosses
-    : [
-        { label: "Unplanned Stoppages", shortLabel: "Breakdown", value: 4.8, category: "Availability Loss", durationMins: 38 },
-        { label: "Changeovers / Setup", shortLabel: "Setup", value: 3.1, category: "Availability Loss", durationMins: 24 },
-        { label: "Minor Idling / Micro-jams", shortLabel: "Idling", value: 2.2, category: "Performance Loss", durationMins: 21 },
-        { label: "Speed Reduction Loss", shortLabel: "Speed", value: 2.0, category: "Performance Loss", durationMins: 14 },
-        { label: "Startup Scrap & Rejects", shortLabel: "Scrap", value: 0.9, category: "Quality Loss", durationMins: 18 },
-        { label: "In-Process Defect Loss", shortLabel: "Defects", value: 0.6, category: "Quality Loss", durationMins: 9 }
-      ];
+  const rawLosses = oeeData?.sixBigLosses?.length ? oeeData.sixBigLosses : [];
 
   const categoryColors = {
     "Availability Loss": "#EF4444",
@@ -71,17 +56,7 @@ export function OEEPage() {
 
   const totalLoss = sixBigLosses.reduce((acc, curr) => acc + (curr.value || 0), 0).toFixed(1);
 
-  const defaultHourlyTrend = [
-    { label: "00:00", value: 84 },
-    { label: "03:00", value: 86 },
-    { label: "06:00", value: 85 },
-    { label: "09:00", value: 79 },
-    { label: "12:00", value: 87 },
-    { label: "15:00", value: 89 },
-    { label: "18:00", value: 86.4 }
-  ];
-
-  const hourlyTrend = oeeData?.hourlyTrend?.length ? oeeData.hourlyTrend : defaultHourlyTrend;
+  const hourlyTrend = oeeData?.hourlyTrend?.length ? oeeData.hourlyTrend : [];
 
   const handleExportCSV = () => {
     const headers = "Line,OEE %,Availability %,Performance %,Quality %,Status\n";
@@ -130,23 +105,23 @@ export function OEEPage() {
       >
         <StatCard
           title="Overall Plant OEE"
-          value={`${oeeData?.overallOEE ?? 86.4}%`}
+          value={`${oeeData?.overallOEE ?? 0}%`}
           unit="Aggregate"
-          trend={{ value: "+1.8% vs monthly benchmark", isPositive: true, text: "" }}
+          trend={{ value: oeeData?.overallOEE ? "Live monthly benchmark" : "No live telemetry", isPositive: true, text: "" }}
           icon={Gauge}
           colorVariant="emerald"
         />
         <StatCard
           title="Availability Rate"
-          value={`${oeeData?.availability ?? 92.1}%`}
+          value={`${oeeData?.availability ?? 0}%`}
           unit="Uptime"
-          trend={{ value: `Downtime: 4.8 hrs (${lineOEE[0]?.line?.split(' ')[0] || 'Line 2'})`, isPositive: false, text: "" }}
+          trend={{ value: lineOEE[0]?.line ? `Line: ${lineOEE[0].line}` : "0 downtime logged", isPositive: (oeeData?.availability ?? 0) > 0, text: "" }}
           icon={Activity}
           colorVariant="cyan"
         />
         <StatCard
           title="Performance Rate"
-          value={`${oeeData?.performance ?? 95.8}%`}
+          value={`${oeeData?.performance ?? 0}%`}
           unit="Speed Efficiency"
           trend={{ value: "Rated vs Operating speed", isPositive: true, text: "" }}
           icon={TrendingUp}
@@ -154,9 +129,9 @@ export function OEEPage() {
         />
         <StatCard
           title="Quality Rate"
-          value={`${oeeData?.qualityRate ?? 98.1}%`}
+          value={`${oeeData?.qualityRate ?? 0}%`}
           unit="First-Pass Yield"
-          trend={{ value: "0.8% Scrap & Rejects", isPositive: true, text: "" }}
+          trend={{ value: "Scrap & Rejects tracking", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />
@@ -273,15 +248,15 @@ export function OEEPage() {
               <div style={{ display: "flex", justifyContent: "center", gap: "14px", marginTop: "12px", fontSize: "11px", color: "var(--text-secondary)", flexWrap: "wrap" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                   <span style={{ width: "8px", height: "8px", borderRadius: "2px", backgroundColor: "#EF4444" }} />
-                  Availability (7.9%)
+                  Availability ({sixBigLosses.filter(l => l.category === "Availability Loss").reduce((a, c) => a + (c.value || 0), 0).toFixed(1)}%)
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                   <span style={{ width: "8px", height: "8px", borderRadius: "2px", backgroundColor: "#F59E0B" }} />
-                  Performance (4.2%)
+                  Performance ({sixBigLosses.filter(l => l.category === "Performance Loss").reduce((a, c) => a + (c.value || 0), 0).toFixed(1)}%)
                 </span>
                 <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
                   <span style={{ width: "8px", height: "8px", borderRadius: "2px", backgroundColor: "#8B5CF6" }} />
-                  Quality (1.5%)
+                  Quality ({sixBigLosses.filter(l => l.category === "Quality Loss").reduce((a, c) => a + (c.value || 0), 0).toFixed(1)}%)
                 </span>
               </div>
             </div>

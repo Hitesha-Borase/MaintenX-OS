@@ -23,10 +23,7 @@ export function MaterialStatus() {
         status: idx === 1 ? "LOW STOCK" : "OK"
       }));
     }
-    return [
-      { id: "SKU-101", name: "Liquid Cane Sugar 67°Bx", sku: "ING-1001", level: 12000, safetyMin: 5000, status: "OK" },
-      { id: "SKU-201", name: "28mm Tamper-Evident Closures", sku: "PKG-2001", level: 2500, safetyMin: 4000, status: "LOW STOCK" }
-    ];
+    return [];
   });
 
   const handleRequestReplenish = (name, sku) => {

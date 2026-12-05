@@ -1567,35 +1567,9 @@ export class AdminService {
     const PERMISSION_ACTIONS = ["view", "create", "edit", "delete", "approve"];
 
     try {
-      // 1. Ensure Tenant & Plant exist
-      let [demoTenant] = await db.select().from(tenants).limit(1);
-      if (!demoTenant) {
-        [demoTenant] = await db
-          .insert(tenants)
-          .values({
-            name: "BeverageCorp Manufacturing Global Ltd",
-            slug: "beverage-corp",
-            plan: "ENTERPRISE",
-            status: "ACTIVE",
-          })
-          .returning();
-      }
-
-      let [demoPlant] = await db.select().from(plants).where(eq(plants.tenantId, demoTenant.id)).limit(1);
-      if (!demoPlant) {
-        [demoPlant] = await db
-          .insert(plants)
-          .values({
-            tenantId: demoTenant.id,
-            code: "PLT-MEAT-01",
-            name: "Plant 1 - Meat Processing & Smokehouse Facility",
-            city: "Demo City",
-            state: "Ontario",
-            country: "Canada",
-            timezone: "America/Toronto",
-          })
-          .returning();
-      }
+      // 1. Ensure Tenant lookup (no auto-seeding of dummy plants or beverage tenant)
+      const [demoTenant] = await db.select().from(tenants).limit(1);
+      if (!demoTenant) return;
 
       // 2. Roles are managed by user and explicit migrations, no auto-reseed here.
       // 3. (REMOVED) Do NOT re-insert deleted users. Deleted users must stay deleted permanently.

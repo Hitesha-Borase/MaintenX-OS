@@ -14,9 +14,9 @@ export function Trends() {
   const [loading, setLoading] = useState(true);
   const [isSimModalOpen, setIsSimModalOpen] = useState(false);
 
-  const [oeeTrend, setOeeTrend] = useState("+1.8%");
-  const [costVarianceTrend, setCostVarianceTrend] = useState("-0.4%");
-  const [demandGrowthTrend, setDemandGrowthTrend] = useState("+4.2%");
+  const [oeeTrend, setOeeTrend] = useState("0%");
+  const [costVarianceTrend, setCostVarianceTrend] = useState("0%");
+  const [demandGrowthTrend, setDemandGrowthTrend] = useState("0%");
   const [trendItems, setTrendItems] = useState([]);
   const [simActiveBanner, setSimActiveBanner] = useState(null);
 
@@ -134,8 +134,8 @@ export function Trends() {
       </div>
 
       <div className="grid-3">
-        <StatCard title="OEE Trend (30D)" value={oeeTrend} description="Austin +2.4% | Chicago -0.6%" icon={TrendingUp} color="#10B981" />
-        <StatCard title="Cost Variance Trend" value={costVarianceTrend} description="Favorable MTD movement" icon={TrendingUp} color="#10B981" />
+        <StatCard title="OEE Trend (30D)" value={oeeTrend} description={trendItems.length > 0 ? "30-day rolling movement" : "No trend telemetry"} icon={TrendingUp} color="#10B981" />
+        <StatCard title="Cost Variance Trend" value={costVarianceTrend} description="MTD movement" icon={TrendingUp} color="#10B981" />
         <StatCard title="Demand Growth Trend" value={demandGrowthTrend} description="Inbound order growth" icon={TrendingUp} color="#38BDF8" />
       </div>
 

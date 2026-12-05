@@ -220,25 +220,25 @@ export function Reports() {
         />
         <StatCard
           title="Data Freshness"
-          value="Real-Time"
-          unit="Live"
-          trend={{ value: "Connected to plant telemetry", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "Real-Time" : "0 Records"}
+          unit={reports.length > 0 ? "Live" : "Empty"}
+          trend={{ value: reports.length > 0 ? "Connected to plant telemetry" : "No report pipelines", isPositive: reports.length > 0, text: "" }}
           icon={Sparkles}
           colorVariant="emerald"
         />
         <StatCard
           title="Audit Compliance"
-          value="100%"
-          unit="Certified"
-          trend={{ value: "ISO 22000 & 50001 compliant", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "100%" : "0%"}
+          unit={reports.length > 0 ? "Certified" : "Pending"}
+          trend={{ value: reports.length > 0 ? "ISO 22000 & 50001 compliant" : "No digests generated", isPositive: reports.length > 0, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
           title="Scheduled Delivery"
-          value="Weekly"
-          unit="Mondays"
-          trend={{ value: "Automatic email & print digest", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "Weekly" : "None"}
+          unit={reports.length > 0 ? "Mondays" : ""}
+          trend={{ value: reports.length > 0 ? "Automatic email & print digest" : "No schedules active", isPositive: reports.length > 0, text: "" }}
           icon={Calendar}
           colorVariant="amber"
         />

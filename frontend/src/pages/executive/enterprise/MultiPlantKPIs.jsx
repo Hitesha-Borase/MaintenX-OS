@@ -12,16 +12,12 @@ import { executiveService } from "../../../services/executiveService";
 export function MultiPlantKPIs() {
   const { addToast } = useApp();
 
-  const [kpis, setKpis] = useState([
-    { id: 1, plant: "Austin Main Plant", oee: "84.2%", fpy: "98.5%", throughput: "14,200/hr", labor: "94.2%", status: "Optimal", lastAudit: "2026-08-15", auditStatus: "Completed" },
-    { id: 2, plant: "Chicago East Plant", oee: "78.9%", fpy: "96.2%", throughput: "11,800/hr", labor: "88.5%", status: "Warning", lastAudit: "2026-07-20", auditStatus: "Pending Audit" },
-    { id: 3, plant: "Boston Logistics Hub", oee: "89.5%", fpy: "99.1%", throughput: "16,000/hr", labor: "96.8%", status: "Optimal", lastAudit: "2026-08-28", auditStatus: "Completed" }
-  ]);
+  const [kpis, setKpis] = useState([]);
 
   const [summary, setSummary] = useState({
-    avgOee: "84.2%",
-    avgFpy: "97.9%",
-    labourEfficiency: "93.1%"
+    avgOee: "0%",
+    avgFpy: "0%",
+    labourEfficiency: "0%"
   });
 
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
@@ -131,9 +127,9 @@ export function MultiPlantKPIs() {
       </div>
 
       <div className="grid-3">
-        <StatCard title="Avg Enterprise OEE" value="84.2%" description="OEE Target: 85%" icon={Gauge} color="#38BDF8" />
-        <StatCard title="Avg First Pass Yield" value="97.9%" description="Target: 98%" icon={CheckCircle} color="#10B981" />
-        <StatCard title="Enterprise Labour Efficiency" value="93.1%" description="vs. 92.5% last week" icon={TrendingUp} color="#A855F7" />
+        <StatCard title="Avg Enterprise OEE" value={summary.avgOee || "0%"} description="OEE Target: 85%" icon={Gauge} color="#38BDF8" />
+        <StatCard title="Avg First Pass Yield" value={summary.avgFpy || "0%"} description="Target: 98%" icon={CheckCircle} color="#10B981" />
+        <StatCard title="Enterprise Labour Efficiency" value={summary.labourEfficiency || "0%"} description={kpis.length > 0 ? "Live facility average" : "No facilities logged"} icon={TrendingUp} color="#A855F7" />
       </div>
 
       <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
