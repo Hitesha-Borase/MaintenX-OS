@@ -12,8 +12,8 @@ export function Risks() {
   const { addToast } = useApp();
 
   const [risks, setRisks] = useState([]);
-  const [criticalCount, setCriticalCount] = useState(1);
-  const [mitigationRate, setMitigationRate] = useState("50%");
+  const [criticalCount, setCriticalCount] = useState(0);
+  const [mitigationRate, setMitigationRate] = useState("0%");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -153,7 +153,7 @@ export function Risks() {
       </div>
 
       <div className="grid-3">
-        <StatCard title="Critical Risks Logged" value={`${criticalCount} Critical`} description="Supply Chain supplier delays" icon={AlertTriangle} color="#DC2626" />
+        <StatCard title="Critical Risks Logged" value={`${criticalCount} Critical`} description={risks.length > 0 ? "High-impact items monitored" : "No critical risks"} icon={AlertTriangle} color="#DC2626" />
         <StatCard title="Open Risks Registry" value={String(risks.length)} description="Across all active facilities" icon={AlertTriangle} color="#D97706" />
         <StatCard title="Mitigation Rate" value={mitigationRate} description="Active mitigation plans" icon={CheckCircle2} color="#059669" />
       </div>

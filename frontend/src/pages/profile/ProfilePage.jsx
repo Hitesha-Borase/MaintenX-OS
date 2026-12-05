@@ -20,24 +20,31 @@ import { Button } from "../../components/common/Button";
 import { StatCard } from "../../components/common/StatCard";
 import { useCMMS } from "../../context/CMMSContext";
 import { useApp } from "../../context/AppContext";
+import { useRole } from "../../context/RoleContext";
 import { maintenanceService } from "../../services/maintenanceService";
 import { DEFAULT_USER_PROFILE } from "../../data/mockUserProfile";
 
 export function ProfilePage() {
   const { userProfile, updateUserProfile, refreshProfile, workOrders, pmSchedules } = useCMMS();
   const { addToast } = useApp();
+  const { currentRole } = useRole();
+  const sessionUser = currentRole?.user || {};
+  const sameUser =
+    !sessionUser?.email ||
+    !userProfile?.email ||
+    userProfile.email.toLowerCase() === sessionUser.email.toLowerCase();
 
   const profile = {
     ...DEFAULT_USER_PROFILE,
     ...userProfile,
-    name: userProfile?.name || DEFAULT_USER_PROFILE.name,
-    role: userProfile?.role || DEFAULT_USER_PROFILE.role,
-    avatar: userProfile?.avatar || DEFAULT_USER_PROFILE.avatar,
+    name: (sameUser ? userProfile?.name : sessionUser.name) || sessionUser.name || DEFAULT_USER_PROFILE.name,
+    role: (sameUser ? userProfile?.role : (sessionUser.role || currentRole?.label)) || sessionUser.role || currentRole?.label || DEFAULT_USER_PROFILE.role,
+    avatar: (sameUser ? userProfile?.avatar : sessionUser.avatar) || sessionUser.avatar || DEFAULT_USER_PROFILE.avatar,
     bio: userProfile?.bio || DEFAULT_USER_PROFILE.bio,
-    email: userProfile?.email || DEFAULT_USER_PROFILE.email,
-    phone: userProfile?.phone || DEFAULT_USER_PROFILE.phone,
-    plant: userProfile?.plant || DEFAULT_USER_PROFILE.plant,
-    shift: userProfile?.shift || DEFAULT_USER_PROFILE.shift,
+    email: (sameUser ? userProfile?.email : sessionUser.email) || sessionUser.email || DEFAULT_USER_PROFILE.email,
+    phone: userProfile?.phone || sessionUser.phone || DEFAULT_USER_PROFILE.phone,
+    plant: userProfile?.plant || sessionUser.plant || DEFAULT_USER_PROFILE.plant,
+    shift: userProfile?.shift || sessionUser.shift || DEFAULT_USER_PROFILE.shift,
     certifications: (userProfile?.certifications && userProfile.certifications.length > 0)
       ? userProfile.certifications
       : DEFAULT_USER_PROFILE.certifications,

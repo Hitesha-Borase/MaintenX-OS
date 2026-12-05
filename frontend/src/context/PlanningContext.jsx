@@ -478,9 +478,11 @@ export function PlanningProvider({ children }) {
     );
 
     try {
-      await planningService.updateDemandOrder(identifier, {
-        customerName: updatedFields.customer,
-        customer: updatedFields.customer,
+      const updatedDb = await planningService.updateDemandOrder(identifier, {
+        customerName: updatedFields.customerName || updatedFields.customer,
+        customer: updatedFields.customer || updatedFields.customerName,
+        skuId: updatedFields.skuId,
+        productCode: updatedFields.productCode,
         quantity: updatedFields.quantity,
         priority: updatedFields.priority,
         status: updatedFields.status,
@@ -489,8 +491,20 @@ export function PlanningProvider({ children }) {
         deliveryAddress: updatedFields.notes,
         notes: updatedFields.notes,
       });
+
+      if (updatedDb && updatedDb.id) {
+        setDemandOrders((prev) =>
+          prev.map((o) =>
+            o.id === id || o.orderNumber === id || o.id === updatedDb.id
+              ? { ...o, ...updatedDb }
+              : o
+          )
+        );
+      }
+      return updatedDb;
     } catch (err) {
-      console.warn("Backend updateDemandOrder fallback:", err.message);
+      console.warn("Backend updateDemandOrder error:", err.message);
+      throw err;
     }
   };
 

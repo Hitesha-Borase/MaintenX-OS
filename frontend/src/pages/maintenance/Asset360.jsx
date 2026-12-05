@@ -81,7 +81,7 @@ export function Asset360() {
   const { currentRole } = useRole();
   const { openQrModal, addToast, setIsQuickActionOpen } = useApp();
 
-  const [selectedAssetId, setSelectedAssetId] = useState(id || assets[0]?.id || "AST-001");
+  const [selectedAssetId, setSelectedAssetId] = useState(id || assets[0]?.id || "");
 
   React.useEffect(() => {
     if (id) {
@@ -116,34 +116,35 @@ export function Asset360() {
 
   // Lookup Asset
   const asset = assets.find((a) => a.id === selectedAssetId) || assets[0] || {
-    id: id || "AST-001",
-    name: "Unknown Asset",
-    type: "Packaging & Bottling",
-    plant: "Plant 1 - North Facility",
-    department: "Packaging",
-    line: "Line 1 (Aseptic Bottling)",
-    location: "Bay 4A",
-    status: "Operational",
-    health: 95,
-    criticality: "High",
-    manufacturer: "Standard OEM",
-    model: "Series-2026",
-    serialNumber: "SN-99482",
-    commissionDate: "2021-03-15",
-    nameplatePower: "45 kW",
-    ratedSpeed: "600 RPM",
-    runtimeHours: 14820,
-    temperature: 62.4,
-    vibration: 2.1,
-    pressure: 6.2,
-    oilLevel: 88,
-    mtbf: 342,
-    mttr: 1.4,
-    recentFailuresCount: 1
+    id: id || "",
+    name: "No Asset Selected",
+    type: "—",
+    plant: "—",
+    department: "—",
+    line: "—",
+    location: "—",
+    status: "—",
+    health: 0,
+    criticality: "—",
+    manufacturer: "",
+    model: "",
+    serialNumber: "",
+    commissionDate: "",
+    nameplatePower: "",
+    ratedSpeed: "",
+    runtimeHours: 0,
+    temperature: null,
+    vibration: null,
+    pressure: null,
+    oilLevel: null,
+    mtbf: 0,
+    mttr: 0,
+    recentFailuresCount: 0
   };
 
   // Linked Data
   const linkedWOs = useMemo(() => {
+    if (!asset?.id) return [];
     return workOrders.filter(
       (w) =>
         w.assetId === asset.id ||
@@ -153,8 +154,9 @@ export function Asset360() {
         (w.asset && (w.asset.id === asset.id || w.asset.assetCode === asset.id || w.asset.assetCode === asset.assetCode))
     );
   }, [workOrders, asset.id, asset.assetCode, asset.dbId]);
-  const linkedPMs = useMemo(() => pmSchedules.filter((p) => p.assetId === asset.id), [pmSchedules, asset.id]);
+  const linkedPMs = useMemo(() => (asset?.id ? pmSchedules.filter((p) => p.assetId === asset.id) : []), [pmSchedules, asset.id]);
   const linkedBDs = useMemo(() => {
+    if (!asset?.id) return [];
     return breakdowns.filter(
       (b) =>
         b.assetId === asset.id ||
@@ -226,6 +228,7 @@ export function Asset360() {
     return list;
   }, [spareParts, asset.id, asset.assetCode, asset.dbId, linkedWOs]);
   const linkedCals = useMemo(() => {
+    if (!asset?.id) return [];
     return calibrations.filter(
       (c) =>
         c.assetId === asset.id ||
@@ -238,6 +241,7 @@ export function Asset360() {
 
   // Asset Audit Logs
   const assetAudits = useMemo(() => {
+    if (!asset?.id) return [];
     return auditLogs.filter(
       (log) =>
         log.entityId === asset.id ||
@@ -253,25 +257,25 @@ export function Asset360() {
   const [infoForm, setInfoForm] = useState({
     name: asset.name,
     type: asset.type,
-    criticality: asset.criticality || "High",
-    plant: asset.plant || "Plant 1 - North Facility",
-    department: asset.department || "Packaging",
-    line: asset.line || "Line 1 (Aseptic Bottling)",
-    location: asset.location || "Bay 4A",
-    manufacturer: asset.manufacturer || "Krones Synchrobloc",
-    model: asset.model || "Series 2026-X",
-    serialNumber: asset.serialNumber || "KR-2021-8849-B",
-    commissionDate: asset.commissionDate || asset.installedDate || "2021-03-15",
-    nameplatePower: asset.nameplatePower || "45 kW",
-    ratedSpeed: asset.ratedSpeed || "600 RPM"
+    criticality: asset.criticality || "—",
+    plant: asset.plant || "—",
+    department: asset.department || "—",
+    line: asset.line || "—",
+    location: asset.location || "—",
+    manufacturer: asset.manufacturer || "",
+    model: asset.model || "",
+    serialNumber: asset.serialNumber || "",
+    commissionDate: asset.commissionDate || asset.installedDate || "",
+    nameplatePower: asset.nameplatePower || "",
+    ratedSpeed: asset.ratedSpeed || ""
   });
 
   // Edit Production Assignment modal
   const [isEditProdModalOpen, setIsEditProdModalOpen] = useState(false);
   const [prodAssignmentForm, setProdAssignmentForm] = useState({
-    line: asset.line || "Line 1 (Aseptic Bottling)",
-    department: asset.department || "Packaging",
-    location: asset.location || "Bay 4A"
+    line: asset.line || "—",
+    department: asset.department || "—",
+    location: asset.location || "—"
   });
 
   // Issue Part Modal
@@ -730,7 +734,7 @@ export function Asset360() {
                         : "cyan"
                     }
                   >
-                    {asset.criticality || "Medium"} Criticality
+                    {asset.criticality && asset.criticality !== "—" ? `${asset.criticality} Criticality` : "—"}
                   </Badge>
                 </div>
 
@@ -745,13 +749,13 @@ export function Asset360() {
                     alignItems: "center"
                   }}
                 >
-                  <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{asset.plant || "Plant 1"}</strong></span>
+                  <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{asset.plant || "—"}</strong></span>
                   <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Area: <strong style={{ color: "var(--text-primary)" }}>{asset.department || "Packaging"}</strong></span>
+                  <span>Area: <strong style={{ color: "var(--text-primary)" }}>{asset.department || "—"}</strong></span>
                   <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Line: <strong style={{ color: "var(--text-primary)" }}>{asset.line || "Line 1"}</strong></span>
+                  <span>Line: <strong style={{ color: "var(--text-primary)" }}>{asset.line || "—"}</strong></span>
                   <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Location: <strong style={{ color: "var(--text-primary)" }}>{asset.location || "Bay 4A"}</strong></span>
+                  <span>Location: <strong style={{ color: "var(--text-primary)" }}>{asset.location || "—"}</strong></span>
                 </div>
               </div>
             </div>
@@ -821,43 +825,43 @@ export function Asset360() {
       <div className="grid-4">
         <StatCard
           title="Machine Health Index"
-          value={`${asset.health}%`}
+          value={`${asset.health ?? 0}%`}
           unit=""
           trend={{
-            value: asset.health > 80 ? "Optimal Band" : "Attention Required",
-            isPositive: asset.health > 80,
-            text: "real-time"
+            value: asset.id ? (asset.health > 80 ? "Optimal Band" : "Attention Required") : "No asset data",
+            isPositive: (asset.health ?? 0) > 80 || !asset.id,
+            text: asset.id ? "real-time" : ""
           }}
           icon={Activity}
-          colorVariant={asset.health > 80 ? "emerald" : asset.health > 60 ? "amber" : "rose"}
+          colorVariant={(asset.health ?? 0) > 80 ? "emerald" : (asset.health ?? 0) > 60 ? "amber" : "slate"}
         />
         <StatCard
           title="MTBF (Reliability)"
-          value={`${asset.mtbf || 342}`}
+          value={`${asset.mtbf ?? 0}`}
           unit="hrs"
-          trend={{ value: "Operating Window", isPositive: true, text: "mean time between" }}
+          trend={{ value: asset.id ? "Operating Window" : "No asset data", isPositive: true, text: "mean time between" }}
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="MTTR (Repair Time)"
-          value={`${asset.mttr || 1.4}`}
+          value={`${asset.mttr ?? 0}`}
           unit="hrs"
-          trend={{ value: "Avg Restore", isPositive: true, text: "per breakdown" }}
+          trend={{ value: asset.id ? "Avg Restore" : "No asset data", isPositive: true, text: "per breakdown" }}
           icon={Wrench}
           colorVariant="blue"
         />
         <StatCard
           title="Repeat Failures"
-          value={`${asset.recentFailuresCount || linkedBDs.length}`}
+          value={`${asset.recentFailuresCount ?? linkedBDs.length ?? 0}`}
           unit="events"
           trend={{
-            value: (asset.recentFailuresCount || linkedBDs.length) >= 3 ? "Bad Actor Alert" : "Stable",
-            isPositive: (asset.recentFailuresCount || linkedBDs.length) < 3,
+            value: (asset.recentFailuresCount ?? linkedBDs.length) >= 3 ? "Bad Actor Alert" : "Stable",
+            isPositive: (asset.recentFailuresCount ?? linkedBDs.length) < 3,
             text: "30-day window"
           }}
           icon={AlertTriangle}
-          colorVariant={(asset.recentFailuresCount || linkedBDs.length) >= 3 ? "rose" : "emerald"}
+          colorVariant={(asset.recentFailuresCount ?? linkedBDs.length) >= 3 ? "rose" : "emerald"}
           onClick={() => setActiveTab("DOWNTIME")}
         />
       </div>
@@ -892,7 +896,7 @@ export function Asset360() {
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Bearing Vibration</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: Number(iotTelemetry?.vibration || asset.vibration || 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {iotTelemetry?.vibration != null ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : (asset.vibration != null ? `${asset.vibration} mm/s` : "—")}
+                  {asset.id && iotTelemetry?.vibration ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : (asset.vibration != null ? `${asset.vibration} mm/s` : "—")}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>ISO-10816 limit: &lt; 3.0 mm/s</span>
               </div>
@@ -900,7 +904,7 @@ export function Asset360() {
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Housing Temp</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: Number(iotTelemetry?.temperature || asset.temperature || 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {iotTelemetry?.temperature != null ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : (asset.temperature != null ? `${asset.temperature}°C` : "—")}
+                  {asset.id && iotTelemetry?.temperature ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : (asset.temperature != null ? `${asset.temperature}°C` : "—")}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Thermal ceiling: &lt; 80°C</span>
               </div>
@@ -908,7 +912,7 @@ export function Asset360() {
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Pneumatic Pressure</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: "#F59E0B", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {iotTelemetry?.pressure != null ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : (asset.pressure != null ? `${asset.pressure} Bar` : "—")}
+                  {asset.id && iotTelemetry?.pressure ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : (asset.pressure != null ? `${asset.pressure} Bar` : "—")}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Operating nominal: 6.0 ± 0.5 Bar</span>
               </div>
@@ -928,10 +932,10 @@ export function Asset360() {
             <Card style={{ cursor: "pointer" }} onClick={() => setActiveTab("INFO")}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>Asset Information</span>
-                <Badge variant="cyan">{asset.id}</Badge>
+                <Badge variant="cyan">{asset.id || "—"}</Badge>
               </div>
               <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "6px" }}>
-                OEM: {asset.manufacturer || "Standard OEM"} • Model: {asset.model || "Series-2026"} • {asset.line}
+                OEM: {asset.manufacturer || "—"} • Model: {asset.model || "—"} • {asset.line || "—"}
               </div>
               <div style={{ marginTop: "10px", fontSize: "12px", color: "var(--accent-blue)", fontWeight: 600 }}>
                 View Specifications →
@@ -944,7 +948,7 @@ export function Asset360() {
                 <Badge variant={asset.status === "Operational" ? "emerald" : "rose"} dot>{asset.status}</Badge>
               </div>
               <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "6px" }}>
-                Runtime: {(asset.runtimeHours || 14820).toLocaleString()} hrs • Health: {asset.health}% • Speed: {asset.ratedSpeed || "600 RPM"}
+                Runtime: {(asset.runtimeHours ?? 0).toLocaleString()} hrs • Health: {asset.health ?? 0}% • Speed: {asset.ratedSpeed || "—"}
               </div>
               <div style={{ marginTop: "10px", fontSize: "12px", color: "var(--accent-blue)", fontWeight: 600 }}>
                 View Status Details →
@@ -957,7 +961,7 @@ export function Asset360() {
                 <Badge variant="cyan">{linkedPMs.length} Schedules</Badge>
               </div>
               <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "6px" }}>
-                Next scheduled PM: {linkedPMs[0]?.dueDate || "Upcoming"} • Assigned: {linkedPMs[0]?.assignedTo || "Marcus Vance"}
+                Next scheduled PM: {linkedPMs[0]?.dueDate || "—"} • Assigned: {linkedPMs[0]?.assignedTo || "—"}
               </div>
               <div style={{ marginTop: "10px", fontSize: "12px", color: "var(--accent-blue)", fontWeight: 600 }}>
                 Manage PM Schedules →
@@ -1006,10 +1010,10 @@ export function Asset360() {
             <Card style={{ cursor: "pointer" }} onClick={() => setActiveTab("RELIABILITY")}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>Reliability</span>
-                <Badge variant="cyan">{asset.mtbf || 342}h MTBF</Badge>
+                <Badge variant="cyan">{asset.mtbf ?? 0}h MTBF</Badge>
               </div>
               <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "6px" }}>
-                MTTR: {asset.mttr || 1.4}h • Repeat Outages: {asset.recentFailuresCount || linkedBDs.length}
+                MTTR: {asset.mttr ?? 0}h • Repeat Outages: {asset.recentFailuresCount ?? linkedBDs.length}
               </div>
               <div style={{ marginTop: "10px", fontSize: "12px", color: "var(--accent-blue)", fontWeight: 600 }}>
                 Inspect Reliability Analytics →

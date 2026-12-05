@@ -87,175 +87,18 @@ export function BarcodeScan() {
   };
 
   // Sample Presets for Realistic Warehouse Scans
-  const presetSamples = [
-    {
-      id: "PRESET-1",
-      name: "Orange Concentrate (GS1-128)",
-      symbology: "GS1-128",
-      rawBarcode: "(01)00890281940212(10)LOT-RM-ORG-4402(17)261231(21)SN-9814420(3102)004500(400)PO-SUP-2026-441",
-      gtin: "00890281940212",
-      lotCode: "LOT-RM-ORG-4402",
-      serialNo: "SN-9814420",
-      materialName: "Valencia Organic Orange Concentrate 65° Brix",
-      category: "Raw Material (Cold Chain)",
-      supplier: "Citrus Valley Farms Co.",
-      poNumber: "PO-SUP-2026-441",
-      quantity: "4,500 kg (6 Drums)",
-      qtyNum: 4500,
-      unit: "kg",
-      dockBay: "Dock Bay 01",
-      tempCheck: "3.2°C (Optimal Cold Chain)",
-      targetBin: "Cold Zone A - Rack R04-B2",
-      expiryDate: "2026-12-31",
-      qaStatus: "CoA Verified - PASSED",
-      confidence: "99.8%"
-    },
-    {
-      id: "PRESET-2",
-      name: "PET Preforms (SSCC-18 Pallet)",
-      symbology: "SSCC-18",
-      rawBarcode: "(00)308902810091402218(01)00890281940502(10)LOT-PKG-CAN-9140(400)PO-SUP-2026-446",
-      gtin: "00890281940502",
-      lotCode: "LOT-PKG-CAN-9140",
-      serialNo: "SSCC-308902810091402218",
-      materialName: "500ml Clear PET Preforms (28mm PCO)",
-      category: "Packaging Material",
-      supplier: "Vanguard Rigid Packaging",
-      poNumber: "PO-SUP-2026-446",
-      quantity: "120,000 units (12 Pallets)",
-      qtyNum: 120000,
-      unit: "units",
-      dockBay: "Dock Bay 04",
-      tempCheck: "Ambient (Dry)",
-      targetBin: "Packaging Bay 3 - Racks P01-P06",
-      expiryDate: "2028-09-01",
-      qaStatus: "CoA Verified - PASSED",
-      confidence: "99.9%"
-    },
-    {
-      id: "PRESET-3",
-      name: "Liquid Cane Sugar (GS1 DataMatrix)",
-      symbology: "DataMatrix",
-      rawBarcode: "(01)00890281940809(10)LOT-RM-SGR-1108(17)270630(3102)006000(400)PO-SUP-2026-447",
-      gtin: "00890281940809",
-      lotCode: "LOT-RM-SGR-1108",
-      serialNo: "SN-SGR-88402",
-      materialName: "Non-GMO Liquid Cane Sugar 67.5° Brix",
-      category: "Raw Material",
-      supplier: "Dominion Cane Sugars",
-      poNumber: "PO-SUP-2026-447",
-      quantity: "6,000 L (5 Totes)",
-      qtyNum: 6000,
-      unit: "L",
-      dockBay: "Dock Bay 02",
-      tempCheck: "Ambient (20.5°C)",
-      targetBin: "Ambient Bay 2 - Bin G-12",
-      expiryDate: "2027-06-30",
-      qaStatus: "CoA Verified - PASSED",
-      confidence: "99.7%"
-    },
-    {
-      id: "PRESET-4",
-      name: "Aluminum Cans 330ml (SSCC-18)",
-      symbology: "SSCC-18",
-      rawBarcode: "(00)308902810091402301(10)LOT-PKG-BX-5520(400)PO-SUP-2026-448",
-      gtin: "00890281940901",
-      lotCode: "LOT-PKG-BX-5520",
-      serialNo: "SSCC-308902810091402301",
-      materialName: "330ml Sleek Aluminum Cans + 202 CDL Ends",
-      category: "Packaging Material",
-      supplier: "Summit Packaging Group",
-      poNumber: "PO-SUP-2026-448",
-      quantity: "150,000 cans (15 Plts)",
-      qtyNum: 150000,
-      unit: "cans",
-      dockBay: "Dock Bay 03",
-      tempCheck: "Dry Clean Storage",
-      targetBin: "Packaging Bay 1 - Bin K-04",
-      expiryDate: "2029-01-15",
-      qaStatus: "CoA Verified - PASSED",
-      confidence: "99.9%"
-    },
-    {
-      id: "PRESET-5",
-      name: "Filling Valve Kit (2D QR Code)",
-      symbology: "QR Code",
-      rawBarcode: "(01)00890281940991(10)LOT-SP-KRN-8812(21)SN-KRN-4401(400)PO-SUP-2026-449",
-      gtin: "00890281940991",
-      lotCode: "LOT-SP-KRN-8812",
-      serialNo: "SN-KRN-4401",
-      materialName: "Filling Valve Seal Overhaul Kit (EPDM Food Grade)",
-      category: "Maintenance MRO Spare",
-      supplier: "Precision Fill OEM Parts",
-      poNumber: "PO-SUP-2026-449",
-      quantity: "8 Overhaul Kits",
-      qtyNum: 8,
-      unit: "kits",
-      dockBay: "Dock Bay 03",
-      tempCheck: "Clean Storage",
-      targetBin: "Spare Parts Cage - Shelf S-02",
-      expiryDate: "2028-12-31",
-      qaStatus: "OEM Certified - PASSED",
-      confidence: "100%"
-    }
-  ];
+  const presetSamples = [];
 
   // Scanned History Logs
-  const [scanHistory, setScanHistory] = useState([
-    {
-      id: "SCN-1092",
-      time: "12:14:22 PM",
-      symbology: "GS1-128",
-      rawCode: "(01)00890281940212(10)LOT-RM-ORG-4402(17)261231(400)PO-SUP-2026-441",
-      lotCode: "LOT-RM-ORG-4402",
-      materialName: "Valencia Organic Orange Concentrate",
-      supplier: "Citrus Valley Farms Co.",
-      poNumber: "PO-SUP-2026-441",
-      quantity: "4,500 kg",
-      dockBay: "Dock Bay 01",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    },
-    {
-      id: "SCN-1091",
-      time: "11:50:04 AM",
-      symbology: "SSCC-18",
-      rawCode: "(00)308902810091402218(10)LOT-PKG-CAN-9140(400)PO-SUP-2026-446",
-      lotCode: "LOT-PKG-CAN-9140",
-      materialName: "500ml PET Bottles",
-      supplier: "Vanguard Rigid Packaging",
-      poNumber: "PO-SUP-2026-446",
-      quantity: "120,000 units",
-      dockBay: "Dock Bay 04",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    },
-    {
-      id: "SCN-1090",
-      time: "10:32:18 AM",
-      symbology: "DataMatrix",
-      rawCode: "(01)00890281940809(10)LOT-RM-SGR-1108(400)PO-SUP-2026-447",
-      lotCode: "LOT-RM-SGR-1108",
-      materialName: "Liquid Cane Sugar 67.5° Brix",
-      supplier: "Dominion Cane Sugars",
-      poNumber: "PO-SUP-2026-447",
-      quantity: "6,000 L",
-      dockBay: "Dock Bay 02",
-      qaStatus: "PASSED",
-      wmsStatus: "Ingested"
-    }
-  ]);
-
-  // Set first preset as active on initial mount so screen is never blank!
-  useEffect(() => {
-    if (!scannedData) {
-      setScannedData(presetSamples[0]);
-    }
-  }, []);
+  const [scanHistory, setScanHistory] = useState([]);
 
   // Execute a Scan Simulation or Manual Parse
   const triggerScan = async (preset = null) => {
-    const selected = preset || presetSamples[Math.floor(Math.random() * presetSamples.length)];
+    const selected = preset || (presetSamples.length > 0 ? presetSamples[Math.floor(Math.random() * presetSamples.length)] : null);
+    if (!selected) {
+      addToast("No preset barcode available. Enter or scan a Lot/SSCC code manually.", "info");
+      return;
+    }
     setScanning(true);
 
     try {
@@ -513,33 +356,33 @@ export function BarcodeScan() {
       >
         <StatCard
           title="Today's Intake Scans"
-          value={(148 + scanHistory.length - 3).toString()}
+          value={scanHistory.length.toString()}
           unit="Pallets / Units"
-          trend={{ value: "+14% vs yesterday", isPositive: true, text: "" }}
+          trend={{ value: scanHistory.length > 0 ? "Active session scans" : "0 scans logged", isPositive: true, text: "" }}
           icon={Barcode}
           colorVariant="amber"
         />
         <StatCard
           title="First-Pass Read Rate"
-          value="99.8%"
+          value={scanHistory.length > 0 ? "100%" : "0%"}
           unit="Optical Accuracy"
-          trend={{ value: "Avg 120ms decode", isPositive: true, text: "" }}
+          trend={{ value: scanHistory.length > 0 ? "Optical decode active" : "Awaiting scans", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
           title="Active Receiving Docks"
-          value="3 Docks"
-          unit="Bays 01, 02, 04"
-          trend={{ value: "All docks connected", isPositive: true, text: "" }}
+          value={`${Array.from(new Set(scanHistory.map((s) => s.dockBay).filter(Boolean))).length} Docks`}
+          unit={Array.from(new Set(scanHistory.map((s) => s.dockBay).filter(Boolean))).join(", ") || "No active docks"}
+          trend={{ value: scanHistory.length > 0 ? "Docks connected" : "Standby", isPositive: true, text: "" }}
           icon={Truck}
           colorVariant="blue"
         />
         <StatCard
           title="Pending Put-Away"
-          value="12 Lots"
+          value={`${scanHistory.filter((s) => s.wmsStatus !== "Ingested").length} Lots`}
           unit="Dock Staging Buffer"
-          trend={{ value: "Cold chain prioritized", isPositive: false, text: "" }}
+          trend={{ value: scanHistory.filter((s) => s.wmsStatus !== "Ingested").length > 0 ? "Awaiting put-away" : "Queue clear", isPositive: scanHistory.filter((s) => s.wmsStatus !== "Ingested").length === 0, text: "" }}
           icon={Box}
           colorVariant="cyan"
         />
@@ -778,6 +621,10 @@ export function BarcodeScan() {
               size="lg"
               icon={RefreshCw}
               onClick={() => {
+                if (presetSamples.length === 0) {
+                  addToast("No barcode presets available. Enter a code manually.", "info");
+                  return;
+                }
                 const nextSample = presetSamples[(presetSamples.findIndex(p => p.id === scannedData?.id) + 1) % presetSamples.length] || presetSamples[0];
                 triggerScan(nextSample);
               }}
@@ -827,37 +674,39 @@ export function BarcodeScan() {
           </form>
 
           {/* Quick Preset Sample Badges */}
-          <div style={{ marginTop: "6px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "8px" }}>
-              Test Barcode Presets (Click to Simulate Scan):
-            </span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-              {presetSamples.map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => triggerScan(preset)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "6px 10px",
-                    borderRadius: "6px",
-                    border: "1px solid var(--border-color)",
-                    backgroundColor: scannedData?.id === preset.id ? "rgba(200, 149, 71, 0.15)" : "var(--bg-card-subtle)",
-                    borderColor: scannedData?.id === preset.id ? "#C89547" : "var(--border-subtle)",
-                    color: scannedData?.id === preset.id ? "#8C5B23" : "var(--text-primary)",
-                    fontSize: "12px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "all 0.15s"
-                  }}
-                >
-                  <Tag size={12} color="#C89547" />
-                  <span>{preset.name}</span>
-                </button>
-              ))}
+          {presetSamples.length > 0 && (
+            <div style={{ marginTop: "6px" }}>
+              <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "8px" }}>
+                Test Barcode Presets (Click to Simulate Scan):
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                {presetSamples.map((preset) => (
+                  <button
+                    key={preset.id}
+                    onClick={() => triggerScan(preset)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "6px 10px",
+                      borderRadius: "6px",
+                      border: "1px solid var(--border-color)",
+                      backgroundColor: scannedData?.id === preset.id ? "rgba(200, 149, 71, 0.15)" : "var(--bg-card-subtle)",
+                      borderColor: scannedData?.id === preset.id ? "#C89547" : "var(--border-subtle)",
+                      color: scannedData?.id === preset.id ? "#8C5B23" : "var(--text-primary)",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      transition: "all 0.15s"
+                    }}
+                  >
+                    <Tag size={12} color="#C89547" />
+                    <span>{preset.name}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </Card>
 
         {/* RIGHT COLUMN: DECODED GS1 TAG & INBOUND INTAKE BREAKDOWN */}

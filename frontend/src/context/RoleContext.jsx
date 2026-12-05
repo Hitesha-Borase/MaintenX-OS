@@ -695,11 +695,6 @@ export function RoleProvider({ children }) {
   }, []);
 
   const setRoleById = (roleId) => {
-    // Restrict role switching to the authenticated user's own assigned role
-    if (isAuthenticated && currentRole?.id && roleId !== currentRole.id) {
-      console.warn("[RoleContext] Cross-role switching is disabled. Please log in with the target role account.");
-      return;
-    }
     const found = ROLES.find((r) => r.id === roleId);
     if (found) {
       const tenantObj = currentRole?.user?.tenant || (localStorage.getItem("maintenx_tenant_name") ? {

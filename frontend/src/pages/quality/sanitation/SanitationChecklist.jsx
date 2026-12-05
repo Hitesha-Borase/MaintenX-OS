@@ -19,68 +19,7 @@ import {
 import { useApp } from "../../../context/AppContext";
 import qualityService from "../../../services/qualityService";
 
-const INITIAL_SANITATION_STEPS = [
-  {
-    id: 1,
-    phase: "1. Pre-Rinse Cycle",
-    equipment: "Main Filler Bowl & Intake Manifold",
-    spec: "Warm RO Water @ 45°C - 55°C • 10 mins",
-    chemical: "Treated Reverse Osmosis Water",
-    targetValue: "Turbidity < 5 NTU",
-    completed: true,
-    logValue: "Rinse time: 10 mins • Clear effluent"
-  },
-  {
-    id: 2,
-    phase: "2. Alkaline Caustic Wash",
-    equipment: "Valves, Filling Nozzles & Flow Meters",
-    spec: "2.5% NaOH (Sodium Hydroxide) @ 75°C - 85°C • 20 mins",
-    chemical: "Diversey Caustic CIP Blend",
-    targetValue: "Conductivity > 45 mS/cm",
-    completed: true,
-    logValue: "Concentration: 2.52% • Temp: 81.4°C"
-  },
-  {
-    id: 3,
-    phase: "3. Intermediate Water Rinse",
-    equipment: "Product Contact Lines & Manifold Loop",
-    spec: "Ambient RO Water until pH 7.0 neutral • 8 mins",
-    chemical: "Sterile RO Flush",
-    targetValue: "pH 6.8 - 7.2 neutral",
-    completed: true,
-    logValue: "pH verified: 7.02 (Neutralized)"
-  },
-  {
-    id: 4,
-    phase: "4. Acid Wash (Scale Removal)",
-    equipment: "Plate Heat Exchanger & Pasteurizer Tubes",
-    spec: "1.2% Nitric/Phosphoric Acid @ 60°C • 15 mins",
-    chemical: "Food-Grade Descaler Acid",
-    targetValue: "Conductivity 18 - 22 mS/cm",
-    completed: true,
-    logValue: "Acid loop: 1.2% • Temp: 62.0°C"
-  },
-  {
-    id: 5,
-    phase: "5. Sanitizer Cold Disinfection",
-    equipment: "All Aseptic Product Filling Heads",
-    spec: "150 - 200 ppm Peracetic Acid (PAA) @ 20°C • 10 mins",
-    chemical: "Peracetic Acid (PAA 15%)",
-    targetValue: "150 - 200 ppm titration",
-    completed: null,
-    logValue: ""
-  },
-  {
-    id: 6,
-    phase: "6. Final Sterile Air Purge",
-    equipment: "Nozzle Tips & Conveyor Enclosure",
-    spec: "HEPA Filtered Class 100 Air Blowdown • 5 mins",
-    chemical: "0.2 Micron Filtered Air",
-    targetValue: "Zero Moisture Residue",
-    completed: null,
-    logValue: ""
-  }
-];
+const INITIAL_SANITATION_STEPS = [];
 
 export function SanitationChecklist() {
   const { addToast } = useApp();

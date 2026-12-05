@@ -11,11 +11,11 @@ export function MaterialCost() {
   const { addToast } = useApp();
 
   const [rates, setRates] = useState([]);
-  const [materialCostMtd, setMaterialCostMtd] = useState("$229,300");
-  const [stdTarget, setStdTarget] = useState("$225,000");
-  const [yieldLossAllocation, setYieldLossAllocation] = useState("$5,200");
-  const [packagingCostMtd, setPackagingCostMtd] = useState("$44,100");
-  const [packagingStdTarget, setPackagingStdTarget] = useState("$45,000");
+  const [materialCostMtd, setMaterialCostMtd] = useState("$0");
+  const [stdTarget, setStdTarget] = useState("$0");
+  const [yieldLossAllocation, setYieldLossAllocation] = useState("$0");
+  const [packagingCostMtd, setPackagingCostMtd] = useState("$0");
+  const [packagingStdTarget, setPackagingStdTarget] = useState("$0");
   const [loading, setLoading] = useState(true);
 
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);

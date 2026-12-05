@@ -12,9 +12,9 @@ export function CISavings() {
   const { addToast } = useApp();
 
   const [savingProjects, setSavingProjects] = useState([]);
-  const [totalYtdSavings, setTotalYtdSavings] = useState("$53,000");
-  const [projectedCiSavings, setProjectedCiSavings] = useState("$60,000");
-  const [benefitsVerified, setBenefitsVerified] = useState("84.2%");
+  const [totalYtdSavings, setTotalYtdSavings] = useState("$0");
+  const [projectedCiSavings, setProjectedCiSavings] = useState("$0");
+  const [benefitsVerified, setBenefitsVerified] = useState("0%");
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
 

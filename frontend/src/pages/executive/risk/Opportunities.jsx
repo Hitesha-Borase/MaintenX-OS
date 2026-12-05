@@ -12,9 +12,9 @@ export function Opportunities() {
   const { addToast } = useApp();
 
   const [opps, setOpps] = useState([]);
-  const [estAnnualizedSavings, setEstAnnualizedSavings] = useState("$54,400");
-  const [implementationCosts, setImplementationCosts] = useState("$11,200");
-  const [avgPaybackPeriod, setAvgPaybackPeriod] = useState("2.7 Months");
+  const [estAnnualizedSavings, setEstAnnualizedSavings] = useState("$0");
+  const [implementationCosts, setImplementationCosts] = useState("$0");
+  const [avgPaybackPeriod, setAvgPaybackPeriod] = useState("0 Months");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 

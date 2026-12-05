@@ -6,10 +6,7 @@ import warehouseService from "../../services/warehouseService";
 export function Reports() {
   const { addToast } = useApp();
 
-  const [reports, setReports] = useState([
-    { name: "Inbound Deliveries Logs", date: "2026-08-31" },
-    { name: "Cycle Stock Variance Audit", date: "2026-08-31" }
-  ]);
+  const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchReports = async () => {

@@ -7,26 +7,14 @@ import { useInventory } from "../../../context/InventoryContext";
 import { useMasterData } from "../../../context/MasterDataContext";
 import warehouseService from "../../../services/warehouseService";
 
-const DEFAULT_PACKAGING = [
-  { id: 1, name: "Aseptic Glass Bottles 1L", sku: "SKU-BOT-1L-01", qty: "42,000 Pcs", status: "Secure Stock", location: "High-Bay Packaging Zone P-01" },
-  { id: 2, name: "Orange Cap SKU-CAP-ORG-01", sku: "SKU-CAP-ORG-01", qty: "2,500 Pcs", status: "Low Stock Alert", location: "Packaging Rack P-04-B" }
-];
+const DEFAULT_PACKAGING = [];
 
 export function PackagingMaterials() {
   const { addToast } = useApp();
   const { lots = [] } = useInventory() || {};
   const { skus = [], packaging: masterPackaging = [] } = useMasterData() || {};
   const [loading, setLoading] = useState(false);
-  const [packaging, setPackaging] = useState(() => {
-    try {
-      const saved = localStorage.getItem("mx_packaging_inventory");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_PACKAGING;
-  });
+  const [packaging, setPackaging] = useState([]);
 
   const buildFallbackPackaging = () => {
     const pkgLots = (Array.isArray(lots) ? lots : []).filter(

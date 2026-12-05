@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
-import { useRole } from "../../context/RoleContext";
+import { useRole, ROLES } from "../../context/RoleContext";
 import { useMasterData } from "../../context/MasterDataContext";
 
 
@@ -58,7 +58,7 @@ export function Header() {
   } = useApp();
 
   const navigate = useNavigate();
-  const { currentRole, logout } = useRole();
+  const { currentRole, setRoleById, logout } = useRole();
   const { company } = useMasterData();
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -264,8 +264,102 @@ export function Header() {
         </div>
       </div>
 
-      {/* Far Right: Notification Bell, + Fast Action, User Avatar */}
+      {/* Far Right: Role Switcher, Notification Bell, User Avatar */}
       <div style={{ display: "flex", alignItems: "center", gap: "10px", flexShrink: 0 }}>
+        {/* Role Switcher Dropdown */}
+        <div ref={roleDropdownRef} style={{ position: "relative", flexShrink: 0 }}>
+          <button
+            onClick={() => {
+              setShowRoleSubmenu(!showRoleSubmenu);
+              setShowNotificationsMenu(false);
+              setShowProfileMenu(false);
+            }}
+            style={{
+              height: "36px",
+              padding: "0 12px",
+              borderRadius: "10px",
+              backgroundColor: showRoleSubmenu ? "var(--bg-card-subtle, #FAF6F0)" : "#FFFFFF",
+              border: showRoleSubmenu ? "1.5px solid #C89547" : "1px solid var(--border-subtle, #EFEAE2)",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              cursor: "pointer",
+              color: "var(--text-primary, #261603)",
+              boxShadow: "0 1px 3px rgba(70, 45, 15, 0.04)",
+              fontSize: "12px",
+              fontWeight: 700,
+              whiteSpace: "nowrap",
+              transition: "all 0.15s ease"
+            }}
+            title="Switch Active Role"
+          >
+            <ShieldCheck size={15} color="#B27E33" style={{ flexShrink: 0 }} />
+            <span style={{ maxWidth: "135px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {currentRole?.label || "Switch Role"}
+            </span>
+            <ChevronDown size={14} color="#8C7B6E" style={{ flexShrink: 0 }} />
+          </button>
+
+          {showRoleSubmenu && (
+            <div
+              style={{
+                position: "absolute",
+                right: 0,
+                top: "44px",
+                width: "240px",
+                backgroundColor: "#FFFFFF",
+                border: "1px solid var(--border-highlight, #E2B670)",
+                borderRadius: "14px",
+                boxShadow: "0 14px 36px rgba(70, 45, 15, 0.15)",
+                zIndex: 110,
+                padding: "8px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+                maxHeight: "360px",
+                overflowY: "auto"
+              }}
+            >
+              <div style={{ padding: "4px 8px 6px", fontSize: "11px", fontWeight: 800, color: "#8C7B6E", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid #EFEAE2" }}>
+                Switch Role ({ROLES.length})
+              </div>
+              {ROLES.map((r) => {
+                const isActive = currentRole?.id === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    onClick={() => {
+                      setRoleById(r.id);
+                      setShowRoleSubmenu(false);
+                      addToast(`Switched to ${r.label}`, "success");
+                      navigate(r.id === "admin" ? "/dashboard" : r.defaultRoute);
+                    }}
+                    style={{
+                      width: "100%",
+                      textAlign: "left",
+                      padding: "8px 10px",
+                      borderRadius: "8px",
+                      border: "none",
+                      backgroundColor: isActive ? "rgba(200, 149, 71, 0.14)" : "transparent",
+                      color: isActive ? "#8C5B23" : "#261603",
+                      fontSize: "12px",
+                      fontWeight: isActive ? 800 : 600,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "8px"
+                    }}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label}</span>
+                    {isActive && <CheckCircle size={14} color="#B27E33" style={{ flexShrink: 0 }} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Notification Bell Dropdown */}
         <div ref={notificationsDropdownRef} style={{ position: "relative", flexShrink: 0 }}>
           <button

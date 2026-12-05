@@ -16,17 +16,12 @@ export function CostVariance() {
   const [lastValidation, setLastValidation] = useState(null);
 
   const [varianceStats, setVarianceStats] = useState({
-    totalCostVariance: "+$12,800",
-    materialYieldVariance: "+$5,200",
-    labourVariance: "+$8,500"
+    totalCostVariance: "$0",
+    materialYieldVariance: "$0",
+    labourVariance: "$0"
   });
 
-  const [varianceData, setVarianceData] = useState([
-    { dept: "Blending / Processing", variance: "+$698", cause: "Base ingredient yield loss", status: "Attention Required" },
-    { dept: "Filling / Bottling", variance: "+$465", cause: "Nozzle overweight calibration variance", status: "Attention Required" },
-    { dept: "Packaging & Case Packing", variance: "-$900", cause: "Under standard case carton wastage", status: "Favorable" },
-    { dept: "Direct Labour & Shift Premiums", variance: "+$4,500", cause: "Line breakdowns extending overtime", status: "Attention Required" }
-  ]);
+  const [varianceData, setVarianceData] = useState([]);
 
   // Form State for Validation Modal
   const [fiscalPeriod, setFiscalPeriod] = useState("September 2026 (Month-To-Date)");

@@ -7,10 +7,7 @@ import warehouseService from "../../../services/warehouseService";
 export function Lots() {
   const { addToast } = useApp();
 
-  const [lots, setLots] = useState([
-    { code: "LOT-ORG-442", name: "Aseptic Orange Caps", status: "Approved" },
-    { code: "LOT-SW-0812", name: "Liquid Cane Sugar Sugar", status: "Approved" }
-  ]);
+  const [lots, setLots] = useState([]);
 
   useEffect(() => {
     let isMounted = true;

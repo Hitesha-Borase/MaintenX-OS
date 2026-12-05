@@ -23,10 +23,7 @@ export function MaterialRequest() {
   const [confirmingId, setConfirmingId] = useState(null);
   const [editingId, setEditingId] = useState(null);
 
-  const [requests, setRequests] = useState([
-    { id: "REQ-402", sku: "ING-1001 (Liquid Cane Sugar 67°Bx)", qty: 8500, priority: "Standard", status: "Delivered", time: "10:30" },
-    { id: "REQ-403", sku: "PKG-2001 (28mm Tamper-Evident Closures)", qty: 15000, priority: "Urgent", status: "In Transit", time: "12:15" }
-  ]);
+  const [requests, setRequests] = useState([]);
 
   // Fetch active material requests on mount
   useEffect(() => {

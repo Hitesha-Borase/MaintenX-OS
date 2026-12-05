@@ -179,137 +179,14 @@ export function CommandCenter() {
     if (apiData?.processingMachines && apiData.processingMachines.length > 0) {
       return apiData.processingMachines;
     }
-    return [
-      {
-        id: "MC-PROC-01",
-        machineCode: "PROC-MIX-01",
-        name: "High-Shear Batch Mixer 01",
-        status: "RUNNING",
-        speedBph: 1800,
-        targetCount: 15000,
-        producedCount: 12500,
-        efficiencyPercent: "95.40",
-        currentOrder: "BATCH-ORG-401",
-        operator: "Vikram Patel",
-        processParameters: {
-          batchId: "BATCH-ORG-401",
-          recipeStep: "Step 3: Thermal Hold 85°C",
-          temperatureC: 85.2,
-          pressureBar: 2.1,
-          agitationRpm: 1800,
-          ccpStatus: "PASSED",
-          ccpLimit: "Min 82.0°C",
-          timeRemainingMin: 22
-        }
-      },
-      {
-        id: "MC-PROC-02",
-        machineCode: "PROC-PAST-01",
-        name: "HTST Pasteurizer Unit 01",
-        status: "RUNNING",
-        speedBph: 4500,
-        targetCount: 20000,
-        producedCount: 18200,
-        efficiencyPercent: "97.20",
-        currentOrder: "BATCH-ORG-402",
-        operator: "Ananya Singh",
-        processParameters: {
-          batchId: "BATCH-ORG-402",
-          recipeStep: "Continuous Heat Exchanger",
-          temperatureC: 92.4,
-          pressureBar: 3.4,
-          flowRateLph: 4500,
-          ccpStatus: "PASSED",
-          ccpLimit: "89.0 - 95.0°C",
-          timeRemainingMin: 40
-        }
-      },
-      {
-        id: "MC-PROC-03",
-        machineCode: "PROC-COOK-01",
-        name: "Vacuum Deaerator & Cooker",
-        status: "RUNNING",
-        speedBph: 3200,
-        targetCount: 10000,
-        producedCount: 9800,
-        efficiencyPercent: "94.00",
-        currentOrder: "BATCH-ORG-403",
-        operator: "Sunil Rao",
-        processParameters: {
-          batchId: "BATCH-ORG-403",
-          recipeStep: "Vacuum Extraction -0.85 bar",
-          temperatureC: 68.0,
-          vacuumBar: -0.85,
-          ccpStatus: "PASSED",
-          timeRemainingMin: 15
-        }
-      }
-    ];
+    return [];
   }, [apiData]);
 
   const packagingMachines = useMemo(() => {
     if (apiData?.packagingMachines && apiData.packagingMachines.length > 0) {
       return apiData.packagingMachines;
     }
-    return [
-      {
-        id: "MC-PACK-01",
-        machineCode: "PACK-FILL-01",
-        name: "Rotary Aseptic Monobloc Filler",
-        status: "RUNNING",
-        speedBph: 6000,
-        targetCount: 30000,
-        producedCount: 28400,
-        scrapCount: 180,
-        efficiencyPercent: "94.20",
-        currentOrder: "PO-2026-8801",
-        operator: "Sarah Jenkins",
-        processParameters: {
-          runId: "RUN-PET-500ML",
-          speedBpm: 100,
-          fillVolumeMl: 500,
-          torqueNm: 1.82,
-          rejectRatePct: 0.63
-        }
-      },
-      {
-        id: "MC-PACK-02",
-        machineCode: "PACK-CAPP-01",
-        name: "High-Speed Capper & Vision Inspector",
-        status: "RUNNING",
-        speedBph: 6000,
-        targetCount: 30000,
-        producedCount: 28350,
-        scrapCount: 50,
-        efficiencyPercent: "96.10",
-        currentOrder: "PO-2026-8801",
-        operator: "Carlos Mendez",
-        processParameters: {
-          runId: "RUN-PET-500ML",
-          visionPassPct: 99.8,
-          capTorqueMinNm: 1.6,
-          capTorqueMaxNm: 2.0
-        }
-      },
-      {
-        id: "MC-PACK-03",
-        machineCode: "PACK-CART-01",
-        name: "Automatic Case Packer & Palletizer",
-        status: "RUNNING",
-        speedBph: 500,
-        targetCount: 2500,
-        producedCount: 2360,
-        scrapCount: 12,
-        efficiencyPercent: "92.50",
-        currentOrder: "PO-2026-8801",
-        operator: "David Kim",
-        processParameters: {
-          casesPerHour: 480,
-          casesPerPallet: 72,
-          stretchWrapStatus: "SECURED"
-        }
-      }
-    ];
+    return [];
   }, [apiData]);
 
   // Holding Tanks & WIP Buffer Vessels
@@ -317,52 +194,7 @@ export function CommandCenter() {
     if (apiData?.holdingTanks && apiData.holdingTanks.length > 0) {
       return apiData.holdingTanks;
     }
-    return [
-      {
-        resourceCode: "HT-101",
-        name: "Holding Tank 01 — Organic Orange Juice",
-        resourceType: "Aseptic Holding Tank",
-        capacity: "20,000 Liters",
-        currentOccupancy: "16,400 L (82%)",
-        temperatureZone: "Chilled (2°C - 4°C)",
-        qaStatus: "QA Released",
-        cipStatus: "Cleaned & Validated",
-        activeLot: "LOT-ORG-442"
-      },
-      {
-        resourceCode: "HT-102",
-        name: "Holding Tank 02 — Mango Nectar Blend",
-        resourceType: "Jacketed Storage Tank",
-        capacity: "15,000 Liters",
-        currentOccupancy: "12,300 L (82%)",
-        temperatureZone: "Chilled (2°C - 4°C)",
-        qaStatus: "Quarantine",
-        cipStatus: "Cleaned",
-        activeLot: "LOT-MNG-108"
-      },
-      {
-        resourceCode: "ST-201",
-        name: "Aseptic Surge Tank 01 — Line 1 Feed",
-        resourceType: "Buffer Surge Vessel",
-        capacity: "5,000 Liters",
-        currentOccupancy: "4,100 L (82%)",
-        temperatureZone: "Cold Sterile (4°C)",
-        qaStatus: "QA Released",
-        cipStatus: "In-Use / Sterile",
-        activeLot: "LOT-ORG-442"
-      },
-      {
-        resourceCode: "SILO-01",
-        name: "Bulk Liquid Sugar & Invert Silo",
-        resourceType: "Stainless Storage Silo",
-        capacity: "50,000 Liters",
-        currentOccupancy: "38,500 L (77%)",
-        temperatureZone: "Ambient (20°C - 24°C)",
-        qaStatus: "QA Released",
-        cipStatus: "Cleaned",
-        activeLot: "LOT-SUG-992"
-      }
-    ];
+    return [];
   }, [apiData]);
 
   // Combined and Stage-Separated Exceptions from live PostgreSQL

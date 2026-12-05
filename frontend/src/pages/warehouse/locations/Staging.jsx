@@ -203,7 +203,7 @@ export function Staging() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalPallets} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Pallets</span></div>
-          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>Across 5 Inbound Dock Bays</div>
+          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>{stagedLots.length > 0 ? "Active inbound staging" : "No staged lots"}</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -213,8 +213,8 @@ export function Staging() {
               <Thermometer size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{coldLotsCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Lots (3.4°C)</span></div>
-          <div style={{ fontSize: "11px", color: "#0284c7", fontWeight: 700, marginTop: "4px" }}>Within 2°C - 4°C Target Limit</div>
+          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{coldLotsCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Lots</span></div>
+          <div style={{ fontSize: "11px", color: "#0284c7", fontWeight: 700, marginTop: "4px" }}>{coldLotsCount > 0 ? "Within 2°C - 4°C Target Limit" : "No cold lots staged"}</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -225,7 +225,7 @@ export function Staging() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{stagedLots.length} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Batches</span></div>
-          <div style={{ fontSize: "11px", color: "#d97706", fontWeight: 700, marginTop: "4px" }}>Ready for Forklift Slotting</div>
+          <div style={{ fontSize: "11px", color: "#d97706", fontWeight: 700, marginTop: "4px" }}>{stagedLots.length > 0 ? "Ready for Forklift Slotting" : "Queue clear"}</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -235,7 +235,7 @@ export function Staging() {
               <Truck size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>38 <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Mins</span></div>
+          <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{stagedLots.length > 0 && backendStagingData?.metrics?.avgDockDwellTime ? backendStagingData.metrics.avgDockDwellTime.replace(/\s*Mins?/i, "") : "0"} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Mins</span></div>
           <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>Compliant (&lt; 120 min limit)</div>
         </div>
       </div>
@@ -245,21 +245,17 @@ export function Staging() {
         <div style={{ display: "flex", alignItems: "center", gap: "24px", flexWrap: "wrap" }}>
           <span style={{ fontSize: "12.5px", fontWeight: 800, color: "#2B1D11" }}>RECEIVING DOCK BAYS:</span>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "#F6F3EE", border: "1px solid #E8DDCF", color: "#261603" }}>
-              🟢 Dock 01: Citrus Puree (STG-01)
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "#F6F3EE", border: "1px solid #E8DDCF", color: "#261603" }}>
-              🟢 Dock 02: Liquid Sugar (STG-02)
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "#F6F3EE", border: "1px solid #E8DDCF", color: "#261603" }}>
-              🟢 Dock 03: Can Packaging (STG-03)
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "#F6F3EE", border: "1px solid #E8DDCF", color: "#261603" }}>
-              🟢 Dock 04: Master Trays (STG-04)
-            </span>
-            <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "rgba(5, 150, 105, 0.08)", border: "1px dashed rgba(5, 150, 105, 0.3)", color: "#059669" }}>
-              ⚪ Dock 05: Available for Carrier
-            </span>
+            {Array.isArray(backendStagingData?.dockBays) && backendStagingData.dockBays.length > 0 ? (
+              backendStagingData.dockBays.map((dock, idx) => (
+                <span key={idx} style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "#F6F3EE", border: "1px solid #E8DDCF", color: "#261603" }}>
+                  🟢 {dock.bay}: {dock.material}
+                </span>
+              ))
+            ) : (
+              <span style={{ fontSize: "11.5px", fontWeight: 700, padding: "4px 10px", borderRadius: "6px", backgroundColor: "rgba(5, 150, 105, 0.08)", border: "1px dashed rgba(5, 150, 105, 0.3)", color: "#059669" }}>
+                ⚪ No active dock bays assigned
+              </span>
+            )}
           </div>
         </div>
       </div>

@@ -1193,12 +1193,7 @@ export class ProductionService {
         LEFT JOIN skus s ON b.sku_id = s.id
         ORDER BY b.created_at DESC;
       `);
-      if (res.rows.length > 0) return res.rows;
-      return [
-        { id: "b1", batchNumber: "BAT-2026-0885", productName: "500ml Sparkling Citrus Drink", targetVolume: 24000, currentStep: 4, progressPercent: 67, status: "In Process" },
-        { id: "b2", batchNumber: "BAT-2026-0884", productName: "1L Sparkling Tonic Water", targetVolume: 16000, currentStep: 6, progressPercent: 100, status: "Completed" },
-        { id: "b3", batchNumber: "BAT-2026-0883", productName: "250ml Slim Can Energy", targetVolume: 28000, currentStep: 1, progressPercent: 16, status: "Draft" }
-      ];
+      return res.rows;
     } finally {
       client.release();
     }
@@ -1341,52 +1336,26 @@ export class ProductionService {
 
   async getOEEAnalytics(plantId?: string, period: string = "daily", tenantId?: string) {
     return {
-      plantCode: plantId || "PLT-01",
+      plantCode: plantId || "",
       period,
-      overallOEE: 86.4,
-      availability: 92.4,
-      performance: 94.8,
-      qualityRate: 98.6,
-      sixBigLosses: [
-        { lossCategory: "1. Equipment Failure / Breakdowns", durationMins: 38, impactPercent: 3.2, costUSD: 2210 },
-        { lossCategory: "2. Setup & Adjustments (SMED)", durationMins: 24, impactPercent: 2.1, costUSD: 1400 },
-        { lossCategory: "3. Idling & Minor Stoppages (<5m)", durationMins: 21, impactPercent: 1.8, costUSD: 1225 },
-        { lossCategory: "4. Reduced Speed Throttling", durationMins: 14, impactPercent: 1.2, costUSD: 815 },
-        { lossCategory: "5. Process Defects & Startup Scrap", durationMins: 18, impactPercent: 1.5, costUSD: 1050 },
-        { lossCategory: "6. Reduced Yield Quality Reject", durationMins: 9, impactPercent: 0.8, costUSD: 525 }
-      ],
-      hourlyTrend: [
-        { time: "06:00", oee: 84.2, availability: 91.0, performance: 93.5, quality: 99.0 },
-        { time: "08:00", oee: 81.5, availability: 88.0, performance: 94.0, quality: 98.5 },
-        { time: "10:00", oee: 87.8, availability: 94.5, performance: 95.2, quality: 97.8 },
-        { time: "12:00", oee: 88.2, availability: 93.8, performance: 96.0, quality: 98.2 },
-        { time: "14:00", oee: 86.4, availability: 92.4, performance: 94.8, quality: 98.6 }
-      ],
-      lineMatrix: [
-        { line: "Line 1 — Aseptic Bottling", oee: 88.2, availability: 93.4, performance: 96.0, quality: 98.4, status: "Optimal" },
-        { line: "Line 2 — Canning & Pasteurizer", oee: 84.1, availability: 90.8, performance: 94.2, quality: 98.2, status: "Warning" },
-        { line: "Line 3 — High-Speed PET", oee: 87.0, availability: 93.0, performance: 94.5, quality: 99.0, status: "Optimal" }
-      ]
+      overallOEE: 0,
+      availability: 0,
+      performance: 0,
+      qualityRate: 0,
+      sixBigLosses: [],
+      hourlyTrend: [],
+      lineMatrix: []
     };
   }
 
   async getProductionPerformance(plantId?: string) {
     return {
-      plantCode: plantId || "PLT-01",
-      speedCompliance: "98.2%",
-      ratedSpeed: "4,250 BPH",
-      avgChangeoverMins: 24,
-      changeoverData: [
-        { sku: "500ml Sparkling Citrus -> 1L Tonic Water", targetMins: 30, actualMins: 24, delta: "-6m", status: "Optimal" },
-        { sku: "330ml Can Energy -> 500ml PET Soda", targetMins: 45, actualMins: 42, delta: "-3m", status: "Optimal" },
-        { sku: "Formulation Batch Change (Syrup Rinse)", targetMins: 20, actualMins: 18, delta: "-2m", status: "Optimal" }
-      ],
-      microStops: [
-        { reason: "Photoeye Dust Blinding", occurrences: 14, lostMins: 8.5 },
-        { reason: "Cap Feed Jam in Chute", occurrences: 9, lostMins: 6.2 },
-        { reason: "Label Web Splice Drift", occurrences: 6, lostMins: 4.1 },
-        { reason: "Carton Magazine Refill Delay", occurrences: 4, lostMins: 2.8 }
-      ]
+      plantCode: plantId || "",
+      speedCompliance: "0%",
+      ratedSpeed: "0 BPH",
+      avgChangeoverMins: 0,
+      changeoverData: [],
+      microStops: []
     };
   }
 
@@ -1488,12 +1457,7 @@ export class ProductionService {
         ORDER BY created_at DESC
         LIMIT 20;
       `);
-      if (res.rows.length > 0) return res.rows;
-      return [
-        { id: "DT-101", line: "Line 2 (Pasteurizer)", reason: "Thermal seal degradation & CIP re-flush", durationMins: 45, costUSD: 2625, status: "Resolved" },
-        { id: "DT-102", line: "Line 1 (Aseptic)", reason: "Cap conveyor sensor glare & micro-jam", durationMins: 18, costUSD: 1050, status: "Resolved" },
-        { id: "DT-103", line: "Line 3 (Canning)", reason: "Seamer head roller micro-adjustment", durationMins: 12, costUSD: 700, status: "Resolved" }
-      ];
+      return res.rows;
     } finally {
       client.release();
     }

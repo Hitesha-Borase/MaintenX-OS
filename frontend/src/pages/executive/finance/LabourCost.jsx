@@ -13,10 +13,10 @@ export function LabourCost() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const [totalLaborCostMtd, setTotalLaborCostMtd] = useState("$118,500");
-  const [stdTarget, setStdTarget] = useState("$110,000");
-  const [laborEfficiency, setLaborEfficiency] = useState("94.2%");
-  const [overtimePremiums, setOvertimePremiums] = useState("$8,500");
+  const [totalLaborCostMtd, setTotalLaborCostMtd] = useState("$0");
+  const [stdTarget, setStdTarget] = useState("$0");
+  const [laborEfficiency, setLaborEfficiency] = useState("0%");
+  const [overtimePremiums, setOvertimePremiums] = useState("$0");
   const [labourRates, setLabourRates] = useState([]);
 
   const fetchLabourData = async () => {

@@ -67,10 +67,7 @@ export function RawMaterials() {
             status: idx === 0 ? "STAGED" : idx === 1 ? "SECURE STOCK" : "AVAILABLE",
             category: "Raw Material"
           }))
-        : [
-            { id: "RM-1", lotNumber: "LOT-SW-982", materialName: "Liquid Cane Sugar", sku: "ING-1001", quantity: "2 Drums", onHand: "2 Drums", location: "Receiving Dock - Staging Area", status: "STAGED" },
-            { id: "RM-2", lotNumber: "LOT-CA-841", materialName: "Citric Acid Anhydrous USP", sku: "ING-1002", quantity: "1,200 Kg", onHand: "1,200 Kg", location: "Aisle B - Ambient Rack 04", status: "SECURE STOCK" }
-          ];
+        : [];
 
   const handleToggleStatus = async (item) => {
     const lotId = item.id || item.lotNumber;

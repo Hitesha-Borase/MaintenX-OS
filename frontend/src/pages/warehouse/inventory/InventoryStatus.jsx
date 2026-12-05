@@ -8,10 +8,7 @@ import warehouseService from "../../../services/warehouseService";
 export function InventoryStatus() {
   const { addToast } = useApp();
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState([
-    { id: 1, sku: "SKU-AJ-500ML-ORG", level: "4 Pallets staged", bufferStatus: "OK" },
-    { id: 2, sku: "SKU-BLK-SYRUP-1000L", level: "4 Drums", bufferStatus: "Under Safety Buffer" }
-  ]);
+  const [status, setStatus] = useState([]);
 
   const fetchStatus = async () => {
     setLoading(true);
@@ -26,6 +23,8 @@ export function InventoryStatus() {
           level: item.level || item.stockLevel || `${item.quantity || 100} units`,
           bufferStatus: item.bufferStatus || item.status || "OK"
         })));
+      } else {
+        setStatus([]);
       }
     } catch (err) {
       console.warn("Backend inventory status fetch fallback:", err.message);

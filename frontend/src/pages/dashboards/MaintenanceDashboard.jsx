@@ -184,7 +184,7 @@ export function MaintenanceDashboard() {
         {/* Preventive Maintenance */}
         <StatCard
           title="PM Compliance"
-          value={`${reliabilityMetrics?.plantOverall?.pmComplianceRate || 98.4}%`}
+          value={`${reliabilityMetrics?.plantOverall?.pmComplianceRate ?? 0}%`}
           unit=""
           trend={{ value: `${pmOverdueCount} Overdue, ${pmDueCount} Upcoming`, isPositive: pmOverdueCount === 0, text: "" }}
           icon={CheckCircle2}
@@ -205,6 +205,7 @@ export function MaintenanceDashboard() {
       </div>
 
       {/* IoT LIVE TELEMETRY TICKER BAR */}
+      {assets.length > 0 && (
       <Card style={{ padding: "14px 16px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", width: "100%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: "220px", flex: 1 }}>
@@ -258,6 +259,7 @@ export function MaintenanceDashboard() {
           </div>
         </div>
       </Card>
+      )}
 
       {/* MAIN CHARTS: MTBF TREND & BREAKDOWN PARETO - Full 1 Column on Mobile, 2 on Desktop */}
       <div className="grid-2" style={{ width: "100%", minWidth: 0 }}>
@@ -288,13 +290,7 @@ export function MaintenanceDashboard() {
           </div>
 
           <ParetoChart
-            items={[
-              { label: "Gasket Rupture (HYD-002)", count: 36, percentage: 42.0 },
-              { label: "Bearing Fatigue (MEC-004)", count: 22, percentage: 68.0 },
-              { label: "Optical Drift (ELE-008)", count: 12, percentage: 82.0 },
-              { label: "Belt Guide Jam (MEC-009)", count: 8, percentage: 91.0 },
-              { label: "Solenoid Sticking (PNE-003)", count: 7, percentage: 100.0 }
-            ]}
+            items={reliabilityMetrics?.topFailureModes || []}
             height={220}
           />
         </Card>

@@ -8,12 +8,7 @@ import warehouseService from "../../../services/warehouseService";
 export function Transfers() {
   const { addToast } = useApp();
   const [loading, setLoading] = useState(false);
-  const [transfers, setTransfers] = useState([
-    { id: 1, lot: "LOT-TRANS-01", qty: "2500.0000 kg", from: "WH-A Bin B", to: "STG-L1-IN", status: "Completed" },
-    { id: 2, lot: "LOT-TRANS-01", qty: "2500.0000 kg", from: "WH-A Bin B", to: "STG-L1-IN", status: "Completed" },
-    { id: 3, lot: "LOT-TRANS-01", qty: "2500.0000 kg", from: "WH-A Bin B", to: "STG-L1-IN", status: "Completed" },
-    { id: 4, lot: "LOT-TRANS-01", qty: "5000.0000 Units", from: "WH-A Bin B", to: "STG-L1-IN", status: "Completed" }
-  ]);
+  const [transfers, setTransfers] = useState([]);
 
   const fetchTransfers = async () => {
     setLoading(true);
@@ -24,6 +19,8 @@ export function Transfers() {
         setTransfers(data.transfers);
       } else if (Array.isArray(data) && data.length > 0) {
         setTransfers(data);
+      } else {
+        setTransfers([]);
       }
     } catch (err) {
       console.warn("Backend transfers fetch fallback:", err.message);
