@@ -9,15 +9,17 @@ export function AddCompanyModal({ isOpen, onClose }) {
   const { addCompany, plans } = useMasterAdmin();
   const { addToast } = useApp();
 
-  // Build plan options from live database plans
-  const planOptions = plans && plans.length > 0
-    ? plans.filter((p) => p.status === "Active" || p.status === "active").map((p) => ({
+  // Build plan options from live database plans (only Free plans for Master Admin onboarding)
+  const freePlans = plans && plans.length > 0
+    ? plans.filter((p) => (p.status === "Active" || p.status === "active") && (!p.priceMonthly || Number(p.priceMonthly) === 0))
+    : [];
+  const planOptions = freePlans.length > 0
+    ? freePlans.map((p) => ({
         value: p.name,
-        label: `${p.name}${p.priceMonthly && Number(p.priceMonthly) > 0 ? ` ($${Number(p.priceMonthly).toLocaleString()} ${p.currency || "CAD"}/mo)` : " (Free)"}`,
+        label: `${p.name} (Free)`,
       }))
     : [
         { value: "Plant Pilot", label: "Plant Pilot (Free – 7 Days)" },
-        { value: "Individual Modules", label: "Individual Modules ($1,499 CAD/mo)" },
       ];
 
   const [formData, setFormData] = useState({

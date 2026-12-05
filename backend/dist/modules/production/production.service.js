@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.productionService = exports.ProductionService = void 0;
 exports.identifyOrderWorkflow = identifyOrderWorkflow;
 const database_js_1 = require("../../config/database.js");
+const notifyHandoff_js_1 = require("../../shared/utils/notifyHandoff.js");
 const production_js_1 = require("../../db/schema/production.js");
 const drizzle_orm_1 = require("drizzle-orm");
 const production_schema_js_1 = require("./production.schema.js");
@@ -1267,7 +1268,7 @@ class ProductionService {
             plantCode: plantId || "PLT-01",
             shiftA: { output: "48,200 units", scrap: "380 units", oee: "88.4%", supervisor: "Thomas Sterling" },
             shiftB: { output: "46,800 units", scrap: "410 units", oee: "86.1%", supervisor: "Chloe Dupuis" },
-            shiftC: { output: "44,500 units", scrap: "520 units", oee: "84.2%", supervisor: "Ashley Kulcar" }
+            shiftC: { output: "44,500 units", scrap: "520 units", oee: "84.2%", supervisor: "Carlos Mendez" }
         };
     }
     async listDowntime(plantId) {
@@ -8370,6 +8371,16 @@ class ProductionService {
          WHERE processing_batch_id = $1 AND status != 'COMPLETED';`, [batch.batchId]);
             await client.query("COMMIT;");
             const completedRow = updateRes.rows[0];
+            await (0, notifyHandoff_js_1.notifyHandoff)({
+                tenantId: batch.tenantId,
+                plantId: batch.plantId,
+                title: `Batch Completed — ${completedRow.batchNumber}`,
+                message: `Processing batch ${completedRow.batchNumber} completed and awaiting QA Release sign-off.`,
+                category: "PRODUCTION",
+                severity: "WARNING",
+                targetRole: "QUALITY",
+                linkUrl: "/quality/release/queue",
+            });
             return {
                 success: true,
                 message: `Processing batch "${batch.batchNumber}" completed successfully`,

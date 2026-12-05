@@ -277,7 +277,7 @@ class MasterDataService {
         const newId = `PLT-0${inMemoryPlants.length + 1}`;
         const plantCode = (input.code ? String(input.code).trim().toUpperCase() : `PLT-${Date.now().toString().slice(-4)}`);
         const plantName = (input.name || "Main Manufacturing Plant").toString().trim();
-        const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Oshawa") || "Oshawa").toString().trim();
+        const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Demo City") || "Demo City").toString().trim();
         const state = (input.state || (input.location ? input.location.split(',')[1]?.trim() : "Ontario") || "Ontario").toString().trim();
         const country = (input.country || (input.location ? input.location.split(',')[2]?.trim() : "Canada") || "Canada").toString().trim();
         const timezone = ((input.timezone || "America/Toronto").replace(/\s*\(.*\)/, "").trim()) || "America/Toronto";
@@ -2836,11 +2836,11 @@ class MasterDataService {
                         expectedYieldPct: Number(r.yield_percent) || 99.0,
                         status: statusDisplay,
                         approvalStatus: r.approval_status || "Approved",
-                        createdBy: r.created_by || "Stefan Crawford",
+                        createdBy: r.created_by || "Alex Morgan",
                         lastUpdated: r.updated_at ? new Date(r.updated_at).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
                         components,
                         revisionHistory: [
-                            { revision: r.version || "R1", status: r.approval_status || "Approved", createdBy: r.created_by || "Stefan Crawford", date: new Date(r.created_at).toISOString().substring(0, 10), changes: "Formulation active in PostgreSQL public.boms", approvedBy: "Stephanie Kuzmych" }
+                            { revision: r.version || "R1", status: r.approval_status || "Approved", createdBy: r.created_by || "Alex Morgan", date: new Date(r.created_at).toISOString().substring(0, 10), changes: "Formulation active in PostgreSQL public.boms", approvedBy: "Dr. Rachel Thorne" }
                         ]
                     };
                 });
@@ -2908,7 +2908,7 @@ class MasterDataService {
             const yieldNum = Number(String(input.yieldTarget || input.yieldPercent || "99.0").replace(/[^\d.]/g, "")) || 99.0;
             const status = input.status || "Draft";
             const approvalStatus = input.approvalStatus || (status === "Active" ? "Approved" : "Draft");
-            const createdBy = input.createdBy || "Ronald Robinson";
+            const createdBy = input.createdBy || "Sarah Jenkins";
             // 4. Insert into public.boms
             const [inserted] = await database_js_1.db.insert(masterData_js_1.boms).values({
                 tenantId: resolvedTenantId,
@@ -3001,7 +3001,7 @@ class MasterDataService {
                 createdBy,
                 lastUpdated: new Date().toISOString().substring(0, 10),
                 revisionHistory: [
-                    { revision: version, status: approvalStatus, createdBy, date: new Date().toISOString().substring(0, 10), changes: "Initial BOM Draft Formulation registered in DB.", approvedBy: approvalStatus === "Approved" ? "Stephanie Kuzmych" : "-" }
+                    { revision: version, status: approvalStatus, createdBy, date: new Date().toISOString().substring(0, 10), changes: "Initial BOM Draft Formulation registered in DB.", approvedBy: approvalStatus === "Approved" ? "Dr. Rachel Thorne" : "-" }
                 ]
             };
         }
@@ -4561,6 +4561,63 @@ class MasterDataService {
             console.warn("DB deleteStorageType error:", err.message);
         }
         return { id, message: "Storage type deleted from database" };
+    }
+    // ==========================================
+    // 16. Staffing Allocations (Stored in DB tenants.settings)
+    // ==========================================
+    async getStaffingAllocations(tenantId) {
+        try {
+            const activeTenantId = tenantId || "5bce8458-909a-4dd2-b221-614c32ac7c89";
+            const { rows } = await database_js_1.pool.query('SELECT settings FROM tenants WHERE id = $1', [activeTenantId]);
+            const settings = rows[0]?.settings || {};
+            const allocations = Array.isArray(settings.staffing_allocations) ? settings.staffing_allocations : [];
+            return allocations;
+        }
+        catch (err) {
+            console.error("Error fetching staffing allocations from tenants table:", err);
+            return [];
+        }
+    }
+    async saveStaffingAllocation(tenantId, input) {
+        const activeTenantId = tenantId || "5bce8458-909a-4dd2-b221-614c32ac7c89";
+        if (!input.line || !input.line.trim()) {
+            throw new AppError_js_1.BusinessRuleError("Production Area / Line is required");
+        }
+        const { rows } = await database_js_1.pool.query('SELECT settings FROM tenants WHERE id = $1', [activeTenantId]);
+        const settings = rows[0]?.settings || {};
+        let allocations = Array.isArray(settings.staffing_allocations) ? [...settings.staffing_allocations] : [];
+        const reqNum = Number(input.required) || 0;
+        const assignNum = Number(input.assigned) || 0;
+        const status = assignNum >= reqNum ? "Full Coverage" : "Understaffed";
+        const allocationRecord = {
+            id: input.id || `alloc-${Date.now()}`,
+            line: input.line.trim(),
+            required: reqNum,
+            assigned: assignNum,
+            supervisor: (input.supervisor || "").trim(),
+            status,
+            createdAt: new Date().toISOString()
+        };
+        const existingIndex = allocations.findIndex((a) => a.id === allocationRecord.id);
+        if (existingIndex >= 0) {
+            allocations[existingIndex] = { ...allocations[existingIndex], ...allocationRecord };
+        }
+        else {
+            allocations.push(allocationRecord);
+        }
+        settings.staffing_allocations = allocations;
+        await database_js_1.pool.query('UPDATE tenants SET settings = $1 WHERE id = $2', [JSON.stringify(settings), activeTenantId]);
+        return allocationRecord;
+    }
+    async deleteStaffingAllocation(tenantId, id) {
+        const activeTenantId = tenantId || "5bce8458-909a-4dd2-b221-614c32ac7c89";
+        const { rows } = await database_js_1.pool.query('SELECT settings FROM tenants WHERE id = $1', [activeTenantId]);
+        const settings = rows[0]?.settings || {};
+        let allocations = Array.isArray(settings.staffing_allocations) ? [...settings.staffing_allocations] : [];
+        const filtered = allocations.filter((a) => a.id !== id);
+        settings.staffing_allocations = filtered;
+        await database_js_1.pool.query('UPDATE tenants SET settings = $1 WHERE id = $2', [JSON.stringify(settings), activeTenantId]);
+        return { id, message: "Staffing allocation deleted successfully" };
     }
 }
 exports.MasterDataService = MasterDataService;

@@ -510,22 +510,6 @@ export function AdminDashboard() {
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Department</label>
-                  <select
-                    className="form-select"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  >
-                    <option value="Maintenance">Maintenance</option>
-                    <option value="Operations">Operations</option>
-                    <option value="Quality Assurance">Quality Assurance</option>
-                    <option value="Production">Production</option>
-                    <option value="IT & Digital Ops">IT & Digital Ops</option>
-                  </select>
-                </div>
-
-                <div>
                   <label className="form-label">Initial Status</label>
                   <select
                     className="form-select"

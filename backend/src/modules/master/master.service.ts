@@ -1078,7 +1078,7 @@ export class MasterAdminService {
       throw new ValidationError("Plan name and monthly price are required");
     }
 
-    const planId = input.name.toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
+    const planId = (input.id || input.name).toLowerCase().replace(/[^a-z0-9]/g, "-").replace(/-+/g, "-");
     const [newPlan] = await db
       .insert(plans)
       .values({

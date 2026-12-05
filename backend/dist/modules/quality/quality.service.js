@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.qualityService = exports.QualityService = void 0;
 const database_js_1 = require("../../config/database.js");
+const notifyHandoff_js_1 = require("../../shared/utils/notifyHandoff.js");
 const quality_js_1 = require("../../db/schema/quality.js");
 const production_js_1 = require("../../db/schema/production.js");
 const drizzle_orm_1 = require("drizzle-orm");
@@ -621,6 +622,16 @@ class QualityService {
             entityId: batch.batchNumber,
             newValues: { disposition: input.disposition, coaUrl },
             ipAddress,
+        });
+        await (0, notifyHandoff_js_1.notifyHandoff)({
+            tenantId,
+            plantId,
+            title: `QA Release ${input.disposition} — ${batch.batchNumber}`,
+            message: `Batch ${batch.batchNumber} disposition: ${input.disposition}. ${input.disposition === "RELEASED" ? "Finished goods ready for pick & dispatch." : "Review QA hold/disposition details."}`,
+            category: "QUALITY",
+            severity: input.disposition === "RELEASED" ? "INFO" : "CRITICAL",
+            targetRole: "WAREHOUSE",
+            linkUrl: input.disposition === "RELEASED" ? "/warehouse/finished-goods" : "/quality/release/blocked",
         });
         return release;
     }

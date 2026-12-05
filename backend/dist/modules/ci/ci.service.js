@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ciService = exports.CIService = void 0;
 const database_js_1 = require("../../config/database.js");
+const notifyHandoff_js_1 = require("../../shared/utils/notifyHandoff.js");
 const isUuid = (str) => typeof str === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
 class CIService {
     // ============================================================================
@@ -719,6 +720,16 @@ class CIService {
             entityType: "CAPA Action",
             entityId: newId,
             newValues: { id: newId, description: data.description, owner: data.owner, dueDate: data.dueDate },
+        });
+        await (0, notifyHandoff_js_1.notifyHandoff)({
+            tenantId: userContext?.tenantId,
+            plantId: userContext?.plantId,
+            title: `New CAPA Action Assigned — ${newId}`,
+            message: `${data.description || "CAPA Action"} | Owner: ${data.owner || "Unassigned"} | Due: ${data.dueDate || "TBD"}`,
+            category: "CI",
+            severity: data.priority === "Critical" ? "CRITICAL" : "INFO",
+            targetRole: "CI",
+            linkUrl: "/ci/capa/corrective",
         });
         return this.mapCapa(res.rows[0]);
     }

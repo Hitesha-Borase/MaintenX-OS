@@ -31,7 +31,7 @@ export const toggleCompanyModuleSchema = z.object({
 });
 
 export const createPlanSchema = z.object({
-  id: z.string({ required_error: "Plan ID is required" }).min(2, "Plan ID must be at least 2 characters"),
+  id: z.string().min(2, "Plan ID must be at least 2 characters").optional(),
   name: z.string({ required_error: "Plan name is required" }).min(2, "Plan name must be at least 2 characters"),
   subtitle: z.string().optional(),
   priceMonthly: z.coerce.number().min(0, "Monthly price must be 0 or positive"),

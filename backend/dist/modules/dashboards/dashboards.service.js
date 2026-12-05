@@ -142,7 +142,7 @@ class DashboardsService {
             status: "PASS"
         })) : [
             { ingredient: "Fresh Grade A Pork Bellies (Initial Green Weight)", targetKg: 450.0, actualKg: 450.2, tolerancePercent: 0.5, status: "PASS" },
-            { ingredient: "Complete Bacon Cure MALBCUR-002 Seasoning Blend", targetKg: 15.0, actualKg: 15.0, tolerancePercent: 0.2, status: "PASS" },
+            { ingredient: "Complete Bacon Cure Formula #002 Seasoning Blend", targetKg: 15.0, actualKg: 15.0, tolerancePercent: 0.2, status: "PASS" },
             { ingredient: "Complete Bacon Cure Sure Cure (Sodium Nitrite 6.25%)", targetKg: 2.4, actualKg: 2.4, tolerancePercent: 0.1, status: "PASS" },
             { ingredient: "Pure Dark Brown Cane Sugar", targetKg: 10.0, actualKg: 10.0, tolerancePercent: 0.2, status: "PASS" },
         ];
@@ -233,7 +233,7 @@ class DashboardsService {
                 },
                 lineClearance: {
                     status: "APPROVED",
-                    checkedBy: dbPreops[0]?.inspectorName || "Douglas Andrew (Line Lead)",
+                    checkedBy: dbPreops[0]?.inspectorName || "Liam Carter (Line Lead)",
                     checkedAt: dbPreops[0]?.createdAt ? formatRelativeTime(dbPreops[0].createdAt) : "1 hour ago",
                     items: lineClearanceItems
                 },
@@ -1672,27 +1672,30 @@ class DashboardsService {
     async dispatchEscalation(tenantId, payload) {
         const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
         const id = `EXC-2026-${Math.floor(100 + Math.random() * 900)}`;
+        const sev = ["P1", "P2", "P3", "P4"].includes((payload.severity || "").toUpperCase())
+            ? payload.severity.toUpperCase()
+            : "P1";
         try {
             await database_js_1.db.insert(plantManager_js_1.pmExceptions).values({
                 id,
                 tenantId: validTenant,
                 plantId: "PLT-01",
                 title: `Escalation to ${payload.targetRole || 'Manager'}: ${payload.subject || 'Critical Issue'}`,
-                severity: "P1",
+                severity: sev,
                 category: "Line Escalation",
                 impactDescription: payload.details || "Escalation logged from Line Lead Control Tower",
                 owner: payload.targetRole || "Plant Manager",
-                escalationLevel: "Immediate Dispatch",
+                escalationLevel: sev === "P1" ? "Immediate Dispatch" : sev === "P2" ? "High Priority" : "Standard Review",
                 status: "Active",
                 createdAt: new Date(),
                 updatedAt: new Date()
             });
             // Automatically push live notification to PostgreSQL
             await this.createNotification(validTenant, {
-                title: `P1 Escalation Dispatched: ${payload.subject || 'Critical Issue'}`,
+                title: `${sev} Escalation Dispatched: ${payload.subject || 'Critical Issue'}`,
                 message: `Escalation #${id} sent to ${payload.targetRole || 'Manager'}: ${payload.details || ''}`,
                 category: "SYSTEM",
-                severity: "CRITICAL",
+                severity: sev === "P1" ? "CRITICAL" : sev === "P2" ? "HIGH" : "INFO",
                 targetRole: "LINELEAD"
             });
         }
@@ -1701,11 +1704,11 @@ class DashboardsService {
         }
         return {
             id,
-            severity: "P1",
+            severity: sev,
             title: `Escalation to ${payload.targetRole}: ${payload.subject}`,
             owner: payload.targetRole,
             details: payload.details,
-            message: `Critical Escalation #${id} dispatched to ${payload.targetRole} and saved in PostgreSQL (public.pm_exceptions).`
+            message: `${sev} Escalation #${id} dispatched to ${payload.targetRole} and saved in PostgreSQL (public.pm_exceptions).`
         };
     }
     async attachEscalationEvidence(tenantId, id, payload) {
@@ -2664,7 +2667,7 @@ class DashboardsService {
                 const logRows = logsRes?.rows || (Array.isArray(logsRes) ? logsRes : []);
                 if (logRows.length > 0) {
                     recentLogs = logRows.map((l, idx) => {
-                        const opName = l.firstName ? `${l.firstName} ${l.lastName || ''}`.trim() : "Josiah Leyland (Line Operator)";
+                        const opName = l.firstName ? `${l.firstName} ${l.lastName || ''}`.trim() : "Noah Bennett (Line Operator)";
                         return {
                             id: `LOG-${(l.id || '').substring(0, 6).toUpperCase() || idx + 100}`,
                             time: l.loggedAt ? new Date(l.loggedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Just now",
@@ -3610,8 +3613,8 @@ class DashboardsService {
                 id: "HO-991",
                 shiftFrom: "Shift C (Night)",
                 shiftTo: "Shift A (Day)",
-                handedOverBy: "Ronald Robinson",
-                receivedBy: "Douglas Andrew",
+                handedOverBy: "Sarah Jenkins",
+                receivedBy: "Liam Carter",
                 notes: "Smokehouse #3 and Weiler Grinder running nominal. Pre-op inspection passed at 05:30. Multivac R535 seal bar tension verified.",
                 status: "SIGNED OFF",
                 timestamp: "2026-09-20 05:55"
@@ -3648,7 +3651,7 @@ class DashboardsService {
           ${validPlant},
           ${payload.shiftFrom || 'Shift A (Day)'},
           ${payload.shiftTo || 'Shift B (Evening)'},
-          'Ronald Robinson',
+          'Sarah Jenkins',
           ${payload.receivedBy || 'Incoming Operator'},
           0,
           0,
@@ -3680,7 +3683,7 @@ class DashboardsService {
             id: handoffId,
             shiftFrom: payload.shiftFrom,
             shiftTo: payload.shiftTo,
-            handedOverBy: "Ronald Robinson",
+            handedOverBy: "Sarah Jenkins",
             receivedBy: payload.receivedBy,
             notes: payload.notes,
             status: "SIGNED OFF",
@@ -3956,7 +3959,7 @@ class DashboardsService {
                     .from(users_js_1.users)
                     .where((0, tenantContext_js_1.isValidUuid)(tenantId) ? (0, drizzle_orm_1.eq)(users_js_1.users.tenantId, tenantId) : (0, drizzle_orm_1.sql) `1=1`)
                     .limit(1);
-                shiftLead = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Ronald Robinson";
+                shiftLead = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : "Sarah Jenkins";
             }
             // Active Department Schedules from real production orders stored in DB
             const dbOrders = await database_js_1.db
@@ -4983,7 +4986,7 @@ class DashboardsService {
                             trainingType: "Mandatory Safety",
                             completionDate: t.status === "Completed" ? (t.completionDate || "2026-08-10") : "Pending",
                             expiryDate: t.expiryDate || "2027-08-10",
-                            trainer: "Stephanie Kuzmych (QA & Safety Lead)",
+                            trainer: "Dr. Rachel Thorne (QA & Safety Lead)",
                             status: t.status || "In Progress",
                             certification: t.certNo || `CERT-${s.employeeCode}`
                         });
@@ -4999,7 +5002,7 @@ class DashboardsService {
                         trainingType: "Mandatory Safety",
                         completionDate: certs.trainingStatus === "Up to Date" ? (certs.trainingCompletionDate || "2026-08-10") : "Pending",
                         expiryDate: certs.trainingTargetDate || "2027-08-10",
-                        trainer: "Stephanie Kuzmych (QA & Safety Lead)",
+                        trainer: "Dr. Rachel Thorne (QA & Safety Lead)",
                         status: certs.trainingStatus === "Up to Date" ? "Completed" : (certs.trainingStatus || "In Progress"),
                         certification: certs.certificateNumber || `CERT-${s.employeeCode}`
                     });
@@ -6290,9 +6293,9 @@ class DashboardsService {
                     .where((0, drizzle_orm_1.and)((0, drizzle_orm_1.eq)(users_js_1.users.tenantId, validTenant), (0, drizzle_orm_1.eq)(users_js_1.users.email, "supervisor@maintenx.com")));
                 userRecord = u;
             }
-            const userName = userRecord ? `${userRecord.firstName} ${userRecord.lastName}` : "Ronald Robinson";
+            const userName = userRecord ? `${userRecord.firstName} ${userRecord.lastName}` : "Sarah Jenkins";
             const userEmail = userRecord?.email || "supervisor@maintenx.com";
-            const userPhone = userRecord?.phone || "+1 (905) 555-0144";
+            const userPhone = userRecord?.phone || "+1 (555) 014-0144";
             // 2. Fetch staff record from public.staff table
             let staffRecord = null;
             const matchingStaff = await database_js_1.db
@@ -6331,11 +6334,11 @@ class DashboardsService {
         catch (err) {
             console.error("[DashboardsService] Error in getSupervisorProfile:", err);
             return {
-                name: "Ronald Robinson",
+                name: "Sarah Jenkins",
                 title: "Processing Operations Supervisor",
                 employeeId: "EMP-1054",
                 email: "supervisor@maintenx.com",
-                phone: "+1 (905) 555-0144",
+                phone: "+1 (555) 014-0144",
                 plant: "Plant 1 - Meat Processing & Smokehouse Facility",
                 shift: "Shift A (06:00 - 14:30)",
                 certifications: [
