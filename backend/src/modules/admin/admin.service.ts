@@ -2565,6 +2565,7 @@ export class AdminService {
         OR ${auditLogs.entityId} = ${id}
         OR lower(replace(${auditLogs.id}::text, '-', '')) LIKE ${cleanId + "%"}
         OR lower(substring(${auditLogs.id}::text from 1 for 4)) = ${cleanId}
+        OR lower(right(${auditLogs.id}::text, 4)) = ${cleanId}
       `);
     } catch (e: any) {
       console.warn("deleteAuditLog DB error:", e.message);
@@ -3319,6 +3320,7 @@ export class AdminService {
       `);
     } catch (err: any) {
       console.warn("DB createBarcodeFormat error:", err.message);
+      throw new Error(`Database error saving barcode format: ${err.message}`);
     }
 
     return {

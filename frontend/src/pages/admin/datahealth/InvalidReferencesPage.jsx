@@ -189,7 +189,15 @@ export function InvalidReferencesPage() {
       >
         <StatCard
           title="Foreign Key Integrity"
-          value="99.9%"
+          value={
+            invalidRefs.length > 0
+              ? `${Math.round(
+                  (invalidRefs.filter((r) => (r.status || "").toLowerCase() === "resolved").length /
+                    invalidRefs.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Strict FKs"
           icon={ShieldCheck}
           colorVariant="emerald"
@@ -210,7 +218,7 @@ export function InvalidReferencesPage() {
         />
         <StatCard
           title="Relational Schema"
-          value="Healthy"
+          value={brokenCount === 0 ? "Healthy" : `${brokenCount} Broken`}
           unit="No Dangling Keys"
           icon={CheckCircle2}
           colorVariant="emerald"

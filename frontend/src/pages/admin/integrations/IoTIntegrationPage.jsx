@@ -185,7 +185,16 @@ export function IoTIntegrationPage() {
         />
         <StatCard
           title="Peak Sampling Pitch"
-          value="100 Hz"
+          value={
+            brokers.length > 0
+              ? `${Math.max(
+                  ...brokers.map((b) => {
+                    const num = parseInt(String(b.telemetryRate || b.samplingRate || b.samplingPitch || "0").replace(/[^0-9]/g, ""), 10);
+                    return Number.isNaN(num) ? 0 : num;
+                  })
+                )} Hz`
+              : "0 Hz"
+          }
           unit="OPC-UA"
           trend={{ value: "Line 1 Filler telemetry", isPositive: true, text: "" }}
           icon={Zap}
@@ -193,7 +202,15 @@ export function IoTIntegrationPage() {
         />
         <StatCard
           title="Packet Loss Rate"
-          value="0.00%"
+          value={
+            brokers.length > 0
+              ? `${(
+                  (brokers.filter((b) => (b.status || "Connected").toLowerCase() !== "connected").length /
+                    brokers.length) *
+                  100
+                ).toFixed(2)}%`
+              : "0.00%"
+          }
           unit="Reliable"
           trend={{ value: "Industrial TLS & token auth", isPositive: true, text: "" }}
           icon={ShieldCheck}

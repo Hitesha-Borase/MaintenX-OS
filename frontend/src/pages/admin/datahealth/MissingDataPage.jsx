@@ -224,14 +224,22 @@ export function MissingDataPage() {
         />
         <StatCard
           title="Auto-Fix Rules"
-          value="12"
+          value={missingRecords.filter((r) => Boolean(r.recommendedValue || r.suggestion)).length.toString()}
           unit="Available"
           icon={Wrench}
           colorVariant="cyan"
         />
         <StatCard
           title="Integrity Target"
-          value="100%"
+          value={
+            missingRecords.length > 0
+              ? `${Math.round(
+                  (missingRecords.filter((r) => (r.status || "").toLowerCase() === "remediated").length /
+                    missingRecords.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Threshold"
           icon={ShieldCheck}
           colorVariant="emerald"
