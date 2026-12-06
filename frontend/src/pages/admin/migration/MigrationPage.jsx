@@ -284,7 +284,14 @@ export function MigrationPage() {
           >
             <StatCard
               title="Total Source Records"
-              value={(migrationStats.totalRecords || 2450).toLocaleString()}
+              value={(
+                migrationStats.totalRecords ||
+                batches.reduce((acc, b) => {
+                  const parts = String(b.transferred || b.recordsTransferred || b.records || "0").split("/");
+                  const num = parseInt((parts[1] || parts[0] || "0").replace(/[^0-9]/g, ""), 10);
+                  return acc + (Number.isNaN(num) ? 0 : num);
+                }, 0)
+              ).toLocaleString()}
               unit="Rows"
               trend={{ value: "FlowState legacy extraction", isPositive: true, text: "" }}
               icon={FileSpreadsheet}
@@ -292,15 +299,34 @@ export function MigrationPage() {
             />
             <StatCard
               title="Valid Clean Records"
-              value={(migrationStats.validRecords || 2380).toLocaleString()}
+              value={(
+                migrationStats.validRecords ||
+                batches.reduce((acc, b) => {
+                  const parts = String(b.transferred || b.recordsTransferred || b.records || "0").split("/");
+                  const num = parseInt((parts[0] || "0").replace(/[^0-9]/g, ""), 10);
+                  return acc + (Number.isNaN(num) ? 0 : num);
+                }, 0)
+              ).toLocaleString()}
               unit="Validated"
-              trend={{ value: "97.1% Schema conformity", isPositive: true, text: "" }}
+              trend={{ value: "Schema conformity", isPositive: true, text: "" }}
               icon={CheckCircle2}
               colorVariant="emerald"
             />
             <StatCard
               title="Successfully Imported"
-              value={(migrationStats.importedRecords || 2340).toLocaleString()}
+              value={(
+                migrationStats.importedRecords ||
+                batches
+                  .filter((b) => {
+                    const st = (b.status || "").toLowerCase();
+                    return st.includes("commit") || st.includes("verif") || st.includes("complet");
+                  })
+                  .reduce((acc, b) => {
+                    const parts = String(b.transferred || b.recordsTransferred || b.records || "0").split("/");
+                    const num = parseInt((parts[0] || "0").replace(/[^0-9]/g, ""), 10);
+                    return acc + (Number.isNaN(num) ? 0 : num);
+                  }, 0)
+              ).toLocaleString()}
               unit="Active in OS"
               trend={{ value: "Live across master tables", isPositive: true, text: "" }}
               icon={ShieldCheck}
@@ -308,7 +334,7 @@ export function MigrationPage() {
             />
             <StatCard
               title="Duplicate Records"
-              value={(migrationStats.duplicatesCount || 45).toString()}
+              value={(migrationStats.duplicatesCount ?? 0).toString()}
               unit="Identified"
               trend={{ value: "Auto-matched for review", isPositive: false, text: "" }}
               icon={Copy}
@@ -316,7 +342,7 @@ export function MigrationPage() {
             />
             <StatCard
               title="Schema Errors"
-              value={(migrationStats.errorsCount || 25).toString()}
+              value={(migrationStats.errorsCount ?? 0).toString()}
               unit="Flagged"
               trend={{ value: "Missing plant or UOM keys", isPositive: false, text: "" }}
               icon={AlertOctagon}
@@ -324,7 +350,7 @@ export function MigrationPage() {
             />
             <StatCard
               title="Pending Dual Review"
-              value={(migrationStats.pendingReviewCount || 40).toString()}
+              value={(migrationStats.pendingReviewCount ?? 0).toString()}
               unit="Awaiting Action"
               trend={{ value: "Ready in duplicate resolver", isPositive: true, text: "" }}
               icon={Zap}

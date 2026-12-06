@@ -242,7 +242,15 @@ export function BrokenRelationshipsPage() {
       >
         <StatCard
           title="Relational Health"
-          value="99.2%"
+          value={
+            brokenRels.length > 0
+              ? `${Math.round(
+                  (brokenRels.filter((r) => (r.status || "").toLowerCase() === "connected").length /
+                    brokenRels.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Dependency Graph"
           icon={Workflow}
           colorVariant="emerald"
@@ -256,14 +264,22 @@ export function BrokenRelationshipsPage() {
         />
         <StatCard
           title="BOM Integrity"
-          value="100%"
+          value={
+            brokenRels.length > 0
+              ? `${Math.round(
+                  (brokenRels.filter((r) => Boolean(r.fromEntity) && Boolean(r.toEntity)).length /
+                    brokenRels.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Multi-Level"
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
           title="Graph Verification"
-          value="Passed"
+          value={unlinkedCount === 0 ? "Passed" : `${unlinkedCount} Unlinked`}
           unit="Zero Loops"
           icon={ShieldCheck}
           colorVariant="emerald"

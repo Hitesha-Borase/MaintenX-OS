@@ -151,7 +151,11 @@ export function BarcodeIntegrationPage() {
         />
         <StatCard
           title="Direct Serialization"
-          value="ISO 16022"
+          value={
+            formats.length > 0
+              ? formats[0].standardFormat || formats[0].format || "Configured"
+              : "None"
+          }
           unit="DataMatrix"
           trend={{ value: "Sub-millimeter laser etch", isPositive: true, text: "" }}
           icon={QrCode}
@@ -159,7 +163,15 @@ export function BarcodeIntegrationPage() {
         />
         <StatCard
           title="First-Pass Read Rate"
-          value="99.98%"
+          value={
+            formats.length > 0
+              ? `${(
+                  (formats.filter((f) => (f.status || "Active").toLowerCase() === "active").length /
+                    formats.length) *
+                  100
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Scanners"
           trend={{ value: "Cognex & Keyence camera feed", isPositive: true, text: "" }}
           icon={Zap}
@@ -167,7 +179,15 @@ export function BarcodeIntegrationPage() {
         />
         <StatCard
           title="GS1 Global Standard"
-          value="100%"
+          value={
+            formats.length > 0
+              ? `${Math.round(
+                  (formats.filter((f) => Boolean(f.format || f.standardFormat || f.encoding)).length /
+                    formats.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Certified"
           trend={{ value: "Full supply chain traceability", isPositive: true, text: "" }}
           icon={ShieldCheck}

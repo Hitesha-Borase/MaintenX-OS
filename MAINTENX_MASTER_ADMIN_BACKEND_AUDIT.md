@@ -7,7 +7,7 @@
 
 ---
 
-## Executive Summary
+## Executive Summary  
 
 MaintenX OS contains a complete multi-role frontend application and a production Fastify + Drizzle ORM + PostgreSQL backend. The tenant-level and plant-level operations (`admin`, `plant_manager`, `planner`, `operator`, `maintenance`, `quality`, etc.) interface with extensive REST APIs, WebSockets/SSE, and relational database tables.
 

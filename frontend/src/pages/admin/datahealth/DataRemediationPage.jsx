@@ -189,7 +189,7 @@ export function DataRemediationPage() {
       >
         <StatCard
           title="Overall Health Score"
-          value={`${dataHealthStats.completeness || 98.4}%`}
+          value={`${dataHealthStats.completeness || (remediationLog.length > 0 ? "100.0" : "0.0")}%`}
           unit="Quality Index"
           trend={{ value: "Master Data certified", isPositive: true, text: "" }}
           icon={HeartPulse}
@@ -197,7 +197,7 @@ export function DataRemediationPage() {
         />
         <StatCard
           title="Active Remediation Rules"
-          value="14 Rules"
+          value={`${remediationLog.length} Rules`}
           unit="Self-Healing"
           trend={{ value: "Continuous background engine", isPositive: true, text: "" }}
           icon={Wrench}
@@ -213,7 +213,15 @@ export function DataRemediationPage() {
         />
         <StatCard
           title="Engine Readiness"
-          value="100%"
+          value={
+            remediationLog.length > 0
+              ? `${Math.round(
+                  (remediationLog.filter((r) => Boolean(r.status)).length /
+                    remediationLog.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Operational"
           trend={{ value: "Auto-trigger enabled", isPositive: true, text: "" }}
           icon={ShieldCheck}

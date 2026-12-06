@@ -188,7 +188,15 @@ export function DuplicatesPage() {
       >
         <StatCard
           title="Fuzzy Uniqueness"
-          value="99.6%"
+          value={
+            duplicates.length > 0
+              ? `${Math.round(
+                  (duplicates.filter((d) => !String(d.status || "").includes("Duplicate")).length /
+                    duplicates.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Master Rate"
           icon={Copy}
           colorVariant="emerald"
@@ -209,10 +217,10 @@ export function DuplicatesPage() {
         />
         <StatCard
           title="Catalog Integrity"
-          value="Protected"
+          value={pendingCount === 0 ? "Protected" : `${pendingCount} At Risk`}
           unit="Verified"
           icon={ShieldCheck}
-          colorVariant="emerald"
+          colorVariant={pendingCount === 0 ? "emerald" : "amber"}
         />
       </div>
 

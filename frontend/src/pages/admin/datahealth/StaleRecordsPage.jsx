@@ -240,7 +240,15 @@ export function StaleRecordsPage() {
       >
         <StatCard
           title="Active Master Freshness"
-          value="98.5%"
+          value={
+            staleRecords.length > 0
+              ? `${Math.round(
+                  (staleRecords.filter((r) => (r.status || "").toLowerCase() === "archived").length /
+                    staleRecords.length) *
+                    100
+                )}%`
+              : "0%"
+          }
           unit="Active In 90d"
           icon={Clock}
           colorVariant="emerald"
@@ -261,7 +269,7 @@ export function StaleRecordsPage() {
         />
         <StatCard
           title="Active Planning Filter"
-          value="Protected"
+          value={staleCount === 0 ? "Protected" : `${staleCount} Stale`}
           unit="Zero Bloat"
           icon={ShieldCheck}
           colorVariant="emerald"

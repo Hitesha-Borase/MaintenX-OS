@@ -150,7 +150,16 @@ export function APIsIntegrationPage() {
         />
         <StatCard
           title="Max Rate Limit"
-          value="1,000"
+          value={
+            apiKeys.length > 0
+              ? Math.max(
+                  ...apiKeys.map((k) => {
+                    const num = parseInt(String(k.rateLimit || "0").replace(/[^0-9]/g, ""), 10);
+                    return Number.isNaN(num) ? 0 : num;
+                  })
+                ).toLocaleString()
+              : "0"
+          }
           unit="req / min"
           icon={Zap}
           colorVariant="cyan"
