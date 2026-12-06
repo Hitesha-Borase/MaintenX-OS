@@ -20,16 +20,19 @@ import { useApp } from "../../context/AppContext";
 
 export function PMChecklistList() {
   const navigate = useNavigate();
-  const { checklistTemplates, checklistHistory } = useCMMS();
+  const { checklistTemplates = [], addChecklistTemplate, checklistHistory = [], pmSchedules = [] } = useCMMS();
   const { addToast } = useApp();
 
   const [templates, setTemplates] = useState(checklistTemplates);
+  React.useEffect(() => {
+    setTemplates(checklistTemplates || []);
+  }, [checklistTemplates]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newTemplate, setNewTemplate] = useState({
     name: "",
-    applicableAsset: "Rotary Bottling Filler (Aseptic)",
+    applicableAsset: "All Mechanical & Packaging Assets",
     frequency: "Weekly",
-    author: "Marcus Vance",
+    author: "Maintenance Lead",
     sections: [
       {
         title: "Pneumatics & Drive Inspection",
@@ -38,34 +41,42 @@ export function PMChecklistList() {
     ]
   });
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!newTemplate.name.trim()) {
       addToast("Please provide template name.", "warning");
       return;
     }
 
-    const created = {
-      id: `CHK-00${templates.length + 1}`,
-      name: newTemplate.name,
-      applicableAsset: newTemplate.applicableAsset,
-      frequency: newTemplate.frequency,
-      version: "v1.0",
-      itemCount: 8,
-      author: newTemplate.author,
-      lastUpdated: new Date().toISOString().substring(0, 10),
-      sections: newTemplate.sections
-    };
+    const created = addChecklistTemplate
+      ? await addChecklistTemplate(newTemplate)
+      : {
+          id: `CHK-00${templates.length + 1}`,
+          name: newTemplate.name,
+          applicableAsset: newTemplate.applicableAsset,
+          frequency: newTemplate.frequency,
+          version: "v1.0",
+          author: newTemplate.author,
+          lastUpdated: new Date().toISOString().substring(0, 10),
+          sections: newTemplate.sections
+        };
 
-    setTemplates([created, ...templates]);
+    if (!addChecklistTemplate) {
+      setTemplates([created, ...templates]);
+    }
     addToast(`Template "${created.name}" created successfully!`, "success");
     setIsAddModalOpen(false);
     setNewTemplate({
       name: "",
-      applicableAsset: "Rotary Bottling Filler (Aseptic)",
+      applicableAsset: "All Mechanical & Packaging Assets",
       frequency: "Weekly",
-      author: "Marcus Vance",
-      sections: []
+      author: "Maintenance Lead",
+      sections: [
+        {
+          title: "Pneumatics & Drive Inspection",
+          items: [{ label: "Verify main air regulator is at 6.0 ± 0.2 bar", type: "NUMERICAL" }]
+        }
+      ]
     });
   };
 

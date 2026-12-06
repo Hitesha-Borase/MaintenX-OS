@@ -22,7 +22,7 @@ export function CCPChecks() {
   const [showModal, setShowModal] = useState(false);
   const [newVal, setNewVal] = useState("");
   const [selectedCcpType, setSelectedCcpType] = useState("Thermal Lethality Critical Core Temperature (CCP-1)");
-  const [batchNo, setBatchNo] = useState("BAT-MEAT-2026-01");
+  const [batchNo, setBatchNo] = useState("");
   const [operator, setOperator] = useState("Alex Morgan (Plant Manager)");
   const [selectedDetail, setSelectedDetail] = useState(null);
 
@@ -288,7 +288,9 @@ export function CCPChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Logged</span></div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>24/7 HACCP Surveillance</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "24/7 HACCP Surveillance" : "No checks logged"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -299,7 +301,9 @@ export function CCPChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#B27E33" }}>{passCount} / {totalCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>100% Thermal Efficacy</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${Math.round((passCount / totalCount) * 100)}% Within Limits` : "0% — No data"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -320,8 +324,12 @@ export function CCPChecks() {
               <Clock size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>Hourly Routine</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>24/7 Active Monitoring</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount > 0 ? "Hourly Routine" : "Not Started"}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "24/7 Active Monitoring" : "Record first CCP check"}
+          </div>
         </div>
       </div>
 

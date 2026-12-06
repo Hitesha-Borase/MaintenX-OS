@@ -23,7 +23,7 @@ import { useNavigate } from "react-router-dom";
 import maintenanceService from "../../services/maintenanceService";
 
 export function VerifiedSolutions() {
-  const { solutions = [], addVerifiedSolution, refreshSolutions, assets = [] } = useCMMS();
+  const { solutions = [], failureCodes = [], reliabilityMetrics = {}, addVerifiedSolution, refreshSolutions, assets = [] } = useCMMS();
   const { addToast } = useApp();
   const navigate = useNavigate();
 
@@ -129,25 +129,34 @@ export function VerifiedSolutions() {
         />
         <StatCard
           title="Repeat Prevention"
-          value="100%"
+          value={
+            solutions.length > 0
+              ? `${Math.max(0, Math.round(100 - Number(reliabilityMetrics?.plantOverall?.repeatFailureRate || 0)))}%`
+              : "0%"
+          }
           unit="Success"
-          trend={{ value: "Zero recurrent outages", isPositive: true, text: "" }}
+          trend={{ value: solutions.length > 0 ? "Calculated from plant repeat rate" : "Log solutions to track", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />
         <StatCard
-          title="Avg MTTR Reduction"
-          value="45 min"
-          unit="Saved"
-          trend={{ value: "Fast triage playbook", isPositive: true, text: "" }}
+          title="Avg MTTR"
+          value={reliabilityMetrics?.plantOverall?.mttrHours != null ? `${reliabilityMetrics.plantOverall.mttrHours} hrs` : "0 hrs"}
+          unit="Mean Restore"
+          trend={{ value: "Live DB average repair time", isPositive: true, text: "" }}
           icon={Sparkles}
           colorVariant="amber"
         />
         <StatCard
           title="Knowledge Coverage"
-          value="92.4%"
+          value={(() => {
+            const totalCodes = failureCodes.length;
+            if (totalCodes === 0) return solutions.length > 0 ? "100%" : "0%";
+            const coveredCodes = new Set(solutions.map((s) => s.failureCode).filter(Boolean));
+            return `${Math.min(100, Math.round((coveredCodes.size / totalCodes) * 100))}%`;
+          })()}
           unit="Covered"
-          trend={{ value: "All failure modes mapped", isPositive: true, text: "" }}
+          trend={{ value: `${new Set(solutions.map((s) => s.failureCode).filter(Boolean)).size} of ${failureCodes.length} failure modes`, isPositive: true, text: "" }}
           icon={BookOpen}
           colorVariant="emerald"
         />

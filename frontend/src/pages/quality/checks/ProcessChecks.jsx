@@ -280,7 +280,9 @@ export function ProcessChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#B27E33" }}>{okCount} / {totalCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>100% Operational</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${Math.round((okCount / totalCount) * 100)}% Operational` : "0% — No data"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -301,8 +303,12 @@ export function ProcessChecks() {
               <Clock size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>Every 30 Mins</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>Next Cycle: 14:45 CST</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount > 0 ? "Every 30 Mins" : "Idle"}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "Active Telemetry Monitoring" : "No in-process checks logged"}
+          </div>
         </div>
       </div>
 

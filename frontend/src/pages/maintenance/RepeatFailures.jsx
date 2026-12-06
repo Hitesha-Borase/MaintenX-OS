@@ -22,9 +22,19 @@ import { useApp } from "../../context/AppContext";
 import { maintenanceService } from "../../services/maintenanceService";
 
 export function RepeatFailures() {
-  const { repeatFailures = [] } = useCMMS();
+  const { repeatFailures = [], reliabilityMetrics = {}, solutions = [] } = useCMMS();
   const { addToast } = useApp();
   const navigate = useNavigate();
+  const [rcaCount, setRcaCount] = React.useState(0);
+
+  React.useEffect(() => {
+    maintenanceService.getRCAInvestigations()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res?.data || []);
+        setRcaCount(list.length);
+      })
+      .catch(() => {});
+  }, []);
 
   const getDowntime = (r) => r.totalDowntimeHours ?? r.cumulativeDowntimeHours ?? 0;
   const getCost = (r) => r.cumulativeCostUSD ?? r.totalFinancialLossUSD ?? 0;
@@ -34,6 +44,11 @@ export function RepeatFailures() {
 
   const totalDowntime = repeatFailures.reduce((sum, r) => sum + getDowntime(r), 0);
   const totalCost = repeatFailures.reduce((sum, r) => sum + getCost(r), 0);
+  const repeatRate = reliabilityMetrics?.plantOverall?.repeatFailureRate ?? 0;
+  const topWorst = [...repeatFailures].sort((a, b) => getDowntime(b) - getDowntime(a)).slice(0, 2).map((r) => r.assetId).join(" & ");
+  const capaPct = repeatFailures.length > 0
+    ? Math.min(100, Math.round(((solutions.length + rcaCount) / Math.max(repeatFailures.length, 1)) * 100))
+    : (solutions.length > 0 ? 100 : 0);
 
   const handleOpenRCA = async () => {
     try {
@@ -91,33 +106,33 @@ export function RepeatFailures() {
       >
         <StatCard
           title="Repeat Breakdown Rate"
-          value="14.8%"
+          value={`${repeatRate}%`}
           unit="of outages"
-          trend={{ value: "3 Chronic Modes", isPositive: false, text: "action required" }}
+          trend={{ value: `${repeatFailures.length} Chronic Modes`, isPositive: repeatFailures.length === 0, text: repeatFailures.length > 0 ? "action required" : "clean" }}
           icon={AlertTriangle}
           colorVariant="rose"
         />
         <StatCard
           title="Cumulative Downtime"
-          value={`${totalDowntime > 0 ? totalDowntime.toFixed(1) : '30.5'} hrs`}
+          value={`${totalDowntime.toFixed(1)} hrs`}
           unit="Lost Uptime"
-          trend={{ value: "HT-105 & FM-001 highest loss", isPositive: false, text: "" }}
+          trend={{ value: topWorst ? `${topWorst} highest loss` : "Zero chronic losses", isPositive: totalDowntime === 0, text: "" }}
           icon={Clock}
           colorVariant="amber"
         />
         <StatCard
           title="Repeat Cost Impact"
-          value={`$${(totalCost > 0 ? totalCost : 46800).toLocaleString()}`}
+          value={`$${totalCost.toLocaleString()}`}
           unit="USD"
-          trend={{ value: "Target: Q3 Elimination", isPositive: true, text: "" }}
+          trend={{ value: repeatFailures.length > 0 ? "Target: Elimination via RCA" : "No recurring losses", isPositive: totalCost === 0, text: "" }}
           icon={DollarSign}
           colorVariant="rose"
         />
         <StatCard
           title="CAPA Execution"
-          value="85.7%"
-          unit="Completed"
-          trend={{ value: "6 Solutions verified", isPositive: true, text: "" }}
+          value={`${capaPct}%`}
+          unit="Covered"
+          trend={{ value: `${solutions.length} Solutions verified`, isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />

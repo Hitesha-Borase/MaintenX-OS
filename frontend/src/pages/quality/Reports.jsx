@@ -152,7 +152,9 @@ export function Reports() {
           </div>
           <div>
             <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Automated Schedules</div>
-            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>Daily & Monthly</div>
+            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
+              {reports.length > 0 ? "Daily & Monthly" : "None"}
+            </div>
           </div>
         </Card>
 
@@ -162,7 +164,9 @@ export function Reports() {
           </div>
           <div>
             <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Compliance Status</div>
-            <div style={{ fontSize: "22px", fontWeight: 800, color: "#2B1D11" }}>100% READY</div>
+            <div style={{ fontSize: "22px", fontWeight: 800, color: "#2B1D11" }}>
+              {reports.length > 0 ? "100% READY" : "No Reports"}
+            </div>
           </div>
         </Card>
 

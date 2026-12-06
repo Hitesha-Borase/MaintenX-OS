@@ -15,26 +15,26 @@ export function ReleaseReview() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const releaseId = location.state?.releaseId || "REL-201";
-  const releaseBatch = location.state?.batch || "BAT-2026-0889";
+  const releaseId = location.state?.releaseId || "";
+  const releaseBatch = location.state?.batch || "";
   const itemData = location.state?.item || {};
 
   const [status, setStatus] = useState("PENDING");
   const [showSignModal, setShowSignModal] = useState(false);
-  const [signaturePin, setSignaturePin] = useState("1234");
-  const [comments, setComments] = useState("Verified 100% compliant with finished goods specification.");
+  const [signaturePin, setSignaturePin] = useState("");
+  const [comments, setComments] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [batchInfo, setBatchInfo] = useState({
-    id: releaseBatch,
-    recipe: itemData.sku || "Finished Product SKU",
-    line: itemData.line || "Line 1 (Main Production Line)",
-    ccpTemp: itemData.ccp || "PASSED (100%)",
-    brix: "Standard (OK)",
-    allergen: itemData.allergen || "Allergen Clear (0 ppm)",
-    preOp: "PASSED (100% Clean)",
-    deviations: "No Open Critical Deviations"
+    id: releaseBatch || "None Selected",
+    recipe: itemData.sku || "—",
+    line: itemData.line || "—",
+    ccpTemp: itemData.ccp || "—",
+    brix: "—",
+    allergen: itemData.allergen || "—",
+    preOp: "—",
+    deviations: "—"
   });
 
   useEffect(() => {

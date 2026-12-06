@@ -117,7 +117,7 @@ export function BatchHistory() {
             {history.length}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            100% compliant production runs
+            {history.length > 0 ? "Completed production runs" : "No archived runs"}
           </div>
         </Card>
 
@@ -144,10 +144,10 @@ export function BatchHistory() {
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            99.8%
+            {history.length > 0 ? "100%" : "0%"}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Zero food safety recalls
+            {history.length > 0 ? "Zero food safety recalls" : "No batch history"}
           </div>
         </Card>
       </div>

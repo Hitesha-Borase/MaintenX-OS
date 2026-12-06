@@ -38,19 +38,24 @@ export function Staging() {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [qaFilter, setQaFilter] = useState("ALL");
   const [backendStagingData, setBackendStagingData] = useState(null);
+  const [backendBins, setBackendBins] = useState([]);
 
-  // Sync Inbound Staging data from backend API on mount
-  React.useEffect(() => {
-    let isMounted = true;
+  const refreshStaging = () => {
     warehouseService.getStagingLocations().then((res) => {
       const data = res?.data || res;
-      if (isMounted && data) {
-        setBackendStagingData(data);
-      }
+      if (data) setBackendStagingData(data);
     }).catch((err) => {
       console.warn("Backend staging fetch fallback:", err.message);
     });
-    return () => { isMounted = false; };
+    warehouseService.getBinsLocations().then((res) => {
+      const data = res?.data || res;
+      if (Array.isArray(data?.bins)) setBackendBins(data.bins);
+    }).catch(() => null);
+  };
+
+  // Sync Inbound Staging data from backend API on mount
+  React.useEffect(() => {
+    refreshStaging();
   }, []);
 
   // Track verified scans per lot
@@ -62,14 +67,19 @@ export function Staging() {
   const [quickPutAwayLot, setQuickPutAwayLot] = useState(null);
   const [selectedQuickBin, setSelectedQuickBin] = useState("");
 
-  // Filter lots that are staged for inbound put-away
-  const stagedLots = lots.filter(lot => lot.status === "STAGED");
+  // Merge DB unbinned staged lots with local InventoryContext staged lots (deduped by lotNumber)
+  const stagedLots = React.useMemo(() => {
+    const dbList = Array.isArray(backendStagingData?.stagedLots) ? backendStagingData.stagedLots : [];
+    const ctxList = (lots || []).filter(lot => lot.status === "STAGED");
+    const seen = new Set(dbList.map(l => l.lotNumber));
+    return [...dbList, ...ctxList.filter(l => !seen.has(l.lotNumber))];
+  }, [backendStagingData, lots]);
 
   // Filtered staged lots
   const filteredLots = stagedLots.filter(lot => {
     const matchesSearch = 
-      lot.materialName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      lot.lotNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (lot.materialName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (lot.lotNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       (lot.supplier && lot.supplier.toLowerCase().includes(searchTerm.toLowerCase())) ||
       (lot.poNumber && lot.poNumber.toLowerCase().includes(searchTerm.toLowerCase()));
 
@@ -78,10 +88,11 @@ export function Staging() {
       (categoryFilter === "RAW" && lot.category === "Raw Material") ||
       (categoryFilter === "PKG" && lot.category === "Packaging");
 
+    const qaLower = (lot.qaStatus || "").toLowerCase();
     const matchesQA = 
       qaFilter === "ALL" ||
-      (qaFilter === "RELEASED" && lot.qaStatus.toLowerCase().includes("approved")) ||
-      (qaFilter === "HOLD" && (lot.qaStatus.toLowerCase().includes("quarantine") || lot.qaStatus.toLowerCase().includes("hold")));
+      (qaFilter === "RELEASED" && (qaLower.includes("approved") || qaLower.includes("released"))) ||
+      (qaFilter === "HOLD" && (qaLower.includes("quarantine") || qaLower.includes("hold")));
 
     return matchesSearch && matchesCategory && matchesQA;
   });
@@ -125,28 +136,38 @@ export function Staging() {
 
   const handleConfirmQuickPutAway = async () => {
     if (!quickPutAwayLot) return;
-    const targetBin = selectedQuickBin || quickPutAwayLot.recommendedBin || "Cold Storage Zone A - Rack R04-B2";
+    const firstDbBin = backendBins?.[0]?.binCode;
+    const targetBin = selectedQuickBin || quickPutAwayLot.recommendedBin || firstDbBin || "A-01-01";
     try {
-      await warehouseService.completePutAway({
+      const res = await warehouseService.completePutAway({
         lotNumber: quickPutAwayLot.lotNumber,
         destinationBin: targetBin,
-        operator: "Carlos Mendez"
-      }).catch(err => console.warn("completePutAway offline:", err.message));
+        operator: "Warehouse Operator"
+      });
+      transferLotLocation(quickPutAwayLot.lotNumber, targetBin);
+      refreshStaging();
+      addToast(res?.message || `Put-Away Complete! Lot ${quickPutAwayLot.lotNumber} transferred to ${targetBin}.`, "success");
+      setQuickPutAwayLot(null);
     } catch (e) {
-      console.warn("Putaway API err:", e);
+      addToast(e?.response?.data?.message || e.message || "Put-Away failed in database.", "error");
     }
-    transferLotLocation(quickPutAwayLot.lotNumber, targetBin);
-    addToast(`Put-Away Complete! Lot ${quickPutAwayLot.lotNumber} transferred to ${targetBin}.`, "success");
-    setQuickPutAwayLot(null);
   };
 
-  // Bin list options grouped by storage zone
-  const availableBins = [
-    { zone: "Cold Storage Zone A (+4°C)", bins: ["Cold Storage Zone A - Rack R04-B2", "Cold Storage Zone A - Rack R02-A1", "Cold Storage Zone A - Rack R06-C3"] },
-    { zone: "Ambient Raw Storage Bay 2 (21°C)", bins: ["Ambient Storage Bay 2 - Bin G-12", "Ambient Storage Bay 2 - Bin TOTE-03", "Ambient Storage Bay 2 - Rack B-04"] },
-    { zone: "Packaging High-Bay 3 (Ambient Dry)", bins: ["Packaging High-Bay 3 - Racks P01-P06", "Packaging High-Bay 3 - Rack P04-A1", "Packaging High-Bay 3 - Rack P08-C2"] },
-    { zone: "Specialty Flavor & Ingredient Vault", bins: ["Specialty Vault - Rack FV-01-B2", "Specialty Vault - Bin S-09"] }
-  ];
+  // Bin list options dynamically grouped from PostgreSQL location_bins
+  const availableBins = React.useMemo(() => {
+    if (backendBins && backendBins.length > 0) {
+      const zoneMap = {};
+      backendBins.forEach((b) => {
+        const z = b.zone || "General Storage";
+        if (!zoneMap[z]) zoneMap[z] = [];
+        zoneMap[z].push(b.binCode);
+      });
+      return Object.entries(zoneMap).map(([zone, bins]) => ({ zone, bins }));
+    }
+    return [
+      { zone: "General Storage", bins: ["A-01-01"] }
+    ];
+  }, [backendBins]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "100%", fontFamily: "var(--font-sans, system-ui, sans-serif)" }}>

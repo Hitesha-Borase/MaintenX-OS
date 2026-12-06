@@ -490,6 +490,27 @@ export function MasterDataProvider({ children }) {
       window.dispatchEvent(new CustomEvent("maintenx:asset_updated", { detail: assets }));
     }
   }, [assets]);
+
+  useEffect(() => {
+    const handleCmmsAssetSync = (e) => {
+      const incoming = e?.detail;
+      if (Array.isArray(incoming)) {
+        setAssets((prev) => {
+          const prevStr = JSON.stringify(prev.map((a) => a.assetCode || a.id));
+          const nextStr = JSON.stringify(incoming.map((a) => a.assetCode || a.id));
+          if (prevStr === nextStr && prev.length === incoming.length) {
+            return prev.map((oldA) => {
+              const matched = incoming.find((n) => (n.assetCode || n.id) === (oldA.assetCode || oldA.id));
+              return matched ? { ...oldA, ...matched } : oldA;
+            });
+          }
+          return incoming;
+        });
+      }
+    };
+    window.addEventListener("maintenx:cmms_asset_updated", handleCmmsAssetSync);
+    return () => window.removeEventListener("maintenx:cmms_asset_updated", handleCmmsAssetSync);
+  }, []);
   useEffect(() => { localStorage.setItem("mx_master_employees", JSON.stringify(employees)); }, [employees]);
   useEffect(() => { localStorage.setItem("mx_master_training", JSON.stringify(trainingRecords)); }, [trainingRecords]);
   useEffect(() => { localStorage.setItem("mx_master_quality_specs", JSON.stringify(qualitySpecs)); }, [qualitySpecs]);

@@ -53,27 +53,21 @@ export function MaintenanceDashboard() {
     pmSchedules = [],
     spareParts = [],
     calibrations = [],
-    iotTelemetry = { vibration: 1.8, temperature: 48.5, pressure: 5.2, rpm: 1250, status: "Normal", lastUpdated: "Just now" },
+    iotTelemetry = { vibration: 0, temperature: 0, pressure: 0, rpm: 0, status: "Offline", lastUpdated: "—" },
     isLiveTelemetryStreaming = true,
     setIsLiveTelemetryStreaming,
-    reliabilityMetrics = {
-      plantOverall: { pmComplianceRate: 98.4, mtbfHours: 412, mttrHours: 1.8 },
-      monthlyTrend: [
-        { month: "Jan", mtbf: 320 },
-        { month: "Feb", mtbf: 345 },
-        { month: "Mar", mtbf: 370 },
-        { month: "Apr", mtbf: 388 },
-        { month: "May", mtbf: 405 },
-        { month: "Jun", mtbf: 412 }
-      ]
-    }
+    reliabilityMetrics = {},
+    refreshReliability
   } = useCMMS();
 
-  // Fetch CMMS Dashboard Telemetry on mount
+  // Fetch CMMS Dashboard Telemetry & Reliability on mount
   useEffect(() => {
     dashboardService.getCommandCenterOverview()
       .catch(err => console.warn("[MaintenanceDashboard] Telemetry fetch warning:", err.message));
-  }, []);
+    if (refreshReliability) {
+      refreshReliability().catch(() => {});
+    }
+  }, [refreshReliability]);
 
   const handleToggleIoT = async () => {
     try {
@@ -84,12 +78,18 @@ export function MaintenanceDashboard() {
   };
 
   // Metrics calculations
-  const onlineCount = assets.filter((a) => a.status === "Operational").length;
-  const offlineCount = assets.filter((a) => a.status === "Breakdown" || a.status === "Out of Service").length;
-  const degradedCount = assets.filter((a) => a.status === "Degraded").length;
+  const onlineCount = assets.filter((a) => (a.status || "").toLowerCase() === "operational" || (a.status || "").toLowerCase() === "running").length;
+  const offlineCount = assets.filter((a) => {
+    const s = (a.status || "").toLowerCase();
+    return s === "breakdown" || s === "out of service" || s === "down";
+  }).length;
+  const degradedCount = assets.filter((a) => (a.status || "").toLowerCase() === "degraded").length;
 
-  const activeWOs = workOrders.filter((w) => w.status !== "Closed" && w.status !== "Completed");
-  const criticalWOs = workOrders.filter((w) => w.priority?.includes("P1"));
+  const activeWOs = workOrders.filter((w) => {
+    const s = (w.status || "").toLowerCase();
+    return s !== "closed" && s !== "completed" && s !== "verified";
+  });
+  const criticalWOs = activeWOs.filter((w) => w.priority?.includes("P1"));
 
   const pmDueCount = pmSchedules.filter((p) => p.status === "Due Today" || p.status === "Upcoming").length;
   const pmOverdueCount = pmSchedules.filter((p) => p.status === "Overdue").length;
@@ -220,7 +220,7 @@ export function MaintenanceDashboard() {
             />
             <div>
               <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-                Active IoT Stream: High-Speed Rotary Filler 12-Head (FM-001)
+                Active IoT Stream: {assets.find((a) => a.assetCode === iotTelemetry?.assetCode || a.id === iotTelemetry?.assetId)?.name || assets[0]?.name || "Live Plant Machine"} ({iotTelemetry?.assetCode || assets[0]?.id || "STREAM"})
               </span>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", marginLeft: "8px" }}>
                 Updated: {iotTelemetry.lastUpdated}
@@ -407,7 +407,7 @@ export function MaintenanceDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {workOrders.slice(0, 5).map((wo) => {
+                {activeWOs.slice(0, 5).map((wo) => {
                   const isP1 = wo.priority?.includes("P1");
                   const isP2 = wo.priority?.includes("P2");
 

@@ -111,6 +111,7 @@ export function CMMSProvider({ children }) {
 
   // 10. Machine / IoT Live Simulation & Streaming
   const [isLiveTelemetryStreaming, setIsLiveTelemetryStreaming] = useState(true);
+  const [telemetryByAsset, setTelemetryByAsset] = useState({});
   const [iotTelemetry, setIotTelemetry] = useState({
     vibration: isTenantActive ? 0 : 2.1,
     temperature: isTenantActive ? 0 : 62.4,
@@ -126,32 +127,41 @@ export function CMMSProvider({ children }) {
   useEffect(() => {
     if (!isLiveTelemetryStreaming) return;
 
+    const toPacketState = (d) => ({
+      assetCode: d.assetCode || d.assetId || null,
+      assetId: d.assetId || d.assetCode || null,
+      vibration: d.vibration != null ? Number(d.vibration) : null,
+      temperature: d.temperature != null ? Number(d.temperature) : null,
+      pressure: d.pressure != null ? Number(d.pressure) : null,
+      rpm: d.rpm != null ? Number(d.rpm) : null,
+      powerKW: d.powerKw != null ? Number(d.powerKw) : null,
+      flowRate: d.flowRate != null ? Number(d.flowRate) : null,
+      status: d.status || "Normal",
+      lastUpdated: new Date(d.timestamp || Date.now()).toLocaleTimeString()
+    });
+
     const unsubscribe = iotService.connectLiveStream(
       (packet) => {
         if (packet.type === "TELEMETRY_UPDATE" && packet.data) {
-          const d = packet.data;
-          setIotTelemetry({
-            vibration: Number(d.vibration) || 2.1,
-            temperature: Number(d.temperature) || 62.4,
-            pressure: Number(d.pressure) || 6.2,
-            rpm: Number(d.rpm) || 1200,
-            powerKW: Number(d.powerKw) || 45.2,
-            flowRate: Number(d.flowRate) || 9400,
-            status: d.status || "Normal",
-            lastUpdated: new Date(d.timestamp || Date.now()).toLocaleTimeString()
-          });
+          const mapped = toPacketState(packet.data);
+          setIotTelemetry(mapped);
+          if (mapped.assetCode || mapped.assetId) {
+            setTelemetryByAsset((prev) => {
+              const next = { ...prev };
+              if (mapped.assetCode) next[mapped.assetCode] = mapped;
+              if (mapped.assetId) next[mapped.assetId] = mapped;
+              return next;
+            });
+          }
         } else if (packet.type === "SNAPSHOT" && Array.isArray(packet.data) && packet.data.length > 0) {
-          const d = packet.data[0];
-          setIotTelemetry({
-            vibration: Number(d.vibration) || 2.1,
-            temperature: Number(d.temperature) || 62.4,
-            pressure: Number(d.pressure) || 6.2,
-            rpm: Number(d.rpm) || 1200,
-            powerKW: Number(d.powerKw) || 45.2,
-            flowRate: Number(d.flowRate) || 9400,
-            status: d.status || "Normal",
-            lastUpdated: new Date(d.timestamp || Date.now()).toLocaleTimeString()
+          const mapUpdates = {};
+          packet.data.forEach((item) => {
+            const mapped = toPacketState(item);
+            if (mapped.assetCode) mapUpdates[mapped.assetCode] = mapped;
+            if (mapped.assetId) mapUpdates[mapped.assetId] = mapped;
           });
+          setTelemetryByAsset((prev) => ({ ...prev, ...mapUpdates }));
+          setIotTelemetry(toPacketState(packet.data[0]));
         }
       },
       () => {}
@@ -247,9 +257,11 @@ export function CMMSProvider({ children }) {
         dueDate: wo.scheduledDate ? new Date(wo.scheduledDate).toISOString().substring(0, 10) : (wo.dueDate || "2026-09-12"),
         estimatedHours: wo.estimatedHours ? parseFloat(wo.estimatedHours) : 2.0,
         actualHours: wo.actualHours != null && wo.actualHours !== "" ? parseFloat(wo.actualHours) : 0,
-        resolution: wo.completedAt ? "Work completed & verified" : (wo.resolution || null),
+        resolution: wo.resolution || (wo.completedAt ? "Work completed & verified" : null),
         comments: wo.comments || [],
         partsRequired: wo.partsRequired || [],
+        partsCost: wo.partsCost ?? 0,
+        partsUsed: wo.partsUsed || "",
         toolsRequired: wo.toolsRequired || []
       };
     });
@@ -376,7 +388,7 @@ export function CMMSProvider({ children }) {
   useEffect(() => {
     async function syncCMMSBackend() {
       try {
-        const [remoteWOs, remotePMs, remoteSpares, remoteAssets, remoteBreakdowns, remoteReliability, remoteCalibrations, remoteSolutions, remoteNotifs, remoteProf] = await Promise.allSettled([
+        const [remoteWOs, remotePMs, remoteSpares, remoteAssets, remoteBreakdowns, remoteReliability, remoteCalibrations, remoteSolutions, remoteNotifs, remoteProf, remoteTemplates, remoteFailureCodes] = await Promise.allSettled([
           maintenanceService.getWorkOrders(),
           maintenanceService.getPMSchedules(),
           maintenanceService.getSpareParts(),
@@ -387,6 +399,8 @@ export function CMMSProvider({ children }) {
           maintenanceService.getTroubleshooting(),
           maintenanceService.getNotifications(),
           maintenanceService.getProfile(),
+          maintenanceService.getPMChecklistTemplates(),
+          maintenanceService.getFailureCodes(),
         ]);
 
         if (remoteWOs.status === "fulfilled") {
@@ -415,20 +429,34 @@ export function CMMSProvider({ children }) {
           const raw = remoteAssets.value?.data || remoteAssets.value || [];
           if (Array.isArray(raw)) {
             const mapped = raw.map((a) => ({
+              ...a,
               id: a.assetCode || a.assetId || a.id,
+              assetCode: a.assetCode || a.assetId || a.id,
               name: a.name,
               department: a.department || a.lineName || a.type || "General",
               line: a.lineName || a.line || "Line 1",
               status: a.status || "Operational",
               health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
-              vibration: a.vibration !== undefined ? Number(a.vibration) : 1.5,
-              temperature: a.temperature !== undefined ? Number(a.temperature) : 48,
+              vibration: a.vibration !== undefined && a.vibration !== null ? Number(a.vibration) : null,
+              temperature: a.temperature !== undefined && a.temperature !== null ? Number(a.temperature) : null,
               _raw: a,
             }));
             setAssets(mapped);
             if (!isTenantActive) {
               localStorage.setItem("flowstate_assets", JSON.stringify(mapped));
             }
+          }
+        }
+        if (remoteTemplates.status === "fulfilled") {
+          const list = Array.isArray(remoteTemplates.value) ? remoteTemplates.value : (remoteTemplates.value?.data || []);
+          if (Array.isArray(list) && list.length > 0) {
+            setChecklistTemplates(list);
+          }
+        }
+        if (remoteFailureCodes.status === "fulfilled") {
+          const list = Array.isArray(remoteFailureCodes.value) ? remoteFailureCodes.value : (remoteFailureCodes.value?.data || []);
+          if (Array.isArray(list)) {
+            setFailureCodes(list);
           }
         }
         if (remoteBreakdowns.status === "fulfilled") {
@@ -481,22 +509,28 @@ export function CMMSProvider({ children }) {
 
   // Real-time synchronization with MasterDataContext asset changes
   useEffect(() => {
+    const normalizeIncoming = (incoming) =>
+      incoming.map((a) => ({
+        ...a,
+        id: a.assetCode || a.assetId || a.id,
+        assetCode: a.assetCode || a.assetId || a.id,
+        dbId: a.dbId || (typeof a.id === "string" && a.id.includes("-") && a.id.length === 36 ? a.id : undefined),
+        name: a.name,
+        type: a.type || a.model || "",
+        department: a.department || a.lineName || a.type || "General",
+        plant: a.plant || a.plantName || "",
+        line: a.lineName || a.line || "Line 1",
+        status: a.status || "Operational",
+        health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
+        vibration: a.vibration !== undefined && a.vibration !== null ? Number(a.vibration) : null,
+        temperature: a.temperature !== undefined && a.temperature !== null ? Number(a.temperature) : null,
+        _raw: a,
+      }));
+
     const handleSyncAssets = (e) => {
       const incoming = e?.detail;
       if (Array.isArray(incoming) && incoming.length > 0) {
-        setAssets(
-          incoming.map((a) => ({
-            id: a.assetId || a.assetCode || a.id,
-            name: a.name,
-            department: a.department || a.lineName || a.type || "General",
-            line: a.lineName || a.line || "Line 1",
-            status: a.status || "Operational",
-            health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
-            vibration: a.vibration !== undefined ? Number(a.vibration) : 1.5,
-            temperature: a.temperature !== undefined ? Number(a.temperature) : 48,
-            _raw: a,
-          }))
-        );
+        setAssets(normalizeIncoming(incoming));
         return;
       }
       const saved = localStorage.getItem("mx_master_assets");
@@ -504,19 +538,7 @@ export function CMMSProvider({ children }) {
         try {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            setAssets(
-              parsed.map((a) => ({
-                id: a.assetId || a.assetCode || a.id,
-                name: a.name,
-                department: a.department || a.lineName || a.type || "General",
-                line: a.lineName || a.line || "Line 1",
-                status: a.status || "Operational",
-                health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
-                vibration: a.vibration !== undefined ? Number(a.vibration) : 1.5,
-                temperature: a.temperature !== undefined ? Number(a.temperature) : 48,
-                _raw: a,
-              }))
-            );
+            setAssets(normalizeIncoming(parsed));
           }
         } catch (_) {}
       }
@@ -715,9 +737,9 @@ export function CMMSProvider({ children }) {
     }
   }, [userProfile, isTenantActive]);
 
-  // Real-time IoT simulation heartbeat
+  // Real-time IoT demo simulation heartbeat (only in non-tenant demo mode)
   useEffect(() => {
-    if (!isLiveTelemetryStreaming || !assets || assets.length === 0) return;
+    if (isTenantActive || !isLiveTelemetryStreaming || !assets || assets.length === 0) return;
     const interval = setInterval(() => {
       setIotTelemetry((prev) => {
         const vibDelta = (Math.random() - 0.5) * 0.15;
@@ -755,7 +777,13 @@ export function CMMSProvider({ children }) {
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [isLiveTelemetryStreaming, assets?.length]);
+  }, [isTenantActive, isLiveTelemetryStreaming, assets?.length]);
+
+  const emitCmmsAssetSync = (nextAssets) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("maintenx:cmms_asset_updated", { detail: nextAssets }));
+    }
+  };
 
   // Asset Actions
   const addAsset = async (newAsset) => {
@@ -768,12 +796,16 @@ export function CMMSProvider({ children }) {
       installedDate: newAsset.installedDate || new Date().toISOString().substring(0, 10),
       openWorkOrders: 0,
       recentFailuresCount: 0,
-      runtimeHours: newAsset.runtimeHours || 0,
-      temperature: newAsset.temperature || 55.0,
-      vibration: newAsset.vibration || 1.5,
-      pressure: newAsset.pressure || 6.0
+      runtimeHours: newAsset.runtimeHours ?? 0,
+      temperature: newAsset.temperature ?? null,
+      vibration: newAsset.vibration ?? null,
+      pressure: newAsset.pressure ?? null
     };
-    setAssets((prev) => [assetWithMeta, ...prev]);
+    setAssets((prev) => {
+      const next = [assetWithMeta, ...prev];
+      emitCmmsAssetSync(next);
+      return next;
+    });
 
     try {
       const res = await masterDataService.createAsset({
@@ -789,12 +821,24 @@ export function CMMSProvider({ children }) {
         health: assetWithMeta.health,
         manufacturer: assetWithMeta.manufacturer,
         model: assetWithMeta.model,
+        serialNumber: assetWithMeta.serialNumber,
+        nameplatePower: assetWithMeta.nameplatePower,
+        ratedSpeed: assetWithMeta.ratedSpeed,
+        warrantyExpiry: assetWithMeta.warrantyExpiry,
+        operatingHours: assetWithMeta.operatingHours ?? assetWithMeta.runtimeHours,
+        commissionDate: assetWithMeta.commissionDate || assetWithMeta.installedDate,
         installedDate: assetWithMeta.installedDate,
         mtbf: assetWithMeta.mtbf,
         mttr: assetWithMeta.mttr,
       });
       if (res?.data) {
-        setAssets((prev) => prev.map((a) => (a.id === assetWithMeta.id ? { ...a, ...res.data } : a)));
+        const merged = { ...assetWithMeta, ...res.data };
+        setAssets((prev) => {
+          const next = prev.map((a) => (a.id === assetWithMeta.id ? merged : a));
+          emitCmmsAssetSync(next);
+          return next;
+        });
+        return merged;
       }
     } catch (err) {
       console.warn("masterDataService.createAsset error:", err.message);
@@ -803,8 +847,8 @@ export function CMMSProvider({ children }) {
   };
 
   const updateAssetStatus = async (assetId, newStatus, healthChange = 0) => {
-    setAssets((prev) =>
-      prev.map((asset) => {
+    setAssets((prev) => {
+      const next = prev.map((asset) => {
         if (asset.id === assetId || asset.dbId === assetId) {
           const updated = {
             ...asset,
@@ -819,8 +863,10 @@ export function CMMSProvider({ children }) {
           return updated;
         }
         return asset;
-      })
-    );
+      });
+      emitCmmsAssetSync(next);
+      return next;
+    });
     try {
       await masterDataService.updateAsset(assetId, { status: newStatus, healthChange });
     } catch {
@@ -832,8 +878,8 @@ export function CMMSProvider({ children }) {
     try {
       const res = await masterDataService.updateAsset(assetId, updatedFields);
       const serverAsset = res?.data || res;
-      setAssets((prev) =>
-        prev.map((asset) => {
+      setAssets((prev) => {
+        const next = prev.map((asset) => {
           if (asset.id === assetId || asset.dbId === assetId || asset.assetCode === assetId) {
             return {
               ...asset,
@@ -844,13 +890,15 @@ export function CMMSProvider({ children }) {
             };
           }
           return asset;
-        })
-      );
+        });
+        emitCmmsAssetSync(next);
+        return next;
+      });
       return serverAsset;
     } catch (err) {
       console.warn("masterDataService.updateAsset error:", err.message);
-      setAssets((prev) =>
-        prev.map((asset) => {
+      setAssets((prev) => {
+        const next = prev.map((asset) => {
           if (asset.id === assetId || asset.dbId === assetId || asset.assetCode === assetId) {
             return {
               ...asset,
@@ -860,13 +908,19 @@ export function CMMSProvider({ children }) {
             };
           }
           return asset;
-        })
-      );
+        });
+        emitCmmsAssetSync(next);
+        return next;
+      });
     }
   };
 
   const deleteAsset = async (assetId) => {
-    setAssets((prev) => prev.filter((asset) => asset.id !== assetId && asset.dbId !== assetId));
+    setAssets((prev) => {
+      const next = prev.filter((asset) => asset.id !== assetId && asset.dbId !== assetId);
+      emitCmmsAssetSync(next);
+      return next;
+    });
     try {
       await masterDataService.deleteAsset(assetId);
     } catch (err) {
@@ -1027,10 +1081,10 @@ export function CMMSProvider({ children }) {
     maintenanceService.updateWorkOrderStatus(woId, "IN_PROGRESS").catch(err => console.warn("maintenanceService.startWorkOrder:", err.message));
   };
 
-  const completeWorkOrder = (woId, closureDetails = {}) => {
+  const completeWorkOrder = async (woId, closureDetails = {}) => {
     setWorkOrders((prev) =>
       prev.map((wo) => {
-        if (wo.id === woId) {
+        if (wo.id === woId || wo.dbId === woId || wo.woNumber === woId) {
           const endTime = new Date().toISOString().replace("T", " ").substring(0, 16);
           let durationMinutes = 0;
           if (wo.actualStartTime) {
@@ -1049,28 +1103,44 @@ export function CMMSProvider({ children }) {
         return wo;
       })
     );
-    maintenanceService.updateWorkOrderStatus(woId, "COMPLETED").catch(err => console.warn("maintenanceService.completeWorkOrder:", err.message));
+    try {
+      const targetStatus = closureDetails.status === "Closed" || closureDetails.status === "Verified" ? "CLOSED" : "COMPLETED";
+      await maintenanceService.updateWorkOrder(woId, {
+        status: targetStatus,
+        ...(closureDetails.actualHours !== undefined ? { actualHours: closureDetails.actualHours } : {}),
+        ...(closureDetails.resolution ? { resolution: closureDetails.resolution } : {}),
+        ...(closureDetails.repairAction ? { repairAction: closureDetails.repairAction } : {}),
+      });
+      refreshWorkOrders();
+    } catch (err) {
+      console.warn("maintenanceService.completeWorkOrder:", err.message);
+      maintenanceService.updateWorkOrderStatus(woId, "COMPLETED").catch(() => {});
+    }
   };
 
-  const addWorkOrderComment = (woId, text) => {
+  const addWorkOrderComment = async (woId, text) => {
+    const authorName = userProfile?.name || "Maintenance Technician";
+    const commentObj = {
+      user: authorName,
+      time: new Date().toISOString().replace("T", " ").substring(0, 16),
+      text
+    };
     setWorkOrders((prev) =>
       prev.map((wo) => {
-        if (wo.id === woId) {
+        if (wo.id === woId || wo.dbId === woId || wo.woNumber === woId) {
           return {
             ...wo,
-            comments: [
-              ...(wo.comments || []),
-              {
-                user: userProfile?.name || "Marcus Vance",
-                time: new Date().toISOString().replace("T", " ").substring(0, 16),
-                text
-              }
-            ]
+            comments: [...(wo.comments || []), commentObj]
           };
         }
         return wo;
       })
     );
+    try {
+      await maintenanceService.addWorkOrderComment(woId, { user: authorName, text });
+    } catch (err) {
+      console.warn("maintenanceService.addWorkOrderComment:", err.message);
+    }
   };
 
   // PM Actions
@@ -1224,14 +1294,31 @@ export function CMMSProvider({ children }) {
         if (s.assetId === executionResult.assetId) {
           return {
             ...s,
-            status: "Upcoming",
+            status: executionResult.status || "Completed",
             lastCompleted: new Date().toISOString().replace("T", " ").substring(0, 16)
           };
         }
         return s;
       })
     );
+    refreshReliability?.();
     return newRecord;
+  };
+
+  const addChecklistTemplate = async (templateData) => {
+    try {
+      const res = await maintenanceService.createPMChecklistTemplate(templateData);
+      const created = res?.data || res;
+      if (created && created.id) {
+        setChecklistTemplates((prev) => [created, ...prev]);
+        return created;
+      }
+    } catch (err) {
+      console.warn("createPMChecklistTemplate error:", err.message);
+    }
+    const localTpl = { ...templateData, id: `CHK-${Date.now().toString().slice(-4)}` };
+    setChecklistTemplates((prev) => [localTpl, ...prev]);
+    return localTpl;
   };
 
   const handleFailedPMCheck = ({ assetId, checklistName, checkItemLabel, actualValue, limitText, severity = "Critical", originalWoId }) => {
@@ -1498,6 +1585,9 @@ export function CMMSProvider({ children }) {
       if (refreshSpareParts) {
         await refreshSpareParts();
       }
+      if (workOrderId) {
+        await refreshWorkOrders();
+      }
     } catch (e) {
       console.warn("Could not record spare part issuance in backend DB:", e.message);
     }
@@ -1608,8 +1698,20 @@ export function CMMSProvider({ children }) {
   };
 
   // Failure Codes Actions
-  const addFailureCode = (newCode) => {
-    setFailureCodes((prev) => [newCode, ...prev]);
+  const addFailureCode = async (newCode) => {
+    try {
+      const res = await maintenanceService.createFailureCode(newCode);
+      const created = res?.data || res;
+      if (created && created.code) {
+        setFailureCodes((prev) => [created, ...prev]);
+        return created;
+      }
+    } catch (err) {
+      console.warn("maintenanceService.createFailureCode error:", err.message);
+    }
+    const localCode = { id: `FC-${Date.now()}`, occurrencesCount: 0, active: true, ...newCode };
+    setFailureCodes((prev) => [localCode, ...prev]);
+    return localCode;
   };
 
   // Troubleshooting / Solutions Actions
@@ -1749,6 +1851,7 @@ export function CMMSProvider({ children }) {
         refreshPMSchedules,
         updatePMScheduleStatus,
         checklistTemplates,
+        addChecklistTemplate,
         checklistHistory,
         completeChecklistExecution,
         handleFailedPMCheck,
@@ -1802,6 +1905,7 @@ export function CMMSProvider({ children }) {
 
         // Machine / IoT
         iotTelemetry,
+        telemetryByAsset,
         isLiveTelemetryStreaming,
         setIsLiveTelemetryStreaming,
 

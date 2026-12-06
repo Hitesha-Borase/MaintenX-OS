@@ -73,13 +73,14 @@ export function Asset360() {
     solutions,
     issueSparePart,
     addCalibrationRecord,
-    iotTelemetry
+    addVerifiedSolution,
+    telemetryByAsset
   } = useCMMS();
 
   const { auditLogs, logAudit, lines = [] } = useMasterData();
   const { productionOrders = [], batches = [] } = useProduction();
   const { currentRole } = useRole();
-  const { openQrModal, addToast, setIsQuickActionOpen } = useApp();
+  const { openQrModal, addToast, setIsQuickActionOpen, openQuickAction } = useApp();
 
   const [selectedAssetId, setSelectedAssetId] = useState(id || assets[0]?.id || "");
 
@@ -277,6 +278,37 @@ export function Asset360() {
     department: asset.department || "—",
     location: asset.location || "—"
   });
+
+  // Keep infoForm, prodAssignmentForm & per-asset telemetry synced when asset changes
+  React.useEffect(() => {
+    setInfoForm({
+      name: asset.name || "",
+      type: asset.type || "",
+      criticality: asset.criticality || "—",
+      plant: asset.plant || "—",
+      department: asset.department || "—",
+      line: asset.line || "—",
+      location: asset.location || "—",
+      manufacturer: asset.manufacturer || "",
+      model: asset.model || "",
+      serialNumber: asset.serialNumber || "",
+      commissionDate: asset.commissionDate || asset.installedDate || "",
+      nameplatePower: asset.nameplatePower || "",
+      ratedSpeed: asset.ratedSpeed || ""
+    });
+    setProdAssignmentForm({
+      line: asset.line || "—",
+      department: asset.department || "—",
+      location: asset.location || "—"
+    });
+    setIsEditingInfo(false);
+  }, [asset.id, asset.updatedAt]);
+
+  const assetTelemetry =
+    telemetryByAsset?.[asset.assetCode] ||
+    telemetryByAsset?.[asset.id] ||
+    telemetryByAsset?.[asset.dbId] ||
+    null;
 
   // Issue Part Modal
   const [isIssuePartModalOpen, setIsIssuePartModalOpen] = useState(false);
@@ -482,7 +514,11 @@ export function Asset360() {
       createdAt: new Date().toISOString()
     };
     try {
-      await maintenanceService.createRCAInvestigation?.(newSol);
+      if (addVerifiedSolution) {
+        await addVerifiedSolution(newSol);
+      } else {
+        await maintenanceService.createTroubleshootingSolution?.(newSol);
+      }
     } catch {
       // handled
     }
@@ -812,7 +848,7 @@ export function Asset360() {
                 variant="primary"
                 size="sm"
                 icon={Plus}
-                onClick={() => setIsQuickActionOpen(true)}
+                onClick={() => openQuickAction("work_order", { assetId: asset.id })}
               >
                 + Create WO
               </Button>
@@ -895,16 +931,16 @@ export function Asset360() {
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Bearing Vibration</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: Number(iotTelemetry?.vibration || asset.vibration || 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {asset.id && iotTelemetry?.vibration ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : (asset.vibration != null ? `${asset.vibration} mm/s` : "—")}
+                <div style={{ fontSize: "20px", fontWeight: 800, color: Number(assetTelemetry?.vibration ?? asset.vibration ?? 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                  {asset.id && (assetTelemetry?.vibration ?? asset.vibration) != null ? `${Number(assetTelemetry?.vibration ?? asset.vibration).toFixed(2)} mm/s` : "—"}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>ISO-10816 limit: &lt; 3.0 mm/s</span>
               </div>
 
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Housing Temp</span>
-                <div style={{ fontSize: "20px", fontWeight: 800, color: Number(iotTelemetry?.temperature || asset.temperature || 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {asset.id && iotTelemetry?.temperature ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : (asset.temperature != null ? `${asset.temperature}°C` : "—")}
+                <div style={{ fontSize: "20px", fontWeight: 800, color: Number(assetTelemetry?.temperature ?? asset.temperature ?? 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                  {asset.id && (assetTelemetry?.temperature ?? asset.temperature) != null ? `${Number(assetTelemetry?.temperature ?? asset.temperature).toFixed(1)}°C` : "—"}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Thermal ceiling: &lt; 80°C</span>
               </div>
@@ -912,7 +948,7 @@ export function Asset360() {
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Pneumatic Pressure</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: "#F59E0B", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {asset.id && iotTelemetry?.pressure ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : (asset.pressure != null ? `${asset.pressure} Bar` : "—")}
+                  {asset.id && (assetTelemetry?.pressure ?? asset.pressure) != null ? `${Number(assetTelemetry?.pressure ?? asset.pressure).toFixed(2)} Bar` : "—"}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Operating nominal: 6.0 ± 0.5 Bar</span>
               </div>
@@ -1079,8 +1115,8 @@ export function Asset360() {
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Running Attainment</span>
                 <div style={{ fontSize: "18px", fontWeight: 800, color: "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                  {activeProdOrder?.targetQuantity && activeProdOrder?.completedQuantity != null
-                    ? `${Math.round((activeProdOrder.completedQuantity / activeProdOrder.targetQuantity) * 100)}%`
+                  {activeProdOrder?.targetQuantity && (activeProdOrder?.producedQuantity ?? activeProdOrder?.completedQuantity) != null
+                    ? `${Math.round(((activeProdOrder.producedQuantity ?? activeProdOrder.completedQuantity) / activeProdOrder.targetQuantity) * 100)}%`
                     : "—"}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
@@ -1380,28 +1416,28 @@ export function Asset360() {
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Area / Department</div>
                       <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
-                        {asset.department || "Packaging & Bottling"}
+                        {asset.department || "—"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Production Line</div>
                       <div style={{ fontWeight: 600, color: "#38BDF8", marginTop: "2px" }}>
-                        {asset.line || "Line 1 (Aseptic Bottling)"}
+                        {asset.line || "—"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Physical Location / Bay</div>
                       <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
-                        {asset.location || "Bay 4A - Cleanroom Zone B"}
+                        {asset.location || "—"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Work Center Code</div>
                       <div style={{ fontWeight: 600, fontFamily: "var(--font-mono)", color: "var(--text-primary)", marginTop: "2px" }}>
-                        WC-PKG-01
+                        {asset.location ? `WC-${String(asset.location).replace(/\s+/g, "-").toUpperCase()}` : `WC-${asset.assetCode || asset.id || "GEN"}`}
                       </div>
                     </div>
                   </div>
@@ -1416,21 +1452,21 @@ export function Asset360() {
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Manufacturer / Make</div>
                       <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
-                        {asset.manufacturer || "Krones Synchrobloc"}
+                        {asset.manufacturer || "—"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Model Series</div>
                       <div style={{ fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
-                        {asset.model || "Series 2026-X"}
+                        {asset.model || "—"}
                       </div>
                     </div>
 
                     <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                       <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Serial Number</div>
                       <div style={{ fontWeight: 700, fontFamily: "var(--font-mono)", color: "var(--text-primary)", marginTop: "2px" }}>
-                        {asset.serialNumber || "KR-2021-8849-B"}
+                        {asset.serialNumber || "—"}
                       </div>
                     </div>
 
@@ -1521,20 +1557,20 @@ export function Asset360() {
             <div className="grid-4">
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Plant Facility</div>
-                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{asset.plant || "Plant 1 - North Facility"}</div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Site ID: PLT-01</div>
+                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{asset.plant || "—"}</div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Site: {asset.plantId ? String(asset.plantId).slice(0, 8) : (asset.plant || "—")}</div>
               </div>
 
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Production Area</div>
-                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{asset.department || "Packaging & Bottling"}</div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Zone: Cleanroom Zone B</div>
+                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{asset.department || "—"}</div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Location: {asset.location || "—"}</div>
               </div>
 
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                 <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Production Line</div>
-                <div style={{ fontSize: "14px", fontWeight: 700, color: "#38BDF8", marginTop: "4px" }}>{asset.line || "Line 1 (Aseptic Bottling)"}</div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Line Code: LINE-1</div>
+                <div style={{ fontSize: "14px", fontWeight: 700, color: "#38BDF8", marginTop: "4px" }}>{asset.line || "—"}</div>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Line ID: {asset.lineId ? String(asset.lineId).slice(0, 8) : (asset.line || "—")}</div>
               </div>
 
               <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
@@ -1645,7 +1681,9 @@ export function Asset360() {
                 <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Shift Output</div>
                   <div style={{ fontSize: "20px", fontWeight: 800, fontFamily: "var(--font-mono)", color: "var(--text-primary)", marginTop: "4px" }}>
-                    {activeProdOrder?.completedQuantity != null ? `${Number(activeProdOrder.completedQuantity).toLocaleString()} units` : "0 units"}
+                    {(activeProdOrder?.producedQuantity ?? activeProdOrder?.completedQuantity) != null
+                      ? `${Number(activeProdOrder.producedQuantity ?? activeProdOrder.completedQuantity).toLocaleString()} units`
+                      : "0 units"}
                   </div>
                   <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
                     {activeProdOrder?.targetQuantity ? `Target: ${Number(activeProdOrder.targetQuantity).toLocaleString()} units` : "No active batch"}
@@ -1800,7 +1838,7 @@ export function Asset360() {
                       variant="primary"
                       size="sm"
                       icon={Play}
-                      onClick={() => navigate(`/maintenance/pm-checklists/execute/${pm.templateId || "CHK-001"}?asset=${asset.id}`)}
+                      onClick={() => navigate(`/maintenance/pm-checklists/execute/${pm.templateId || "CHK-001"}?asset=${asset.id}&scheduleId=${pm.dbId || pm.id || pm.scheduleCode || ""}&returnUrl=/maintenance/asset-360/${asset.id}`)}
                     >
                       Execute Checklist
                     </Button>
@@ -1830,7 +1868,7 @@ export function Asset360() {
                 <Button variant="secondary" size="sm" onClick={() => navigate("/maintenance/work-orders")}>
                   View All Work Orders
                 </Button>
-                <Button variant="primary" size="sm" icon={Plus} onClick={() => setIsQuickActionOpen(true)}>
+                <Button variant="primary" size="sm" icon={Plus} onClick={() => openQuickAction("work_order", { assetId: asset.id })}>
                   Create Work Order
                 </Button>
               </div>
@@ -2202,6 +2240,54 @@ export function Asset360() {
       {/* ========================================================================= */}
       {(activeTab === "BREAKDOWNS" || activeTab === "RELIABILITY" || activeTab === "DOWNTIME") && (
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+          {activeTab === "RELIABILITY" && (
+            <Card>
+              <div className="asset-tab-card-header">
+                <div className="asset-tab-card-header-title">
+                  <h3>Reliability Engineering & Failure Mode Analysis</h3>
+                  <p>Inherent availability, failure frequency distribution, and corrective recurrence metrics for {asset.id}</p>
+                </div>
+                <div className="asset-tab-card-header-actions">
+                  <Button variant="secondary" size="sm" onClick={() => navigate("/maintenance/reliability")}>
+                    Plant Reliability Analytics →
+                  </Button>
+                </div>
+              </div>
+              <div className="grid-3" style={{ gap: "14px" }}>
+                <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Inherent Availability</div>
+                  <div style={{ fontSize: "22px", fontWeight: 800, color: "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                    {Number(asset.mtbf) > 0
+                      ? `${((Number(asset.mtbf) / (Number(asset.mtbf) + Number(asset.mttr || 0))) * 100).toFixed(2)}%`
+                      : linkedBDs.length === 0 ? "100.00%" : "—"}
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>MTBF / (MTBF + MTTR)</div>
+                </div>
+                <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>PM vs Corrective Ratio</div>
+                  <div style={{ fontSize: "22px", fontWeight: 800, color: "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                    {linkedPMs.length} PM / {linkedWOs.filter((w) => w.type === "Corrective" || w.type === "Breakdown").length} CM
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Preventive vs Reactive balance</div>
+                </div>
+                <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Top Failure Code</div>
+                  <div style={{ fontSize: "18px", fontWeight: 800, color: "#F59E0B", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                    {(() => {
+                      const counts = {};
+                      linkedBDs.forEach((b) => {
+                        const code = b.failureCode || "UNSPECIFIED";
+                        counts[code] = (counts[code] || 0) + 1;
+                      });
+                      const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+                      return top ? `${top[0]} (${top[1]}×)` : "None";
+                    })()}
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Most frequent breakdown mode</div>
+                </div>
+              </div>
+            </Card>
+          )}
           {/* Downtime & Reliability Tickers */}
           <div className="grid-4">
             <Card style={{ borderLeft: "3px solid #EF4444" }}>
@@ -2240,9 +2326,9 @@ export function Asset360() {
               </span>
               <div style={{ display: "flex", alignItems: "baseline", gap: "6px", margin: "8px 0" }}>
                 <span className="stat-value" style={{ color: "#38BDF8" }}>
-                  {asset.mttr || 1.4}h
+                  {asset.mttr != null ? `${asset.mttr}h` : "0h"}
                 </span>
-                <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>/ {asset.mtbf || 342}h</span>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>/ {asset.mtbf != null ? `${asset.mtbf}h` : "0h"}</span>
               </div>
               <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                 Mean restore / failure interval
@@ -2359,22 +2445,22 @@ export function Asset360() {
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "13px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
                   <span style={{ color: "var(--text-muted)" }}>Affected Line:</span>
-                  <strong style={{ color: "var(--text-primary)" }}>{asset.line || "Line 1 (Aseptic Bottling)"}</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>{asset.line || "—"}</strong>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
                   <span style={{ color: "var(--text-muted)" }}>Total Line Stoppage:</span>
                   <strong style={{ color: "#EF4444" }}>{(totalDowntimeMins / 60).toFixed(1)} hours</strong>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                  <span style={{ color: "var(--text-muted)" }}>Estimated Production Loss:</span>
+                  <span style={{ color: "var(--text-muted)" }}>Recorded Production Loss:</span>
                   <strong style={{ fontFamily: "var(--font-mono)", color: "#F59E0B" }}>
-                    {Math.round((totalDowntimeMins / 60) * 580 * 60).toLocaleString()} units
+                    {linkedBDs.reduce((acc, b) => acc + Number(b.lostUnits ?? b.productionLossUnits ?? 0), 0).toLocaleString()} units
                   </strong>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0" }}>
-                  <span style={{ color: "var(--text-muted)" }}>Financial Impact Estimate:</span>
+                  <span style={{ color: "var(--text-muted)" }}>Recorded Financial Loss:</span>
                   <strong style={{ color: "var(--text-primary)" }}>
-                    ${Math.round((totalDowntimeMins / 60) * 1850).toLocaleString()} USD
+                    ${linkedBDs.reduce((acc, b) => acc + Number(b.financialLossUSD ?? b.financialLoss ?? 0), 0).toLocaleString()} USD
                   </strong>
                 </div>
               </div>
@@ -2417,7 +2503,29 @@ export function Asset360() {
                   variant="secondary"
                   size="sm"
                   icon={Download}
-                  onClick={() => addToast(`Exported ${assetAudits.length} audit records to CSV.`)}
+                  onClick={() => {
+                    const rows = [
+                      ["Timestamp", "User", "Event Action", "Field", "Old Value", "New Value", "Notes"],
+                      ...assetAudits.map((l) => [
+                        l.timestamp || l.createdAt || "",
+                        l.user || l.performedBy || "System",
+                        l.action || "",
+                        l.field || "",
+                        l.oldValue || "",
+                        l.newValue || "",
+                        l.notes || ""
+                      ])
+                    ];
+                    const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `${asset.id || "asset"}-audit-trail.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    addToast(`Exported ${assetAudits.length} audit records to CSV.`, "success");
+                  }}
                 >
                   Export CSV
                 </Button>

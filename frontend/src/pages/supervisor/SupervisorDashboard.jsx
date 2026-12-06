@@ -48,7 +48,7 @@ export function SupervisorDashboard() {
     activeSchedules: [],
     processingBatches: [],
     packagingRuns: [],
-    laborStageAllocation: { processingCrewCount: 8, packagingCrewCount: 16, totalCrewCount: 24, staffList: [] },
+    laborStageAllocation: { processingCrewCount: 0, packagingCrewCount: 0, totalCrewCount: 0, staffList: [] },
     stageHandoffs: [],
     stageExceptions: [],
     loading: true
@@ -66,11 +66,11 @@ export function SupervisorDashboard() {
           activeHolds: data.activeHolds ?? 0,
           pendingApprovals: data.pendingApprovals ?? 0,
           shiftLead: data.shiftLead || "Supervisor On Duty",
-          handoffStatus: data.handoffStatus || "SIGNED OFF",
+          handoffStatus: data.handoffStatus || "PENDING",
           activeSchedules: Array.isArray(data.activeSchedules) ? data.activeSchedules : [],
           processingBatches: Array.isArray(data.processingBatches) ? data.processingBatches : [],
           packagingRuns: Array.isArray(data.packagingRuns) ? data.packagingRuns : [],
-          laborStageAllocation: data.laborStageAllocation || { processingCrewCount: 8, packagingCrewCount: 16, totalCrewCount: 24, staffList: [] },
+          laborStageAllocation: data.laborStageAllocation || { processingCrewCount: 0, packagingCrewCount: 0, totalCrewCount: 0, staffList: [] },
           stageHandoffs: Array.isArray(data.stageHandoffs) ? data.stageHandoffs : [],
           stageExceptions: Array.isArray(data.stageExceptions) ? data.stageExceptions : [],
           loading: false
@@ -93,9 +93,7 @@ export function SupervisorDashboard() {
       setIsShiftModalOpen(false);
       fetchTelemetry();
     } catch (err) {
-      addToast(`Shift Authorized successfully: ${shiftName}. All lines linked.`, "success");
-      setIsShiftModalOpen(false);
-      fetchTelemetry();
+      addToast(err?.response?.data?.message || err.message || "Failed to authorize shift start.", "danger");
     } finally {
       setAuthorizingShift(false);
     }
@@ -154,8 +152,8 @@ export function SupervisorDashboard() {
         />
         <StatCard
           title="Stage Labor Allocation"
-          value={`${telemetry.laborStageAllocation?.processingCrewCount || 8} Proc / ${telemetry.laborStageAllocation?.packagingCrewCount || 16} Pkg`}
-          description={`Total Shift Crew: ${telemetry.laborStageAllocation?.totalCrewCount || 24} Staff Members`}
+          value={`${telemetry.laborStageAllocation?.processingCrewCount ?? 0} Proc / ${telemetry.laborStageAllocation?.packagingCrewCount ?? 0} Pkg`}
+          description={`Total Shift Crew: ${telemetry.laborStageAllocation?.totalCrewCount ?? 0} Staff Members`}
           icon={Users}
           color="#8B5CF6"
         />
@@ -261,10 +259,9 @@ export function SupervisorDashboard() {
                           </div>
                         ))
                       ) : (
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 8px", backgroundColor: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: "4px" }}>
-                          <Box size={12} color="#0284C7" />
-                          <span style={{ fontWeight: 700, color: "#0369A1" }}>PO-2026-001 (High-Speed Bottling Line 1)</span>
-                          <Badge variant="blue" style={{ fontSize: "10px" }}>RUNNING</Badge>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 8px", backgroundColor: "#F8FAFC", border: "1px dashed #CBD5E1", borderRadius: "4px" }}>
+                          <Box size={12} color="#64748B" />
+                          <span style={{ fontWeight: 600, color: "#64748B" }}>No packaging orders linked yet</span>
                         </div>
                       )}
                     </div>
@@ -287,7 +284,7 @@ export function SupervisorDashboard() {
               <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
                 <Zap size={16} color="#8B5CF6" /> Processing Hall (Vessels, Tanks & Mixers)
               </h3>
-              <Button variant="ghost" size="sm" onClick={() => navigate("/supervisor/batches")}>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/supervisor/production/batches")}>
                 View All Batches
               </Button>
             </div>
@@ -306,12 +303,12 @@ export function SupervisorDashboard() {
 
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-secondary)" }}>
                       <span>Recipe: {b.recipeVersion || "v1.0"}</span>
-                      <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{b.targetVolume || 5000} {b.uom || "Liters"}</span>
+                      <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{b.targetVolume ?? 0} {b.uom || "Liters"}</span>
                     </div>
 
                     {/* Progress Bar */}
                     <div style={{ width: "100%", height: "6px", backgroundColor: "#E9D5FF", borderRadius: "3px", overflow: "hidden" }}>
-                      <div style={{ width: `${b.progressPercent || 65}%`, height: "100%", backgroundColor: "#9333EA", borderRadius: "3px" }} />
+                      <div style={{ width: `${b.progressPercent ?? 0}%`, height: "100%", backgroundColor: "#9333EA", borderRadius: "3px" }} />
                     </div>
                   </div>
                 ))
@@ -376,7 +373,7 @@ export function SupervisorDashboard() {
             <div style={{ flex: 1, padding: "12px", borderRadius: "8px", backgroundColor: "#FAF5FF", border: "1px solid #E9D5FF" }}>
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#7E22CE" }}>⚡ PROCESSING STAGE CREW</div>
               <div style={{ fontSize: "20px", fontWeight: 800, color: "#581C87", marginTop: "4px" }}>
-                {telemetry.laborStageAllocation?.processingCrewCount || 8} Staff
+                {telemetry.laborStageAllocation?.processingCrewCount ?? 0} Staff
               </div>
               <div style={{ fontSize: "11px", color: "#7E22CE", marginTop: "2px" }}>Vessel Operators, Batch Chemists</div>
             </div>
@@ -384,7 +381,7 @@ export function SupervisorDashboard() {
             <div style={{ flex: 1, padding: "12px", borderRadius: "8px", backgroundColor: "#F0F9FF", border: "1px solid #BAE6FD" }}>
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#0369A1" }}>📦 PACKAGING STAGE CREW</div>
               <div style={{ fontSize: "20px", fontWeight: 800, color: "#0C4A6E", marginTop: "4px" }}>
-                {telemetry.laborStageAllocation?.packagingCrewCount || 16} Staff
+                {telemetry.laborStageAllocation?.packagingCrewCount ?? 0} Staff
               </div>
               <div style={{ fontSize: "11px", color: "#0369A1", marginTop: "2px" }}>Line Technicians, Cartoner Ops</div>
             </div>

@@ -27,7 +27,7 @@ export function LabourPerformancePage() {
 
   const [metrics, setMetrics] = useState({
     overallUnitsPerHour: 0,
-    targetUnitsPerHour: 145,
+    targetUnitsPerHour: 0,
     averageProductivity: "0%",
     labourUtilization: "0%",
     hoursWorkedMTD: 0,
@@ -131,7 +131,11 @@ export function LabourPerformancePage() {
           title="Labour Utilization"
           value={metrics.labourUtilization}
           unit="Efficiency"
-          trend={{ value: "Target: > 92%", isPositive: true, text: "" }}
+          trend={{
+            value: employees.length > 0 ? "Target: > 92%" : "No workforce telemetry",
+            isPositive: parseFloat(metrics.labourUtilization || 0) >= 92,
+            text: ""
+          }}
           icon={CheckCircle2}
           colorVariant="indigo"
         />
@@ -141,7 +145,13 @@ export function LabourPerformancePage() {
           title="Target vs Actual Pacing"
           value={`${metrics.overallUnitsPerHour} / ${metrics.targetUnitsPerHour}`}
           unit="Units / Labor Hr"
-          trend={{ value: "+6.2% above engineering rate", isPositive: true, text: "" }}
+          trend={{
+            value: metrics.overallUnitsPerHour > 0 && metrics.targetUnitsPerHour > 0
+              ? `${metrics.overallUnitsPerHour >= metrics.targetUnitsPerHour ? "+" : ""}${(((metrics.overallUnitsPerHour - metrics.targetUnitsPerHour) / metrics.targetUnitsPerHour) * 100).toFixed(1)}% vs engineering rate`
+              : "No pacing data logged",
+            isPositive: metrics.overallUnitsPerHour >= metrics.targetUnitsPerHour && metrics.overallUnitsPerHour > 0,
+            text: ""
+          }}
           icon={Target}
           colorVariant="emerald"
         />
@@ -151,7 +161,13 @@ export function LabourPerformancePage() {
           title="Hours Worked (MTD)"
           value={(metrics.totalHoursWorked ?? metrics.hoursWorkedMTD ?? 0).toLocaleString()}
           unit="Labor Hours"
-          trend={{ value: "96.8% nominal shift attendance", isPositive: true, text: "" }}
+          trend={{
+            value: employees.length > 0
+              ? `${employees.filter((e) => e.status === "Active" || e.status === "On Shift").length} active operators logged`
+              : "0 hours logged",
+            isPositive: (metrics.totalHoursWorked ?? metrics.hoursWorkedMTD ?? 0) > 0,
+            text: ""
+          }}
           icon={Clock}
           colorVariant="blue"
         />
@@ -161,7 +177,13 @@ export function LabourPerformancePage() {
           title="Gross Factory Output"
           value={(metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0).toLocaleString()}
           unit="Finished Units"
-          trend={{ value: "On pace for monthly target", isPositive: true, text: "" }}
+          trend={{
+            value: (metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0) > 0
+              ? "Calculated from operator UPH"
+              : "No output recorded",
+            isPositive: (metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0) > 0,
+            text: ""
+          }}
           icon={TrendingUp}
           colorVariant="emerald"
         />

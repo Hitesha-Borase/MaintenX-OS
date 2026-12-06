@@ -198,7 +198,11 @@ export function RCACAPA() {
           </div>
           <div>
             <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Avg Effectiveness</div>
-            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>99.2%</div>
+            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
+              {capaRecords.length > 0
+                ? `${Math.round((capaRecords.filter(c => c.status.includes("RESOLVED")).length / capaRecords.length) * 100)}%`
+                : "0%"}
+            </div>
           </div>
         </Card>
       </div>

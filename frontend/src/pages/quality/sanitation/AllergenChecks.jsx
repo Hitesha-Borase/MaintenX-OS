@@ -279,7 +279,9 @@ export function AllergenChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: pendingCount > 0 ? "#B27E33" : "#2B1D11" }}>{pendingCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{pendingCount > 0 ? "Action Required" : "All Clean"}</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {pendingCount > 0 ? "Action Required" : (totalCount > 0 ? "All Clean" : "No checks logged")}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -290,7 +292,9 @@ export function AllergenChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{clearedCount} / {totalCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>100% Negative Residue</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${Math.round((clearedCount / totalCount) * 100)}% Cleared` : "No runs evaluated"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -300,8 +304,12 @@ export function AllergenChecks() {
               <FlaskConical size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>100% PASSED</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>FDA & USDA Clean Line</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount === 0 ? "NO DATA" : (pendingCount === 0 ? "100% PASSED" : `${Math.round((clearedCount / totalCount) * 100)}% CLEARED`)}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount === 0 ? "Add allergen check to verify" : "FDA & USDA Clean Line"}
+          </div>
         </div>
       </div>
 

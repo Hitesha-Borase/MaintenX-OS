@@ -58,7 +58,7 @@ export function SanitationChecklist() {
 
   const completedCount = steps.filter(s => s.completed === true).length;
   const totalCount = steps.length;
-  const progressPercent = Math.round((completedCount / totalCount) * 100);
+  const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   const handleToggleStep = async (id, result) => {
     const updated = steps.map(step => step.id === id ? { ...step, completed: step.completed === result ? null : result } : step);
@@ -246,7 +246,9 @@ export function SanitationChecklist() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Critical Steps</span></div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>Full 5-Step Protocol</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${totalCount}-Step Protocol` : "No CIP steps loaded"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -267,8 +269,20 @@ export function SanitationChecklist() {
               <Droplet size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#2B1D11" }}>Caustic 2.5% <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>• 81.4°C</span></div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>PAA Sanitizer: 180 ppm Target</div>
+          {(() => {
+            const chemStep = steps.find(s => s.chemical && s.chemical !== "Water");
+            return chemStep ? (
+              <>
+                <div style={{ fontSize: "20px", fontWeight: 900, color: "#2B1D11" }}>{chemStep.chemical} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>• {chemStep.targetValue || ""}</span></div>
+                <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{chemStep.phase}</div>
+              </>
+            ) : (
+              <>
+                <div style={{ fontSize: "20px", fontWeight: 900, color: "#2B1D11" }}>Idle <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>• —</span></div>
+                <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>No active chemical wash</div>
+              </>
+            );
+          })()}
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -279,9 +293,11 @@ export function SanitationChecklist() {
             </div>
           </div>
           <div style={{ fontSize: "18px", fontWeight: 900, color: "#B27E33", marginTop: "4px" }}>
-            {completedCount === totalCount ? "CIP CLEARED" : "CYCLE IN PROGRESS"}
+            {totalCount === 0 ? "NOT STARTED" : (completedCount === totalCount ? "CIP CLEARED" : "CYCLE IN PROGRESS")}
           </div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "6px" }}>CIP Loop 01 • Line 1</div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "6px" }}>
+            {totalCount > 0 ? selectedLoop : "No CIP cycles executed"}
+          </div>
         </div>
       </div>
 

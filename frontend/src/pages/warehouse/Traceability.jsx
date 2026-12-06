@@ -103,11 +103,13 @@ export function Traceability() {
 
         if (data.activeLot) {
           setCurrentTrace(data.activeLot);
+          setIsLockEnforced(Boolean(data.activeLot.isQuarantined));
           if (!lotInput || targetLot) {
             setLotInput(data.activeLot.lotNumber || "");
           }
         } else {
           setCurrentTrace(null);
+          setIsLockEnforced(false);
         }
       }
     } catch (err) {
@@ -267,28 +269,44 @@ export function Traceability() {
       try {
         await warehouseService.simulateRecall({
           lotNumber: currentTrace.lotNumber,
+          action: "HOLD",
           reason: quarantineReason || "CRITICAL HOLD: Automated WMS Lock"
         });
+        await qualityService.placeHold({
+          batchId: currentTrace.lotNumber,
+          lotNumber: currentTrace.lotNumber,
+          reason: quarantineReason || "CRITICAL HOLD: Automated WMS Lock",
+          severity: "HIGH",
+        }).catch(err => console.warn("qualityService.placeHold offline:", err.message));
+        await fetchTraceabilityData(currentTrace.lotNumber);
       } catch (err) {
         console.warn("Backend recall sync error:", err);
       }
-      qualityService.placeHold({
-        lotNumber: currentTrace.lotNumber,
-        reason: quarantineReason || "CRITICAL HOLD: Automated WMS Lock",
-        severity: "HIGH",
-      }).catch(err => console.warn("qualityService.placeHold offline:", err.message));
       addToast(`CRITICAL HOLD: Automated WMS Lock placed on Lot ${currentTrace.lotNumber}. Reason: ${quarantineReason}. Downstream dispatches halted.`, "error");
     }
   };
 
-  const handleReleaseQuarantineLock = () => {
+  const handleReleaseQuarantineLock = async () => {
+    if (currentTrace) {
+      try {
+        await warehouseService.simulateRecall({
+          lotNumber: currentTrace.lotNumber,
+          action: "RELEASE",
+          reason: "Supervisor Authorized Hold Release"
+        });
+        await fetchTraceabilityData(currentTrace.lotNumber);
+      } catch (err) {
+        console.warn("Release recall lock error:", err);
+      }
+    }
     setIsLockEnforced(false);
     addToast(`Supervisor Authorized: Quarantine Hold lifted for Lot ${currentTrace?.lotNumber || ""}. Re-instated to active inventory.`, "success");
   };
 
   const handleDownloadDossier = () => {
-    addToast(`Dossier PDF dispatched: ${currentTrace?.lotNumber || "Batch"}_FDA_21CFR_Audit.pdf`, "success");
+    addToast(`Preparing FDA 21 CFR Audit Dossier for ${currentTrace?.lotNumber || "Batch"}...`, "success");
     setIsDossierModalOpen(false);
+    setTimeout(() => window.print(), 200);
   };
 
   return (
@@ -1060,14 +1078,27 @@ export function Traceability() {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr style={{ borderBottom: "1px solid #F0E8DD" }}>
-                      <td style={{ padding: "12px 16px" }}><span style={{ padding: "3px 8px", borderRadius: "4px", backgroundColor: "rgba(16, 185, 129, 0.1)", color: "#047857", fontWeight: 700, fontSize: "11.5px" }}>Primary Input</span></td>
-                      <td style={{ padding: "12px 16px", fontWeight: 700, color: "#2B1D11" }}>{currentTrace.materialName}</td>
-                      <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono, monospace)" }}>{currentTrace.lotNumber}</td>
-                      <td style={{ padding: "12px 16px" }}>{currentTrace.supplier || "Internal Supply"}</td>
-                      <td style={{ padding: "12px 16px", color: "#059669", fontWeight: 700 }}>Pass ({currentTrace.qaCert || "COA-PASSED"})</td>
-                      <td style={{ padding: "12px 16px" }}>{currentTrace.currentLocation}</td>
-                    </tr>
+                    {Array.isArray(currentTrace.backwardInputs) && currentTrace.backwardInputs.length > 0 ? (
+                      currentTrace.backwardInputs.map((inp, idx) => (
+                        <tr key={idx} style={{ borderBottom: "1px solid #F0E8DD" }}>
+                          <td style={{ padding: "12px 16px" }}><span style={{ padding: "3px 8px", borderRadius: "4px", backgroundColor: "rgba(16, 185, 129, 0.1)", color: "#047857", fontWeight: 700, fontSize: "11.5px" }}>{inp.componentType}</span></td>
+                          <td style={{ padding: "12px 16px", fontWeight: 700, color: "#2B1D11" }}>{inp.materialName}</td>
+                          <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono, monospace)" }}>{inp.lotNumber}</td>
+                          <td style={{ padding: "12px 16px" }}>{inp.supplier}</td>
+                          <td style={{ padding: "12px 16px", color: "#059669", fontWeight: 700 }}>{inp.qaStatus}</td>
+                          <td style={{ padding: "12px 16px" }}>{inp.location}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr style={{ borderBottom: "1px solid #F0E8DD" }}>
+                        <td style={{ padding: "12px 16px" }}><span style={{ padding: "3px 8px", borderRadius: "4px", backgroundColor: "rgba(16, 185, 129, 0.1)", color: "#047857", fontWeight: 700, fontSize: "11.5px" }}>Primary Batch</span></td>
+                        <td style={{ padding: "12px 16px", fontWeight: 700, color: "#2B1D11" }}>{currentTrace.materialName}</td>
+                        <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono, monospace)" }}>{currentTrace.lotNumber}</td>
+                        <td style={{ padding: "12px 16px" }}>{currentTrace.supplier || "Internal Manufacturing Line"}</td>
+                        <td style={{ padding: "12px 16px", color: "#059669", fontWeight: 700 }}>{currentTrace.qaCert || "Pending QA"}</td>
+                        <td style={{ padding: "12px 16px" }}>{currentTrace.currentLocation}</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -2001,7 +2032,7 @@ export function Traceability() {
                     Outbound Shipment Manifest & Chain of Custody
                   </h2>
                   <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-                    Bill of Lading: BOL-99410 • GS1-128 Validated
+                    Bill of Lading: {currentTrace.shipmentManifest?.bolNumber || "Pending Dispatch"} • GS1-128 Validated
                   </span>
                 </div>
               </div>
@@ -2014,15 +2045,15 @@ export function Traceability() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px", padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "12px" }}>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Logistics Carrier:</span>
-                  <strong style={{ color: "var(--text-primary)" }}>Vanguard Freight Lines Ltd.</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>{currentTrace.shipmentManifest?.carrier || "No Carrier Assigned Yet"}</strong>
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Trailer / Seal #:</span>
-                  <strong style={{ color: "#0284C7" }}>TR-5510 / SEAL-99410</strong>
+                  <strong style={{ color: "#0284C7" }}>{currentTrace.shipmentManifest ? `${currentTrace.shipmentManifest.trailerNo} / ${currentTrace.shipmentManifest.sealNo}` : "Not Loaded"}</strong>
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Exposed Distribution Hub:</span>
-                  <strong style={{ color: "var(--text-primary)" }}>{currentTrace.recallImpact?.customersExposed?.[0] || "Central Distribution Hub"}</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>{currentTrace.recallImpact?.customersExposed?.[0] || currentTrace.shipmentManifest?.destination || "Not Dispatched Yet"}</strong>
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block" }}>Total Tracked Units:</span>

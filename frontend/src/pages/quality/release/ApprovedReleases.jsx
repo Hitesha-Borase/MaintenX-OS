@@ -153,7 +153,7 @@ Verification Hash: SHA256:${Math.random().toString(36).substring(2)}${Date.now()
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            61,200
+            {releases.reduce((sum, r) => sum + Number(r.units || 0), 0).toLocaleString()}
           </div>
           <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
             Packaged finished goods
@@ -168,7 +168,7 @@ Verification Hash: SHA256:${Math.random().toString(36).substring(2)}${Date.now()
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            100%
+            {releases.length > 0 ? "100%" : "0%"}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
             Cryptographically sealed

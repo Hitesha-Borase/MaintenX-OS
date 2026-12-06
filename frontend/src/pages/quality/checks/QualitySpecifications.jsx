@@ -258,8 +258,12 @@ export function QualitySpecifications() {
               <Layers size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>v2026.4 Approved</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>Locked for Production</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount > 0 ? "Active Standard" : "None Defined"}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${totalCount} Specs Configured` : "Add a specification to configure"}
+          </div>
         </div>
       </div>
 

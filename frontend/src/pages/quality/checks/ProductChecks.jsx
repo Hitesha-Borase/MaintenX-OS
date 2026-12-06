@@ -27,7 +27,7 @@ export function ProductChecks() {
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [newType, setNewType] = useState("Digital Refractometer Brix Sugar Test");
-  const [newBatch, setNewBatch] = useState("BAT-2026-ORD2511");
+  const [newBatch, setNewBatch] = useState("");
   const [newTarget, setNewTarget] = useState("11.6 - 12.2 °Bx");
   const [newActual, setNewActual] = useState("");
 
@@ -346,7 +346,9 @@ export function ProductChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#B27E33" }}>{passedCount} / {totalCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>100% Quality Acceptance</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? `${Math.round((passedCount / totalCount) * 100)}% Quality Acceptance` : "0% — No samples"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -357,7 +359,9 @@ export function ProductChecks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: pendingCount > 0 ? "#B27E33" : "#2B1D11" }}>{pendingCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{pendingCount > 0 ? "Awaiting Lab Assay" : "All Cleared"}</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {pendingCount > 0 ? "Awaiting Lab Assay" : (totalCount > 0 ? "All Cleared" : "No samples logged")}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -367,8 +371,12 @@ export function ProductChecks() {
               <Layers size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>99.8% Cpk</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>Statistical Process Control</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount > 0 ? `${((passedCount / totalCount) * 100).toFixed(1)}% Pass` : "0%"}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "Statistical Process Control" : "No assay data"}
+          </div>
         </div>
       </div>
 

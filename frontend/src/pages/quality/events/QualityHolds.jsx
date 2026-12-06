@@ -23,8 +23,8 @@ export function QualityHolds() {
   const [showReviewModal, setShowReviewModal] = useState(false);
 
   // Form State
-  const [formBatch, setFormBatch] = useState("BAT-2026-ORD2511");
-  const [formLot, setFormLot] = useState("LOT-ORD2511-01");
+  const [formBatch, setFormBatch] = useState("");
+  const [formLot, setFormLot] = useState("");
   const [formReason, setFormReason] = useState("");
   const [formSeverity, setFormSeverity] = useState("HIGH");
   const [submitting, setSubmitting] = useState(false);
@@ -322,8 +322,8 @@ export function QualityHolds() {
                       </div>
                     </td>
                     <td style={{ padding: "16px 20px" }}>
-                      <div style={{ fontWeight: 700, color: "#2B1D11" }}>{h.batch || "BAT-2026-ORD2511"}</div>
-                      <div style={{ fontSize: "12px", color: "#8B6914", fontWeight: 600 }}>Lot: {h.lotNumber || "LOT-ORD2511-01"}</div>
+                      <div style={{ fontWeight: 700, color: "#2B1D11" }}>{h.batch || "—"}</div>
+                      <div style={{ fontSize: "12px", color: "#8B6914", fontWeight: 600 }}>Lot: {h.lotNumber || "—"}</div>
                     </td>
                     <td style={{ padding: "16px 20px", maxWidth: "300px", color: "#2B1D11", fontWeight: 600 }}>
                       {h.reason}

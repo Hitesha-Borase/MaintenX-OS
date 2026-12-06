@@ -8,15 +8,15 @@ import warehouseService from "../../../services/warehouseService";
 export function CycleCounts() {
   const { addToast } = useApp();
   const [loading, setLoading] = useState(false);
-  const [part, setPart] = useState("Orange Cap SKU-CAP-ORG-01");
-  const [sysCount, setSysCount] = useState(2500);
-  const [actCount, setActCount] = useState(2500);
+  const [part, setPart] = useState("");
+  const [sysCount, setSysCount] = useState(0);
+  const [actCount, setActCount] = useState(0);
 
   const fetchCycleCounts = async () => {
     try {
       const res = await warehouseService.getOpsCycleCounts();
       const data = res?.data || res;
-      if (data?.part) setPart(data.part);
+      if (data?.part !== undefined) setPart(data.part);
       if (data?.systemCount !== undefined) setSysCount(data.systemCount);
       if (data?.actualCount !== undefined) setActCount(data.actualCount);
     } catch (err) {
@@ -34,16 +34,17 @@ export function CycleCounts() {
     setLoading(true);
 
     try {
-      await warehouseService.recordOpsCycleCount({
+      const res = await warehouseService.recordOpsCycleCount({
         targetMaterial: part,
         systemStockCount: Number(sysCount),
         physicalActualCount: Number(actCount),
         variance
       });
-      addToast(`Cycle count for ${part} logged. Variance: ${variance}.`, "success");
+      const data = res?.data || res;
+      addToast(data?.message || `Cycle count for ${part} logged. Variance: ${variance}.`, "success");
+      await fetchCycleCounts();
     } catch (apiErr) {
-      console.warn("Cycle count err:", apiErr);
-      addToast(`Cycle count for ${part} logged. Variance: ${variance}.`, "success");
+      addToast(apiErr?.response?.data?.message || apiErr.message || "Failed to log cycle count.", "error");
     } finally {
       setLoading(false);
     }

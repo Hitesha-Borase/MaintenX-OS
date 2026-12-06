@@ -89,15 +89,16 @@ export function ProfilePage() {
       if (refreshProfile) {
         await refreshProfile();
       }
+      updateUserProfile({
+        ...profile,
+        ...formData
+      });
+      addToast("Profile details updated successfully in database!", "success");
+      setIsEditModalOpen(false);
     } catch (err) {
-      console.warn("Profile update notice:", err);
+      console.error("Profile update error:", err);
+      addToast(err?.message || "Failed to update profile in database.", "error");
     }
-    updateUserProfile({
-      ...profile,
-      ...formData
-    });
-    addToast("Profile details updated successfully in database!", "success");
-    setIsEditModalOpen(false);
   };
 
   const activeWOs = workOrders.filter(

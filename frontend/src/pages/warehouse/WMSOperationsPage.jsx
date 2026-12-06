@@ -72,13 +72,7 @@ export function WMSOperationsPage() {
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [transferForm, setTransferForm] = useState(initialTransferState);
 
-  const pendingPOs = [
-    { po: "PO-SUP-2026-445", supplier: "Citrus Valley Farms Co.", item: "Valencia Orange Concentrate", defaultQty: "4,500 kg (6 Plts)", dock: "Dock Bay 01", temp: "3.2°C" },
-    { po: "PO-SUP-2026-446", supplier: "Vanguard Rigid Packaging", item: "500ml PET Preforms", defaultQty: "120,000 units", dock: "Dock Bay 04", temp: "Ambient" },
-    { po: "PO-SUP-2026-447", supplier: "Dominion Cane Sugars", item: "Organic Liquid Cane Sugar", defaultQty: "6,000 L (5 Drums)", dock: "Dock Bay 02", temp: "Ambient" },
-    { po: "PO-SUP-2026-448", supplier: "Summit Packaging Group", item: "330ml Aluminum Cans + Ends", defaultQty: "150,000 cans (15 Plts)", dock: "Dock Bay 03", temp: "Ambient" },
-    { po: "PO-SUP-2026-449", supplier: "Precision Fill OEM Parts", item: "Filling Valve Seal Overhaul Kit", defaultQty: "8 kits", dock: "Dock Bay 03", temp: "Ambient" }
-  ];
+  const [pendingPOs, setPendingPOs] = useState([]);
 
   // Tab 1: Receiving Data (Connected directly to PostgreSQL table wms_receiving)
   const [receivingTasks, setReceivingTasks] = useState([]);
@@ -128,6 +122,7 @@ export function WMSOperationsPage() {
         if (Array.isArray(data.pickOrders)) setPickOrders(data.pickOrders);
         if (Array.isArray(data.stagingBays)) setStagingBays(data.stagingBays);
         if (Array.isArray(data.dispatchOrders)) setDispatchOrders(data.dispatchOrders);
+        if (Array.isArray(data.pendingPurchaseOrders)) setPendingPOs(data.pendingPurchaseOrders);
       }
     } catch (err) {
       console.warn("Backend WMS sync fallback:", err.message);
@@ -270,7 +265,8 @@ export function WMSOperationsPage() {
 
   const handleInspectAndAccept = async (task) => {
     try {
-      await warehouseService.inspectAndAccept({ taskId: task.id, ...task }).catch(() => null);
+      await warehouseService.inspectAndAccept({ taskId: task.id, ...task });
+      await fetchWmsOperations();
     } catch (apiErr) {
       console.warn("Backend inspectAndAccept sync:", apiErr);
     }

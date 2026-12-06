@@ -322,7 +322,13 @@ export function Staffing() {
           title="Active Shifts"
           value={shifts.filter((s) => s.shiftStatus === "In Progress").length}
           unit="Current Shift"
-          trend={{ value: "Shift A operating at 100% capacity", isPositive: true, text: "" }}
+          trend={{
+            value: shifts.some((s) => s.shiftStatus === "In Progress")
+              ? "Active floor shifts running"
+              : "No shifts currently running",
+            isPositive: shifts.some((s) => s.shiftStatus === "In Progress"),
+            text: ""
+          }}
           icon={CalendarRange}
           colorVariant="emerald"
         />
@@ -330,23 +336,45 @@ export function Staffing() {
           title="Scheduled Shifts"
           value={shifts.filter((s) => s.shiftStatus === "Scheduled").length}
           unit="Upcoming"
-          trend={{ value: "Shift B & C staged with supervisors", isPositive: true, text: "" }}
+          trend={{
+            value: shifts.some((s) => s.shiftStatus === "Scheduled")
+              ? "Upcoming shifts staged"
+              : "No upcoming shifts scheduled",
+            isPositive: shifts.some((s) => s.shiftStatus === "Scheduled"),
+            text: ""
+          }}
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="Total Staffed Headcount"
-          value={shifts.reduce((acc, s) => acc + s.actualHeadcount, 0)}
+          value={shifts.reduce((acc, s) => acc + (s.actualHeadcount || 0), 0)}
           unit="Allocated Operators"
-          trend={{ value: "98.2% roster coverage", isPositive: true, text: "" }}
+          trend={{
+            value: (() => {
+              const planned = shifts.reduce((acc, s) => acc + (s.plannedHeadcount || 0), 0);
+              const actual = shifts.reduce((acc, s) => acc + (s.actualHeadcount || 0), 0);
+              return planned > 0 ? `${Math.round((actual / planned) * 100)}% roster coverage` : "0% roster coverage";
+            })(),
+            isPositive: shifts.some((s) => (s.actualHeadcount || 0) > 0),
+            text: ""
+          }}
           icon={Users}
           colorVariant="indigo"
         />
         <StatCard
           title="Shift Handover Compliance"
-          value="100%"
+          value={shifts.length > 0
+            ? `${Math.round((shifts.filter((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed").length / shifts.length) * 100)}%`
+            : "0%"}
           unit="PIN Signed"
-          trend={{ value: "All previous shifts cleanly closed", isPositive: true, text: "" }}
+          trend={{
+            value: shifts.some((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed")
+              ? `${shifts.filter((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed").length} closed shifts signed`
+              : "No shifts closed yet",
+            isPositive: shifts.some((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed"),
+            text: ""
+          }}
           icon={CheckCircle}
           colorVariant="emerald"
         />

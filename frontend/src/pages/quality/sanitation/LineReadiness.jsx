@@ -43,7 +43,7 @@ export function LineReadiness() {
 
   const readyCount = lines.filter(l => l.status === "READY").length;
   const totalCount = lines.length;
-  const readyPercent = totalCount > 0 ? Math.round((readyCount / totalCount) * 100) : 100;
+  const readyPercent = totalCount > 0 ? Math.round((readyCount / totalCount) * 100) : 0;
 
   const handleToggleStatus = async (id, currentStatus, lineName) => {
     try {
@@ -56,7 +56,9 @@ export function LineReadiness() {
         await fetchLines();
       }
 
-      if (currentStatus === "READY") {
+      if (res.data?.blocked || res.data?.success === false) {
+        addToast(res.data?.message || `${lineName} is blocked from READY status.`, "warning");
+      } else if (currentStatus === "READY") {
         addToast(`${lineName} marked as NOT READY. Clearance revoked.`, "warning");
       } else {
         addToast(`${lineName} cleared & verified as READY for production.`, "success");
@@ -80,7 +82,11 @@ export function LineReadiness() {
       } else {
         await fetchLines();
       }
-      addToast("All plant production lines cleared as READY.", "success");
+      if (res.data?.blocked || res.data?.success === false) {
+        addToast(res.data?.message || "Some checks prevent authorizing all lines.", "warning");
+      } else {
+        addToast("All plant production lines cleared as READY.", "success");
+      }
     } catch (err) {
       console.warn("Authorize all lines fallback:", err.message);
       await fetchLines();
@@ -211,7 +217,9 @@ export function LineReadiness() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Active Lines</span></div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>Plant 01 Production Floor</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "Plant Production Floor" : "No active lines"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -233,7 +241,9 @@ export function LineReadiness() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: totalCount - readyCount > 0 ? "#B27E33" : "#2B1D11" }}>{totalCount - readyCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{totalCount - readyCount > 0 ? "Sanitation Loop Open" : "All Cleared"}</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount - readyCount > 0 ? "Sanitation Loop Open" : (totalCount > 0 ? "All Cleared" : "No inspections pending")}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -243,8 +253,12 @@ export function LineReadiness() {
               <Layers size={16} />
             </div>
           </div>
-          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>OPERATIONAL</div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>Active Shift A</div>
+          <div style={{ fontSize: "20px", fontWeight: 900, color: "#B27E33", marginTop: "2px" }}>
+            {totalCount === 0 ? "NOT STARTED" : (readyCount === totalCount ? "OPERATIONAL" : "PENDING")}
+          </div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount === 0 ? "No lines configured" : `${readyCount} of ${totalCount} lines ready`}
+          </div>
         </div>
       </div>
 

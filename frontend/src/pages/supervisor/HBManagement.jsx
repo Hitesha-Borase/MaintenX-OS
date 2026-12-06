@@ -241,7 +241,13 @@ export function HBManagement() {
           title="Actual H/B (On Floor)"
           value={totalActualHB}
           unit="Headcount"
-          trend={{ value: `${totalActualHB >= totalPlannedHB ? 'Nominal staffing' : 'Minor gap in canning'}`, isPositive: totalActualHB >= totalPlannedHB, text: "" }}
+          trend={{
+            value: filteredRecords.length === 0
+              ? "No H/B logs recorded"
+              : (totalActualHB >= totalPlannedHB ? "Nominal staffing" : "Shortage detected on floor"),
+            isPositive: totalActualHB >= totalPlannedHB,
+            text: ""
+          }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -249,15 +255,27 @@ export function HBManagement() {
           title="Headcount Shortage"
           value={totalShortage === 0 ? "0" : totalShortage}
           unit="Operators"
-          trend={{ value: totalShortage < 0 ? "Backup call recommended" : "Full coverage confirmed", isPositive: totalShortage === 0, text: "" }}
+          trend={{
+            value: filteredRecords.length === 0
+              ? "No shortage logged"
+              : (totalShortage < 0 ? "Backup call recommended" : "Full coverage confirmed"),
+            isPositive: totalShortage === 0,
+            text: ""
+          }}
           icon={AlertTriangle}
           colorVariant={totalShortage < 0 ? "amber" : "emerald"}
         />
         <StatCard
           title="Hourly Pacing Reliability"
-          value="97.2%"
+          value={filteredRecords.length > 0
+            ? `${(filteredRecords.reduce((acc, r) => acc + (r.requiredHB > 0 ? Math.min(100, (r.actualHB / r.requiredHB) * 100) : 0), 0) / filteredRecords.length).toFixed(1)}%`
+            : "0%"}
           unit="On-Schedule"
-          trend={{ value: "+1.8% vs last shift", isPositive: true, text: "" }}
+          trend={{
+            value: filteredRecords.length > 0 ? "Live H/B coverage ratio" : "No H/B logs recorded",
+            isPositive: filteredRecords.length > 0,
+            text: ""
+          }}
           icon={Clock}
           colorVariant="cyan"
         />
