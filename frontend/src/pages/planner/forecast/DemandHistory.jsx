@@ -152,20 +152,21 @@ export function DemandHistory() {
   }, []);
 
   const historyRecords = useMemo(() => {
-    if (computedHistoryRecords.length > 0) {
-      return computedHistoryRecords;
+    const mappedServer = serverHistory.map((h) => ({
+      ...h,
+      forecastedQty: Number(h.forecastedQty ?? h.forecastedVolume ?? 0),
+      actualShippedQty: Number(h.actualShippedQty ?? h.actualShippedVolume ?? 0),
+      variancePercent: h.variancePercent ?? h.variance ?? "0.0%",
+      accuracyRate: h.accuracyRate ?? h.modelAccuracy ?? "100%",
+      otifCompliance: h.otifCompliance ?? "98.0%"
+    }));
+    if (mappedServer.length > 0 && computedHistoryRecords.length > 0) {
+      return [...mappedServer, ...computedHistoryRecords];
     }
-    if (serverHistory.length > 0) {
-      return serverHistory.map((h) => ({
-        ...h,
-        forecastedQty: Number(h.forecastedQty ?? h.forecastedVolume ?? 0),
-        actualShippedQty: Number(h.actualShippedQty ?? h.actualShippedVolume ?? 0),
-        variancePercent: h.variancePercent ?? h.variance ?? "0.0%",
-        accuracyRate: h.accuracyRate ?? h.modelAccuracy ?? "100%",
-        otifCompliance: h.otifCompliance ?? "98.0%"
-      }));
+    if (mappedServer.length > 0) {
+      return mappedServer;
     }
-    return [];
+    return computedHistoryRecords;
   }, [computedHistoryRecords, serverHistory]);
 
   const filtered = useMemo(() => {
@@ -310,7 +311,17 @@ export function DemandHistory() {
         />
         <StatCard
           title="FORECAST BIAS"
-          value="+1.2%"
+          value={
+            historyRecords.length > 0
+              ? `${(
+                  historyRecords.reduce((acc, r) => {
+                    const fc = Number(r.forecastedVolume || r.forecastQty || 0);
+                    const ac = Number(r.actualVolume || r.actualQty || 0);
+                    return acc + (fc > 0 ? ((ac - fc) / fc) * 100 : 0);
+                  }, 0) / historyRecords.length
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Slight Under-Forecast"
           icon={AlertCircle}
           colorVariant="emerald"

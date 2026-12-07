@@ -135,7 +135,7 @@ export function MaterialShortages() {
         />
         <StatCard
           title="Vulnerable Lines"
-          value="Line 1 & Line 2"
+          value={shortages.length > 0 ? `${shortages.length} Affected` : "None"}
           unit="Bottling & Blending"
           icon={Calendar}
           colorVariant="rose"

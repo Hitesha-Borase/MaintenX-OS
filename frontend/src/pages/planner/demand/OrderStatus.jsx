@@ -206,7 +206,18 @@ export function OrderStatus() {
         />
         <StatCard
           title="OTIF Fulfillment Rate"
-          value="98.4%"
+          value={
+            orders.length > 0
+              ? `${(
+                  (orders.filter((o) => {
+                    const st = (o.status || "").toLowerCase();
+                    return st === "fulfilled" || st === "dispatched" || st === "completed";
+                  }).length /
+                    orders.length) *
+                  100
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="On-Time Delivery Target"
           icon={Truck}
           colorVariant="amber"

@@ -138,7 +138,15 @@ export function ServiceRisk() {
         />
         <StatCard
           title="OTIF SLA Target"
-          value="98.5%"
+          value={
+            riskList.length > 0
+              ? `${(
+                  (riskList.filter((r) => Boolean(mitigations[r.id])).length /
+                    riskList.length) *
+                  100
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Current Projected: 99.1%"
           icon={TrendingDown}
           colorVariant="emerald"

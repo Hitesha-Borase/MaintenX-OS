@@ -2461,6 +2461,16 @@ export class PlanningService {
       version.status = "Published";
     }
 
+    try {
+      await db.execute(sql`
+        UPDATE public.pm_schedule_versions
+        SET status = 'Published', updated_at = NOW()
+        WHERE version_id = ${input.versionId} OR id::text = ${input.versionId}
+      `);
+    } catch (err: any) {
+      console.warn("DB publishSchedule error:", err.message);
+    }
+
     await notifyHandoff({
       tenantId,
       title: `Production Schedule Published — ${input.versionId}`,

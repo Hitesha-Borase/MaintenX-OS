@@ -349,7 +349,7 @@ export function APSScheduler() {
           >
             <option value="ALL">All Production Lines</option>
             {lines.map((l) => (
-              <option key={l.lineId} value={l.lineId}>{l.name}</option>
+              <option key={l.id || l.lineId || l.code} value={l.id || l.lineId || l.code}>{l.name}</option>
             ))}
           </select>
         </div>
@@ -649,7 +649,7 @@ export function APSScheduler() {
       {/* SPLIT ORDER MODAL */}
       {splitItem && (
         <div className="modal-backdrop" onClick={() => setSplitItem(null)}>
-          <div className="modal-content" style={{ maxWidth: "480px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "480px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Scissors size={18} color="#B27E33" />
@@ -693,7 +693,7 @@ export function APSScheduler() {
       {/* VIEW ORDER DETAILS MODAL */}
       {viewDetailItem && (
         <div className="modal-backdrop" onClick={() => setViewDetailItem(null)}>
-          <div className="modal-content" style={{ maxWidth: "560px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "560px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Eye size={18} color="#B27E33" />
@@ -752,7 +752,7 @@ export function APSScheduler() {
       {/* CREATE SCHEDULE MODAL */}
       {isCreateModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsCreateModalOpen(false)}>
-          <div className="modal-content" style={{ maxWidth: "540px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "540px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <CalendarRange size={18} color="#B27E33" />
@@ -940,7 +940,7 @@ export function APSScheduler() {
       {/* RESCHEDULE MODAL */}
       {rescheduleItem && (
         <div className="modal-backdrop" onClick={() => setRescheduleItem(null)}>
-          <div className="modal-content" style={{ maxWidth: "480px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "480px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Edit2 size={16} color="#B27E33" />
