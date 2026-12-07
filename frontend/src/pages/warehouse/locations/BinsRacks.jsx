@@ -32,22 +32,30 @@ export function BinsRacks() {
   const [activeTab, setActiveTab] = useState("QUEUE");
   const [backendBinsData, setBackendBinsData] = useState(null);
 
-  // Sync Bins & Racks from backend API on mount
-  React.useEffect(() => {
-    let isMounted = true;
+  const fetchBinsData = () => {
     warehouseService.getBinsLocations().then((res) => {
       const data = res?.data || res;
-      if (isMounted && data) {
-        setBackendBinsData(data);
-      }
+      if (data) setBackendBinsData(data);
     }).catch((err) => {
       console.warn("Backend bins fetch fallback:", err.message);
     });
-    return () => { isMounted = false; };
+  };
+
+  // Sync Bins & Racks from backend API on mount
+  React.useEffect(() => {
+    fetchBinsData();
   }, []);
 
-  // Show lots that are staged and need put-away
-  const stagedLots = lots.filter(lot => lot.status === "STAGED");
+  // Merge DB putAwayQueue (unbinned inventory_lots) with local InventoryContext staged lots
+  const stagedLots = React.useMemo(() => {
+    const dbQueue = Array.isArray(backendBinsData?.putAwayQueue) ? backendBinsData.putAwayQueue : [];
+    const ctxStaged = (lots || []).filter(lot => lot.status === "STAGED");
+    const seen = new Set(dbQueue.map(q => q.lotNumber || q.lot));
+    return [
+      ...dbQueue.map(q => ({ ...q, lotNumber: q.lotNumber || q.lot, materialName: q.materialName || q.material })),
+      ...ctxStaged.filter(l => !seen.has(l.lotNumber))
+    ];
+  }, [backendBinsData, lots]);
   
   // Pre-initialize selectedBins with recommended bins
   const [selectedBins, setSelectedBins] = useState(() => {
@@ -63,35 +71,39 @@ export function BinsRacks() {
   };
 
   const handlePutAway = async (lotNum) => {
-    const bin = selectedBins[lotNum] || "Cold Storage Zone A - Rack R04-B2";
+    const defaultBin = backendBinsData?.bins?.[0]?.binCode || "A-01-01";
+    const bin = selectedBins[lotNum] || defaultBin;
     try {
-      await warehouseService.completeBinPutAway({
+      const res = await warehouseService.completeBinPutAway({
         lotNumber: lotNum,
         destinationBin: bin,
-        operator: "Carlos Mendez"
-      }).catch(err => console.warn("completeBinPutAway offline:", err.message));
+        operator: "Warehouse Operator"
+      });
+      transferLotLocation(lotNum, bin);
+      fetchBinsData();
+      addToast(res?.message || `Put-Away Confirmed! Lot ${lotNum} stored in ${bin}. Inventory ledger updated.`, "success");
     } catch (e) {
-      console.warn("Putaway API err:", e);
+      addToast(e?.response?.data?.message || e.message || "Failed to execute put-away in PostgreSQL.", "error");
     }
-    transferLotLocation(lotNum, bin);
-    addToast(`Put-Away Confirmed! Lot ${lotNum} stored in ${bin}. Inventory ledger updated.`, "success");
   };
 
   const handlePutAwayAll = async () => {
     if (stagedLots.length === 0) return;
+    const defaultBin = backendBinsData?.bins?.[0]?.binCode || "A-01-01";
     for (const lot of stagedLots) {
-      const bin = selectedBins[lot.lotNumber] || lot.recommendedBin || "Cold Storage Zone A - Rack R04-B2";
+      const bin = selectedBins[lot.lotNumber] || lot.recommendedBin || defaultBin;
       try {
         await warehouseService.completePutAway({
           lotNumber: lot.lotNumber,
           destinationBin: bin,
-          operator: "Carlos Mendez"
-        }).catch(err => console.warn("completePutAway offline:", err.message));
+          operator: "Warehouse Operator"
+        });
+        transferLotLocation(lot.lotNumber, bin);
       } catch (e) {
         console.warn("Putaway API err:", e);
       }
-      transferLotLocation(lot.lotNumber, bin);
     }
+    fetchBinsData();
     addToast(`All ${stagedLots.length} staged lots successfully allocated and stored.`, "success");
   };
 

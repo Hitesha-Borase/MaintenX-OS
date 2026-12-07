@@ -108,7 +108,7 @@ export function QualityRecords() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Passed Tests</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              100% PASS
+              {records.length > 0 ? `${Math.round((records.filter(r => r.result === "PASS").length / records.length) * 100)}% PASS` : "0% PASS"}
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
@@ -127,7 +127,7 @@ export function QualityRecords() {
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            2 Leads
+            {new Set(records.map(r => r.officer || r.inspector).filter(Boolean)).size} Leads
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
             Dr. Rachel Thorne & Marcus Vance

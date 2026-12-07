@@ -415,7 +415,9 @@ export function PreOpChecklist() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Checkpoints</span></div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>100% Pre-Flight Required</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount > 0 ? "100% Pre-Flight Required" : "No checkpoints configured"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -437,7 +439,9 @@ export function PreOpChecklist() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: failedCount > 0 ? "#dc2626" : "#2B1D11" }}>{failedCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Issues</span></div>
-          <div style={{ fontSize: "11px", color: failedCount > 0 ? "#dc2626" : "#8B6914", fontWeight: 700, marginTop: "4px" }}>{failedCount === 0 ? "Zero Active Faults" : "Hold Trigger Required"}</div>
+          <div style={{ fontSize: "11px", color: failedCount > 0 ? "#dc2626" : "#8B6914", fontWeight: 700, marginTop: "4px" }}>
+            {totalCount === 0 ? "No inspections run" : failedCount === 0 ? "Zero Active Faults" : "Hold Trigger Required"}
+          </div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -448,9 +452,9 @@ export function PreOpChecklist() {
             </div>
           </div>
           <div style={{ fontSize: "18px", fontWeight: 900, color: "#B27E33", marginTop: "4px" }}>
-            {totalCount > 0 && pendingCount === 0 && failedCount === 0 ? "READY FOR RUN" : "INSPECTION ACTIVE"}
+            {totalCount === 0 ? "NOT STARTED" : pendingCount === 0 && failedCount === 0 ? "READY FOR RUN" : "INSPECTION ACTIVE"}
           </div>
-          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "6px" }}>{selectedLine || "LINE-2 (abc)"}</div>
+          <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "6px" }}>{selectedLine || "No Line Selected"}</div>
         </div>
       </div>
 
@@ -480,7 +484,7 @@ export function PreOpChecklist() {
                   <option key={l.id} value={l.displayName}>{l.displayName}</option>
                 ))
               ) : (
-                <option value="LINE-2 (abc)">LINE-2 (abc)</option>
+                <option value="">-- No Production Lines Found --</option>
               )}
             </select>
           </div>
@@ -508,7 +512,7 @@ export function PreOpChecklist() {
                   <option key={b.id} value={b.displayName}>{b.displayName}</option>
                 ))
               ) : (
-                <option value="BAT-2026-ORD2511">BAT-2026-ORD2511</option>
+                <option value="">-- No Scheduled Batches Found --</option>
               )}
             </select>
           </div>

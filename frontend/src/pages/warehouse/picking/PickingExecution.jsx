@@ -6,9 +6,7 @@ import warehouseService from "../../../services/warehouseService";
 export function PickingExecution() {
   const { addToast } = useApp();
 
-  const [items, setItems] = useState([
-    { id: 1, name: "Organic Orange Caps SKU-CAP-ORG-01", bin: "Bin A-01-B", qty: "1,500 Pcs", status: "Pending" }
-  ]);
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const fetchPickingExecution = async () => {
@@ -20,6 +18,8 @@ export function PickingExecution() {
         setItems(data.items);
       } else if (Array.isArray(data)) {
         setItems(data);
+      } else {
+        setItems([]);
       }
     } catch (err) {
       console.warn("Could not load picking execution queue from API:", err.message);
@@ -32,25 +32,31 @@ export function PickingExecution() {
     fetchPickingExecution();
   }, []);
 
-  const handlePick = async (id, name, bin, qty) => {
+  const handlePick = async (item) => {
+    const id = item.id;
+    const name = item.name;
+    const bin = item.targetBin || item.bin;
+    const qty = item.requiredQuantity || item.qty;
     try {
       const res = await warehouseService.confirmPickingExecution({
         id,
+        orderRef: item.orderRef,
+        lotNumber: item.lotNumber,
         item: name,
-        binLocation: bin || "Bin A-01-B",
-        quantity: qty || "1,500 Pcs",
-        operator: "Carlos Mendez"
+        binLocation: bin || "Staging Dock",
+        quantity: qty,
+        operator: "Warehouse Operator"
       });
-      const msg = res.data?.message || `Material pick confirmed: ${name}. Staged at STG-L1-IN.`;
+      const payload = res.data?.data || res.data || res;
+      const msg = payload?.message || `Material pick confirmed: ${name}.`;
       addToast(msg, "success");
+      setItems(prev =>
+        prev.map(p => p.id === id ? { ...p, status: "Picked", pickedQuantity: qty } : p)
+      );
+      await fetchPickingExecution();
     } catch (apiErr) {
-      console.warn("confirmPick error:", apiErr);
-      addToast(`Material pick confirmed: ${name}. Staged at STG-L1-IN.`, "success");
+      addToast(apiErr?.response?.data?.message || apiErr.message || `Failed to confirm pick for ${name}.`, "error");
     }
-
-    setItems(prev =>
-      prev.map(item => item.id === id ? { ...item, status: "Picked" } : item)
-    );
   };
 
   return (
@@ -80,8 +86,14 @@ export function PickingExecution() {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {items.length === 0 && !loading && (
+          <div style={{ padding: "32px", textAlign: "center", backgroundColor: "#ffffff", borderRadius: "16px", border: "1px solid #e8e6e1", color: "#71717a" }}>
+            No pending picking execution tasks found. Allocate or schedule a shipment order first.
+          </div>
+        )}
         {items.map((item) => {
-          const isPending = item.status.toLowerCase() === "pending";
+          const stLower = (item.status || "").toLowerCase();
+          const isPending = stLower === "pending" || stLower === "in progress";
           return (
             <div 
               key={item.id} 
@@ -98,8 +110,11 @@ export function PickingExecution() {
               }}
             >
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
                   <CheckSquare size={24} color="#a855f7" strokeWidth={2} />
+                  <span style={{ fontWeight: 700, fontSize: "15px", color: "#18181b" }}>
+                    {item.name} {item.lotNumber ? `(${item.lotNumber})` : ""}
+                  </span>
                   <span style={{ 
                     padding: "6px 12px", 
                     backgroundColor: isPending ? "#f4f4f5" : "#e8fbf0", 
@@ -111,16 +126,17 @@ export function PickingExecution() {
                     letterSpacing: "0.5px",
                     textTransform: "uppercase"
                   }}>
-                    {item.status.toUpperCase()}
+                    {(item.status || "PENDING").toUpperCase()}
                   </span>
                 </div>
-                <div style={{ fontSize: "15px", color: "#71717a", marginTop: "4px" }}>
-                  Location: {item.bin} <span style={{ margin: "0 4px" }}>•</span> Pick Target: {item.qty}
+                <div style={{ fontSize: "14px", color: "#71717a", marginTop: "4px" }}>
+                  Location: <strong>{item.targetBin || item.bin || "Staging Dock"}</strong> <span style={{ margin: "0 4px" }}>•</span> Pick Target: <strong>{item.requiredQuantity || item.qty || "1 Pallet"}</strong>
+                  {item.orderRef ? <> <span style={{ margin: "0 4px" }}>•</span> Order: <strong>{item.orderRef}</strong></> : null}
                 </div>
               </div>
 
               <button 
-                onClick={() => isPending && handlePick(item.id, item.name, item.bin, item.qty)}
+                onClick={() => isPending && handlePick(item)}
                 disabled={!isPending}
                 style={{
                   display: "flex",

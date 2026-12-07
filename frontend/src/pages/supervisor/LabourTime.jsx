@@ -86,10 +86,17 @@ export function LabourTime() {
 
   const handleAuthorizeOvertime = async () => {
     try {
-      const res = await dashboardService.authorizeSupervisorOvertime({});
-      addToast(res.message || "Shift Overtime authorized (+2.0 hrs) for Line 3 canning crew.", "success");
+      const targetLine = labour.lines?.[0]?.line || "Active Production Crew";
+      const targetShift = labour.shifts?.[0]?.shift || "Shift A (Day)";
+      const res = await dashboardService.authorizeSupervisorOvertime({
+        line: targetLine,
+        shift: targetShift,
+        hours: 2.0
+      });
+      await fetchLabourData();
+      addToast(res.message || `Shift Overtime authorized (+2.0 hrs) for ${targetLine}.`, "success");
     } catch (err) {
-      addToast("Shift Overtime authorized (+2.0 hrs) for Line 3 canning crew.", "success");
+      addToast(err?.response?.data?.message || err.message || "Failed to authorize overtime.", "danger");
     }
   };
 
@@ -121,13 +128,14 @@ export function LabourTime() {
         });
         return { ...prev, lines: updatedLines };
       });
+      await fetchLabourData();
       addToast(
         res.message || `Rebalanced ${rebalanceForm.operatorsCount} operator(s) from "${rebalanceForm.fromLine.split('—')[0].trim()}" to "${rebalanceForm.toLine.split('—')[0].trim()}".`,
         "success"
       );
       setIsRebalanceModalOpen(false);
     } catch (err) {
-      addToast(`Rebalanced ${rebalanceForm.operatorsCount} operator(s).`, "success");
+      addToast(err?.response?.data?.message || err.message || "Failed to rebalance crew.", "danger");
       setIsRebalanceModalOpen(false);
     }
   };

@@ -154,20 +154,17 @@ export function WorkOrderDetail() {
         supervisorName,
         actualHours: hoursNum
       });
-      if (updateWorkOrder) {
-        await updateWorkOrder(wo.dbId || wo.id, {
-          actualHours: hoursNum,
-          status: "Verified"
-        });
-      }
     } catch (err) {
       console.warn("Sign off notice:", err);
     }
     const signOffNote = isPlantManager
       ? `Managerial sign-off & operational clearance authorized by ${supervisorName}. Labour: ${hoursNum} hrs.`
       : `Supervisor sign-off completed by ${supervisorName}. Labour: ${hoursNum} hrs.`;
-    updateWorkOrderStatus(wo.id, "Verified", signOffNote);
-    completeWorkOrder(wo.id, { actualHours: hoursNum, status: "Verified" });
+    await completeWorkOrder(wo.id, {
+      actualHours: hoursNum,
+      status: "Closed",
+      resolution: signOffNote,
+    });
     if (refreshWorkOrders) {
       await refreshWorkOrders();
     }

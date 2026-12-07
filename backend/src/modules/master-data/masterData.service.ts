@@ -3528,11 +3528,11 @@ export class MasterDataService {
       });
 
       return rows.map((r) => {
-        const plantName = (r.plantId && plantMap.get(r.plantId)) || "Plant 1 - Meat Processing & Smokehouse Facility";
-        const lineName = (r.lineId && lineMap.get(r.lineId)) || "Line 1 - Smokehouse & Grinder Line";
+        const plantName = r.plantName || (r.plantId && plantMap.get(r.plantId)) || "Plant 1 - Meat Processing & Smokehouse Facility";
+        const lineName = r.lineName || (r.lineId && lineMap.get(r.lineId)) || "Line 1 - Smokehouse & Grinder Line";
         const rawStatus = (r.status || "Operational").trim();
         const formattedStatus = rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1).toLowerCase();
-        const rawCrit = (r.criticalLevel || "Medium").replace(/^CRITICAL_/i, "").replace(/_P[1-3]$/i, "");
+        const rawCrit = (r.criticalLevel || r.criticality || "Medium").replace(/^CRITICAL_/i, "").replace(/_P[1-3]$/i, "");
         const criticality = rawCrit.charAt(0).toUpperCase() + rawCrit.slice(1).toLowerCase();
 
         return {
@@ -3541,13 +3541,13 @@ export class MasterDataService {
           assetCode: r.assetCode,
           dbId: r.id,
           name: r.name,
-          type: r.modelNumber || "Packaging & Bottling",
+          type: r.type || r.modelNumber || "Packaging & Bottling",
           department: r.department || "Packaging",
           plant: plantName,
           plantId: r.plantId ? String(r.plantId) : "",
           line: lineName,
           lineId: r.lineId ? String(r.lineId) : null,
-          location: r.location || "Bay 4A",
+          location: r.location || "—",
           status: formattedStatus,
           health: Number(r.healthPercent) ?? 100,
           healthScore: Number(r.healthPercent) ?? 100,
@@ -3556,7 +3556,7 @@ export class MasterDataService {
           mttr: Number(r.mttrHours) || 0,
           vibration: null,
           temperature: null,
-          manufacturer: r.manufacturer || "Krones AG",
+          manufacturer: r.manufacturer || "",
           model: r.modelNumber || null,
           serialNumber: r.serialNumber || (r.assetCode ? `SN-${r.assetCode}` : null),
           nameplatePower: r.nameplatePower || null,
@@ -3579,21 +3579,53 @@ export class MasterDataService {
   async createAsset(tenantId: string | undefined, input: any) {
     const tId = tenantId || "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
     let plantId = input.plantId;
+    let resolvedPlantName = input.plant ? String(input.plant).trim() : null;
     if (!plantId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plantId)) {
-      const p = await db.select({ id: plants.id }).from(plants).limit(1);
-      plantId = p[0]?.id || "bead41e2-b735-41b8-bd00-bdba1682fb6a";
+      if (resolvedPlantName) {
+        const matchedPlant = await db
+          .select({ id: plants.id, name: plants.name })
+          .from(plants)
+          .where(or(eq(plants.code, resolvedPlantName), ilike(plants.name, `%${resolvedPlantName}%`)))
+          .limit(1);
+        if (matchedPlant[0]) {
+          plantId = matchedPlant[0].id;
+          resolvedPlantName = matchedPlant[0].name;
+        }
+      }
+      if (!plantId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(plantId)) {
+        const p = await db.select({ id: plants.id, name: plants.name }).from(plants).limit(1);
+        plantId = p[0]?.id || "bead41e2-b735-41b8-bd00-bdba1682fb6a";
+        if (!resolvedPlantName && p[0]?.name) resolvedPlantName = p[0].name;
+      }
     }
 
-    let lineId = input.lineId;
-    if (lineId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(lineId)) {
-      const pl = await db.select({ id: productionLines.id }).from(productionLines).where(or(eq(productionLines.name, lineId), eq(productionLines.code, lineId))).limit(1);
+    let lineId = input.lineId || null;
+    let resolvedLineName = input.line ? String(input.line).trim() : null;
+    const rawLineLookup = lineId || resolvedLineName;
+    if (rawLineLookup && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawLineLookup)) {
+      const pl = await db
+        .select({ id: productionLines.id, name: productionLines.name })
+        .from(productionLines)
+        .where(or(eq(productionLines.name, rawLineLookup), eq(productionLines.code, rawLineLookup), ilike(productionLines.name, `%${rawLineLookup}%`)))
+        .limit(1);
       lineId = pl[0]?.id || null;
+      if (pl[0]?.name && !resolvedLineName) resolvedLineName = pl[0].name;
     }
 
-    // Auto-increment code if needed: AST-001, AST-002...
+    // Preserve explicit custom Asset IDs; auto-generate only if blank or generic placeholder
     let assetCode = input.assetCode || input.assetId || input.id;
-    const isAutoFormat = !assetCode || assetCode.startsWith("AST-00") || assetCode.startsWith("AST-");
-    if (isAutoFormat) {
+    const cleanedCode = assetCode ? String(assetCode).trim().toUpperCase() : "";
+    const isBlankOrPlaceholder = !cleanedCode || /^ASSET-\d+$/i.test(cleanedCode);
+    let needsAutoCode = isBlankOrPlaceholder;
+    if (!needsAutoCode) {
+      const existingCheck = await db.select({ id: assets.id }).from(assets).where(and(eq(assets.tenantId, tId), eq(assets.assetCode, cleanedCode))).limit(1);
+      if (existingCheck[0]) {
+        assetCode = cleanedCode;
+      } else {
+        assetCode = cleanedCode;
+      }
+    }
+    if (needsAutoCode) {
       try {
         const existingRes = await db.execute(sql`SELECT asset_code FROM public.assets`);
         const rows = ((existingRes as any)?.rows || (Array.isArray(existingRes) ? existingRes : []));
@@ -3609,25 +3641,35 @@ export class MasterDataService {
       } catch {
         assetCode = `AST-${Date.now().toString().slice(-4)}`;
       }
-    } else {
-      assetCode = String(assetCode).trim().toUpperCase();
     }
 
     const name = String(input.name || "Unnamed Machine").trim();
+    const assetType = input.type ? String(input.type).trim() : null;
     const status = String(input.status || "OPERATIONAL").toUpperCase();
     const healthPercent = Number(input.health ?? input.healthPercent) || 98;
     const criticalLevel = String(input.criticality || input.criticalLevel || "IMPORTANT_P2");
     const mtbfHours = String(input.mtbf || input.mtbfHours || "400.0");
     const mttrHours = String(input.mttr || input.mttrHours || "1.5");
-    const manufacturer = String(input.manufacturer || "Krones AG").trim();
+    const manufacturer = input.manufacturer ? String(input.manufacturer).trim() : null;
     const modelNumber = String(input.model || input.modelNumber || input.type || "Packaging & Bottling").trim();
+    const location = input.location ? String(input.location).trim() : null;
+    const serialNumber = input.serialNumber ? String(input.serialNumber).trim() : `SN-${assetCode}`;
+    const nameplatePower = input.nameplatePower ? String(input.nameplatePower).trim() : null;
+    const ratedSpeed = input.ratedSpeed ? String(input.ratedSpeed).trim() : null;
+    const warrantyExpiry = input.warrantyExpiry ? String(input.warrantyExpiry).trim() : null;
+    const operatingHours = input.operatingHours != null || input.runtimeHours != null ? Number(input.operatingHours ?? input.runtimeHours) : null;
 
     const [inserted] = await db.insert(assets).values({
       tenantId: tId,
       plantId,
       lineId: lineId || null,
+      assetId: assetCode,
       assetCode,
       name,
+      type: assetType,
+      lineName: resolvedLineName,
+      plantName: resolvedPlantName,
+      criticality: input.criticality ? String(input.criticality).trim() : null,
       criticalLevel,
       status,
       healthPercent,
@@ -3635,7 +3677,13 @@ export class MasterDataService {
       mttrHours,
       manufacturer,
       modelNumber,
-      installDate: input.installedDate ? new Date(input.installedDate) : new Date(),
+      location,
+      serialNumber,
+      nameplatePower,
+      ratedSpeed,
+      warrantyExpiry,
+      operatingHours: Number.isFinite(operatingHours as number) ? operatingHours : null,
+      installDate: (input.commissionDate || input.installedDate) ? new Date(input.commissionDate || input.installedDate) : new Date(),
       lastServiceDate: new Date(),
     }).returning();
 
@@ -3645,24 +3693,30 @@ export class MasterDataService {
       assetCode: inserted.assetCode,
       dbId: inserted.id,
       name: inserted.name,
-      type: inserted.modelNumber,
+      type: inserted.type || inserted.modelNumber,
       department: input.department || "Packaging",
-      plant: input.plant || "Plant 1 - Meat Processing & Smokehouse Facility",
+      plant: inserted.plantName || resolvedPlantName || "Plant 1 - Meat Processing & Smokehouse Facility",
       plantId,
-      line: input.line || "Line 1 - Smokehouse & Grinder Line",
+      line: inserted.lineName || resolvedLineName || "Line 1 - Smokehouse & Grinder Line",
       lineId,
-      location: input.location || "Bay 4A - Main Hall",
+      location: inserted.location || "—",
       status: input.status || "Operational",
       health: inserted.healthPercent,
       healthScore: inserted.healthPercent,
       criticality: input.criticality || "Medium",
       mtbf: Number(inserted.mtbfHours),
       mttr: Number(inserted.mttrHours),
-      vibration: 1.5,
-      temperature: 55.0,
-      manufacturer: inserted.manufacturer,
+      vibration: null,
+      temperature: null,
+      manufacturer: inserted.manufacturer || "",
       model: inserted.modelNumber,
-      serialNumber: `SN-${inserted.assetCode}`,
+      serialNumber: inserted.serialNumber || `SN-${inserted.assetCode}`,
+      nameplatePower: inserted.nameplatePower || null,
+      ratedSpeed: inserted.ratedSpeed || null,
+      warrantyExpiry: inserted.warrantyExpiry || null,
+      runtimeHours: inserted.operatingHours ?? null,
+      operatingHours: inserted.operatingHours ?? null,
+      commissionDate: inserted.installDate ? new Date(inserted.installDate).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
       installedDate: inserted.installDate ? new Date(inserted.installDate).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
       createdAt: inserted.createdAt,
     };

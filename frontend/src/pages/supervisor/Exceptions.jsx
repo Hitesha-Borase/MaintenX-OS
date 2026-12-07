@@ -55,14 +55,14 @@ export function Exceptions() {
   const handleResolveException = async (id) => {
     try {
       await dashboardService.dispatchEscalation({ id, action: "resolve" });
+      await updateExceptionStatus(id, "Resolved", "Supervisor signed off resolution.");
+      setList((prev) =>
+        prev.map((e) => (e.id === id ? { ...e, status: "Resolved" } : e))
+      );
+      addToast(`Exception ${id} marked as Resolved.`, "success");
     } catch (err) {
-      console.warn("[Supervisor Exceptions] Resolve API warning:", err.message);
+      addToast(err?.response?.data?.message || err.message || `Failed to resolve exception ${id}.`, "danger");
     }
-    updateExceptionStatus(id, "Resolved", "Supervisor signed off resolution.");
-    setList((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status: "Resolved" } : e))
-    );
-    addToast(`Exception ${id} marked as Resolved.`, "success");
   };
 
   const filteredList = (list || []).filter((ex) => {

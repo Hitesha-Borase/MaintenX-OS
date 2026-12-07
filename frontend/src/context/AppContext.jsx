@@ -33,13 +33,15 @@ export function AppProvider({ children }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isQuickActionOpen, setIsQuickActionOpen] = useState(false);
   const [quickActionForm, setQuickActionForm] = useState(null);
+  const [quickActionMeta, setQuickActionMeta] = useState(null);
   const [qrModalData, setQrModalData] = useState(null); // { title: "Asset QR", code: "FM-001", type: "asset" }
   const [toasts, setToasts] = useState([]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const openQuickAction = React.useCallback((form = null) => {
+  const openQuickAction = React.useCallback((form = null, meta = null) => {
     setQuickActionForm(form);
+    setQuickActionMeta(meta);
     setIsQuickActionOpen(true);
   }, []);
 
@@ -93,6 +95,8 @@ export function AppProvider({ children }) {
     setIsQuickActionOpen,
     quickActionForm,
     setQuickActionForm,
+    quickActionMeta,
+    setQuickActionMeta,
     openQuickAction,
     qrModalData,
     openQrModal,

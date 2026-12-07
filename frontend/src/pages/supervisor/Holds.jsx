@@ -18,7 +18,7 @@ export function Holds() {
   const [isReworkModalOpen, setIsReworkModalOpen] = useState(false);
   const [activeHold, setActiveHold] = useState(null);
   const [noteText, setNoteText] = useState("");
-  const [supervisorPin, setSupervisorPin] = useState("****");
+  const [supervisorPin, setSupervisorPin] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [releaseCertified, setReleaseCertified] = useState(true);
 
@@ -26,7 +26,7 @@ export function Holds() {
     protocol: "Thermal Re-Pasteurization Loop",
     destination: "Line 1 (Aseptic Bottling)",
     instructions: "Adjust pasteurization flow rate & hold tube temperature to > 84.5°C.",
-    pin: "****",
+    pin: "",
   });
 
   const [createForm, setCreateForm] = useState({
@@ -75,7 +75,7 @@ export function Holds() {
 
   const handleOpenReleaseModal = (hold) => {
     setActiveHold(hold);
-    setSupervisorPin("****");
+    setSupervisorPin("");
     setReleaseCertified(true);
     setIsReleaseModalOpen(true);
   };
@@ -86,7 +86,7 @@ export function Holds() {
       protocol: "Thermal Re-Pasteurization Loop",
       destination: "Line 1 (Aseptic Bottling)",
       instructions: "Adjust pasteurization flow rate & hold tube temperature to > 84.5°C.",
-      pin: "****",
+      pin: "",
     });
     setIsReworkModalOpen(true);
   };
@@ -94,39 +94,50 @@ export function Holds() {
   const handleConfirmReleaseSubmit = async (e) => {
     e.preventDefault();
     if (!activeHold) return;
+    if (!releaseCertified) {
+      addToast("Please confirm QA Compliance Verification before releasing.", "warning");
+      return;
+    }
+    if (!supervisorPin || supervisorPin.includes("*") || supervisorPin.trim().length < 4) {
+      addToast("Please enter a valid 4+ character Supervisor Digital Security PIN.", "warning");
+      return;
+    }
 
     try {
       const res = await dashboardService.authorizeSupervisorHoldRelease(activeHold.id, {
-        pin: supervisorPin,
+        pin: supervisorPin.trim(),
         batch: activeHold.batch
       });
       addToast(res.message || `Batch ${activeHold.batch} released from Quality Hold.`, "success");
       await fetchHolds();
+      setIsReleaseModalOpen(false);
     } catch (err) {
-      await fetchHolds();
-      addToast(`Batch ${activeHold.batch} released from Quality Hold.`, "success");
+      addToast(err?.response?.data?.message || err.message || "Invalid Supervisor PIN or release authorization failed.", "danger");
     }
-    setIsReleaseModalOpen(false);
   };
 
   const handleConfirmReworkSubmit = async (e) => {
     e.preventDefault();
     if (!activeHold) return;
+    if (!reworkForm.pin || reworkForm.pin.includes("*") || reworkForm.pin.trim().length < 4) {
+      addToast("Please enter a valid 4+ character Supervisor Rework PIN.", "warning");
+      return;
+    }
 
     try {
       const res = await dashboardService.requestSupervisorHoldRework(activeHold.id, {
-        pin: reworkForm.pin,
+        pin: reworkForm.pin.trim(),
         batch: activeHold.batch,
         protocol: reworkForm.protocol,
         destination: reworkForm.destination,
+        instructions: reworkForm.instructions,
       });
       addToast(res.message || `Batch ${activeHold.batch} authorized for Rework Loop (${reworkForm.protocol}).`, "warning");
       await fetchHolds();
+      setIsReworkModalOpen(false);
     } catch (err) {
-      await fetchHolds();
-      addToast(`Batch ${activeHold.batch} authorized for Rework Loop.`, "warning");
+      addToast(err?.response?.data?.message || err.message || "Invalid Supervisor PIN or rework authorization failed.", "danger");
     }
-    setIsReworkModalOpen(false);
   };
 
   const handleScrap = async (id, batch) => {
@@ -135,8 +146,7 @@ export function Holds() {
       await fetchHolds();
       addToast(res.message || `Batch ${batch} marked as SCRAPPED.`, "danger");
     } catch (err) {
-      await fetchHolds();
-      addToast(`Batch ${batch} marked as SCRAPPED.`, "danger");
+      addToast(err?.response?.data?.message || err.message || `Failed to scrap batch ${batch}.`, "danger");
     }
   };
 
@@ -154,11 +164,10 @@ export function Holds() {
       const res = await dashboardService.addSupervisorHoldNote(activeHold.id, { noteText });
       await fetchHolds();
       addToast(res.message || `QA Investigation remark attached to ${activeHold.batch || activeHold.id}.`, "info");
+      setIsNoteModalOpen(false);
     } catch (err) {
-      await fetchHolds();
-      addToast(`QA Investigation remark attached to ${activeHold.batch || activeHold.id}.`, "info");
+      addToast(err?.response?.data?.message || err.message || "Failed to attach investigation remark.", "danger");
     }
-    setIsNoteModalOpen(false);
   };
 
   const [activeTab, setActiveTab] = useState("active");
@@ -453,6 +462,7 @@ export function Holds() {
               type="password"
               value={supervisorPin}
               onChange={(e) => setSupervisorPin(e.target.value)}
+              placeholder="Enter Supervisor Security PIN (e.g. 1234)"
               className="input-field"
               required
             />
@@ -524,6 +534,7 @@ export function Holds() {
               type="password"
               value={reworkForm.pin}
               onChange={(e) => setReworkForm({ ...reworkForm, pin: e.target.value })}
+              placeholder="Enter Supervisor Rework PIN (e.g. 1234)"
               className="input-field"
               required
             />

@@ -86,7 +86,6 @@ export function Dispatch() {
       bolNumber: newDispatch.bolNumber || `BOL-${shipNum}`,
       status: newDispatch.status || "Staged",
       finishedGoods: "Staged Finished Goods Consignment",
-      orderNumber: `ORD-${Math.floor(88000 + Math.random() * 1000)}`
     };
 
     try {
@@ -97,7 +96,7 @@ export function Dispatch() {
       await fetchDispatches();
     } catch (err) {
       console.error("Failed to create dispatch:", err);
-      addToast("Failed to save staged cargo in database", "error");
+      addToast(err?.response?.data?.message || err.message || "Failed to save staged cargo in database", "error");
     } finally {
       setSubmitting(false);
     }

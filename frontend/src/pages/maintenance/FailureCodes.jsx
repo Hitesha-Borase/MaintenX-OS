@@ -17,7 +17,7 @@ import { useCMMS } from "../../context/CMMSContext";
 import { useApp } from "../../context/AppContext";
 
 export function FailureCodes() {
-  const { failureCodes } = useCMMS();
+  const { failureCodes, addFailureCode } = useCMMS();
   const { addToast } = useApp();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -27,10 +27,18 @@ export function FailureCodes() {
   const [newSeverity, setNewSeverity] = useState("High");
   const [newDesc, setNewDesc] = useState("");
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     if (!newCode.trim() || !newName.trim()) return;
-    addToast(`Failure code ${newCode} added to catalog!`);
+    await addFailureCode({
+      code: newCode.trim().toUpperCase(),
+      name: newName.trim(),
+      category: newCategory,
+      severity: newSeverity,
+      description: newDesc.trim() || newName.trim(),
+      causeType: newCategory,
+    });
+    addToast(`Failure code ${newCode.trim().toUpperCase()} saved to database!`, "success");
     setIsAddModalOpen(false);
     setNewCode("");
     setNewName("");

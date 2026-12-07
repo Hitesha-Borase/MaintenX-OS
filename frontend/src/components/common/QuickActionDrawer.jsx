@@ -10,7 +10,7 @@ import { useRole } from "../../context/RoleContext";
 import { useException } from "../../context/ExceptionContext";
 
 export function QuickActionDrawer() {
-  const { isQuickActionOpen, setIsQuickActionOpen, addToast, quickActionForm, setQuickActionForm } = useApp();
+  const { isQuickActionOpen, setIsQuickActionOpen, addToast, quickActionForm, setQuickActionForm, quickActionMeta, setQuickActionMeta } = useApp();
   const { assets: cmmsAssets, addWorkOrder, reportBreakdown, failureCodes: cmmsFailureCodes } = useCMMS();
   const { assets: masterAssets, employees: masterEmployees } = useMasterData();
   const { currentRole } = useRole();
@@ -26,34 +26,35 @@ export function QuickActionDrawer() {
     } else if (!isQuickActionOpen) {
       setActiveForm(null);
       if (setQuickActionForm) setQuickActionForm(null);
+      if (setQuickActionMeta) setQuickActionMeta(null);
     }
-  }, [isQuickActionOpen, quickActionForm, setQuickActionForm]);
+  }, [isQuickActionOpen, quickActionForm, setQuickActionForm, setQuickActionMeta]);
 
-  // ─── ASSET SOURCE: Live PostgreSQL DB (MasterDataContext) with fallback ───
+  // ─── ASSET SOURCE: Merge Live PostgreSQL DB (MasterDataContext & CMMSContext) ───
   const assets = useMemo(() => {
-    if (masterAssets && masterAssets.length > 0) {
-      return masterAssets.map((a) => ({
-        id: a.dbId || a.id || a.assetCode || a.assetId,
-        code: a.assetCode || a.assetId || a.id,
-        name: a.name,
-        department: a.department || a.lineName || a.type || "Packaging",
-        line: a.lineName || a.line || a.department || "Line 1",
-        plant: a.plantId || a.plant || "Plant 1",
-        status: a.status || "Operational",
-        type: a.type || "",
-        _raw: a,
-      }));
-    }
-    return (cmmsAssets || []).map((a) => ({
-      id: a.id,
-      code: a.id,
+    const mergedMap = new Map();
+    const normalizeAsset = (a) => ({
+      id: a.dbId || a.id || a.assetCode || a.assetId,
+      code: a.assetCode || a.assetId || a.id,
       name: a.name,
-      department: a.department || "General",
-      line: a.line || "Line 1",
-      plant: a.plant || "Plant 1",
+      department: a.department || a.lineName || a.type || "Packaging",
+      line: a.lineName || a.line || a.department || "Line 1",
+      plant: a.plantId || a.plant || "Plant 1",
       status: a.status || "Operational",
       type: a.type || "",
-    }));
+      _raw: a,
+    });
+    (masterAssets || []).forEach((a) => {
+      const norm = normalizeAsset(a);
+      const key = (norm.code || norm.id || "").toUpperCase();
+      if (key) mergedMap.set(key, norm);
+    });
+    (cmmsAssets || []).forEach((a) => {
+      const norm = normalizeAsset(a);
+      const key = (norm.code || norm.id || "").toUpperCase();
+      if (key && !mergedMap.has(key)) mergedMap.set(key, norm);
+    });
+    return Array.from(mergedMap.values());
   }, [masterAssets, cmmsAssets]);
 
   // ─── TECHNICIAN SOURCE: Live PostgreSQL DB staff/employees ───
@@ -116,13 +117,27 @@ export function QuickActionDrawer() {
     ];
   }, [cmmsFailureCodes]);
 
-  // Sync default IDs when lists load
+  // Sync default IDs when lists load or quickActionMeta overrides assetId
   React.useEffect(() => {
     if (assets?.length > 0) {
+      if (quickActionMeta?.assetId) {
+        const matched = assets.find(
+          (a) =>
+            a.id === quickActionMeta.assetId ||
+            a.code === quickActionMeta.assetId ||
+            a._raw?.assetCode === quickActionMeta.assetId ||
+            a._raw?.dbId === quickActionMeta.assetId
+        );
+        if (matched) {
+          setWoAssetId(matched.id);
+          setBdAssetId(matched.id);
+          return;
+        }
+      }
       setWoAssetId((prev) => (assets.some((a) => a.id === prev) ? prev : assets[0].id));
       setBdAssetId((prev) => (assets.some((a) => a.id === prev) ? prev : assets[0].id));
     }
-  }, [assets]);
+  }, [assets, quickActionMeta]);
 
   React.useEffect(() => {
     if (technicians?.length > 0) {

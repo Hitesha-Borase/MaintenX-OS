@@ -19,32 +19,57 @@ import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { useCMMS } from "../../context/CMMSContext";
 import { useApp } from "../../context/AppContext";
+import { maintenanceService } from "../../services/maintenanceService";
 
 export function BreakdownDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { breakdowns, resolveBreakdown, addVerifiedSolution } = useCMMS();
+  const { breakdowns = [], resolveBreakdown, addVerifiedSolution } = useCMMS();
   const { addToast } = useApp();
 
   const bd = breakdowns.find((b) => b.id === id) || breakdowns[0];
 
-  const [repairNotes, setRepairNotes] = useState(bd.repairAction || "");
-  const [rootCauseText, setRootCauseText] = useState(bd.rootCause || "");
+  const [repairNotes, setRepairNotes] = useState(bd?.repairAction || "");
+  const [rootCauseText, setRootCauseText] = useState(bd?.rootCause || "");
   const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
 
-  const handleResolve = (e) => {
+  if (!bd) {
+    return (
+      <div style={{ padding: "32px", textAlign: "center" }}>
+        <p style={{ color: "var(--text-muted)", marginBottom: "16px" }}>Breakdown record not found.</p>
+        <Button variant="secondary" onClick={() => navigate("/maintenance/breakdowns")}>
+          Back to Breakdowns
+        </Button>
+      </div>
+    );
+  }
+
+  const handleResolve = async (e) => {
     e.preventDefault();
-    resolveBreakdown(bd.id, {
-      rootCause: rootCauseText || "Degraded gasket seal caused by thermal cycling.",
-      repairAction: repairNotes || "Replaced damaged gaskets and completed 10 bar pressure check."
+    await resolveBreakdown(bd.id, {
+      rootCause: rootCauseText || "Component failure identified.",
+      repairAction: repairNotes || "Repaired and verified operational."
     });
     addToast(`Breakdown ${bd.id} resolved! Asset restored to Operational state.`);
     setIsResolveModalOpen(false);
   };
 
-  const handleStartRCA = () => {
-    addToast(`RCA Investigation launched for Breakdown ${bd.id}!`);
-    navigate("/rca-capa");
+  const handleStartRCA = async () => {
+    try {
+      await maintenanceService.createRCAInvestigation({
+        assetId: bd.assetId,
+        assetName: bd.assetName,
+        sourceBreakdownId: bd.id,
+        failureCode: bd.failureCode,
+        severity: bd.severity,
+        title: `RCA for ${bd.assetName} (${bd.failureCode || "Breakdown"})`,
+        problemStatement: bd.symptom || "Unplanned equipment stoppage",
+      });
+    } catch (err) {
+      console.warn("RCA create notice:", err);
+    }
+    addToast(`RCA Investigation launched for Breakdown ${bd.id}!`, "success");
+    navigate("/ci/rca/investigations");
   };
 
   const handleCreateVerifiedSolution = () => {

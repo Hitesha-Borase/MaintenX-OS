@@ -947,7 +947,6 @@ export function AppContent() {
           <Route path="/costing" element={<RoleProtectedRoute><ExecManufacturingCost /></RoleProtectedRoute>} />
           <Route path="/rca-capa" element={<RoleProtectedRoute><QualityRCACAPAPage /></RoleProtectedRoute>} />
           <Route path="/labour" element={<RoleProtectedRoute><StaffingPage /></RoleProtectedRoute>} />
-          <Route path="/purchasing" element={<RoleProtectedRoute><WarehouseIncomingDeliveries /></RoleProtectedRoute>} />
           <Route path="/documents" element={<RoleProtectedRoute><WorkInstructions /></RoleProtectedRoute>} />
           <Route path="/reports" element={<RoleProtectedRoute><ReportsPage /></RoleProtectedRoute>} />
           <Route path="/shopfloor" element={<RoleProtectedRoute><OperatorDashboard /></RoleProtectedRoute>} />
@@ -967,8 +966,6 @@ export function AppContent() {
           <Route path="/quality/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/ci/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/ci/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
-          <Route path="/warehouse/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
-          <Route path="/warehouse/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/costing/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/costing/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/executive/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />

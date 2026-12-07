@@ -46,10 +46,9 @@ export function PickLists() {
   const fetchActiveAllocations = async () => {
     try {
       const res = await warehouseService.getActiveAllocations();
-      const data = res.data?.data || res.data || [];
-      if (Array.isArray(data)) {
-        setActiveAllocations(data);
-      }
+      const payload = res.data?.data || res.data || [];
+      const list = Array.isArray(payload) ? payload : (Array.isArray(payload?.allocations) ? payload.allocations : []);
+      setActiveAllocations(list);
     } catch (err) {
       console.warn("Could not load active allocations:", err.message);
     }
@@ -461,7 +460,7 @@ export function PickLists() {
                   {activeAllocations.map((item, idx) => (
                     <tr key={item.id || idx} style={{ borderBottom: "1px solid #f1f5f9", backgroundColor: idx % 2 === 0 ? "#ffffff" : "#fafafa" }}>
                       <td style={{ padding: "12px 16px", fontWeight: 700, color: "#0284c7" }}>
-                        {item.outboundReference}
+                        {item.outboundReference || item.outboundRef || "N/A"}
                       </td>
                       <td style={{ padding: "12px 16px", fontWeight: 600, color: "#0f172a" }}>
                         {item.lotNumber}
@@ -470,16 +469,16 @@ export function PickLists() {
                         {item.skuCode}
                       </td>
                       <td style={{ padding: "12px 16px", fontWeight: 700, color: "#16a34a" }}>
-                        {item.allocatedQuantity} {item.uom}
+                        {item.allocatedQuantity ?? item.quantity ?? 0} {item.uom}
                       </td>
                       <td style={{ padding: "12px 16px", color: "#64748b" }}>
-                        {item.binCode}
+                        {item.binCode || "Staging / Unbinned"}
                       </td>
                       <td style={{ padding: "12px 16px", color: "#b91c1c", fontWeight: 600 }}>
                         {item.expiryDate || "N/A"}
                       </td>
                       <td style={{ padding: "12px 16px", color: "#64748b", fontSize: "12px" }}>
-                        {item.createdAt ? new Date(item.createdAt).toLocaleString() : "N/A"}
+                        {(item.createdAt || item.allocatedAt) ? new Date(item.createdAt || item.allocatedAt).toLocaleString() : "N/A"}
                       </td>
                       <td style={{ padding: "12px 16px" }}>
                         <Badge variant="emerald">RESERVED</Badge>

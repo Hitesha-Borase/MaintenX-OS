@@ -33,7 +33,8 @@ export function PMChecklistExecute() {
   const returnUrl = searchParams.get("returnUrl") || "/maintenance/pm";
 
   const {
-    checklistTemplates,
+    checklistTemplates = [],
+    pmSchedules = [],
     handleFailedPMCheck,
     assets,
     updateAssetStatus,
@@ -43,7 +44,52 @@ export function PMChecklistExecute() {
   } = useCMMS();
   const { addToast } = useApp();
 
-  const template = checklistTemplates.find((t) => t.id === id) || checklistTemplates[0];
+  const matchedSchedule = pmSchedules.find(
+    (s) =>
+      s.dbId === scheduleIdParam ||
+      s.id === scheduleIdParam ||
+      s.scheduleCode === scheduleIdParam
+  );
+
+  const matchedAsset = assets.find(
+    (a) => a.id === assetParam || a.assetCode === assetParam || a.dbId === assetParam
+  );
+
+  const defaultFallbackTemplate = {
+    id: id || "CHK-001",
+    name: matchedSchedule?.templateName || matchedSchedule?.title || "Preventive Maintenance Inspection Checklist",
+    version: "v2.0",
+    frequency: matchedSchedule?.frequency || "Scheduled",
+    assetId: assetParam || matchedSchedule?.assetId || "",
+    assetName: matchedAsset?.name || matchedSchedule?.assetName || "Plant Equipment",
+    sections:
+      Array.isArray(matchedSchedule?.sections) && matchedSchedule.sections.length > 0
+        ? matchedSchedule.sections
+        : [
+            {
+              id: "sec-1",
+              title: "Safety, Guarding & Integrity Verification",
+              items: [
+                { id: "chk-1", label: "Verify safety interlocks, e-stops, and guarding integrity", type: "PASS_FAIL" },
+                { id: "chk-2", label: "Inspect seals, hoses, and manifolds for zero leaks", type: "PASS_FAIL" },
+              ],
+            },
+            {
+              id: "sec-2",
+              title: "Mechanical, Thermal & Operating Checks",
+              items: [
+                { id: "chk-3", label: "Main drive bearing RMS vibration", type: "NUMERICAL", unit: "mm/s", limitText: "< 3.0 mm/s", min: 0, max: 3.0 },
+                { id: "chk-4", label: "Housing / gearbox temperature", type: "NUMERICAL", unit: "°C", limitText: "< 75.0 °C", min: 15, max: 75 },
+                { id: "chk-5", label: "Verify lubrication level and drive belt tension", type: "PASS_FAIL" },
+              ],
+            },
+          ],
+  };
+
+  const foundTemplate = checklistTemplates.find((t) => t.id === id) || checklistTemplates[0];
+  const template = matchedSchedule?.sections?.length
+    ? { ...defaultFallbackTemplate, ...(foundTemplate || {}), sections: matchedSchedule.sections, name: matchedSchedule.title || foundTemplate?.name || defaultFallbackTemplate.name }
+    : (foundTemplate || defaultFallbackTemplate);
 
   // Helper to ensure clean sections without any leftover dummy readings
   const sanitizeSections = (rawSections) => {

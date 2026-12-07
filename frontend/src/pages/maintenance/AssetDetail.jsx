@@ -43,7 +43,7 @@ export function AssetDetail() {
     pmSchedules = [],
     breakdowns = [],
     spareParts = [],
-    iotTelemetry = {}
+    telemetryByAsset = {}
   } = useCMMS();
   const { addToast, openQrModal } = useApp();
 
@@ -88,6 +88,11 @@ export function AssetDetail() {
 
   const [selectedAssetId, setSelectedAssetId] = useState(initialAsset.id || initialAsset.assetCode);
   const currentAsset = assets.find((a) => a.id === selectedAssetId || a.assetCode === selectedAssetId) || initialAsset;
+  const assetTelemetry =
+    telemetryByAsset?.[currentAsset.assetCode] ||
+    telemetryByAsset?.[currentAsset.id] ||
+    telemetryByAsset?.[currentAsset.dbId] ||
+    null;
 
   // Edit Modal State
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -385,16 +390,16 @@ export function AssetDetail() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px" }}>
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Bearing Vibration</span>
-              <div style={{ fontSize: "18px", fontWeight: 800, color: Number(iotTelemetry?.vibration || 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {currentAsset.id && iotTelemetry?.vibration ? `${Number(iotTelemetry.vibration).toFixed(2)} mm/s` : "—"}
+              <div style={{ fontSize: "18px", fontWeight: 800, color: Number(assetTelemetry?.vibration ?? currentAsset.vibration ?? 0) > 3.0 ? "#EF4444" : "#10B981", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                {currentAsset.id && (assetTelemetry?.vibration ?? currentAsset.vibration) != null ? `${Number(assetTelemetry?.vibration ?? currentAsset.vibration).toFixed(2)} mm/s` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>ISO-10816 limit: &lt; 3.0 mm/s</span>
             </div>
 
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Housing Temp</span>
-              <div style={{ fontSize: "18px", fontWeight: 800, color: Number(iotTelemetry?.temperature || 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {currentAsset.id && iotTelemetry?.temperature ? `${Number(iotTelemetry.temperature).toFixed(1)}°C` : "—"}
+              <div style={{ fontSize: "18px", fontWeight: 800, color: Number(assetTelemetry?.temperature ?? currentAsset.temperature ?? 0) > 75 ? "#EF4444" : "#38BDF8", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                {currentAsset.id && (assetTelemetry?.temperature ?? currentAsset.temperature) != null ? `${Number(assetTelemetry?.temperature ?? currentAsset.temperature).toFixed(1)}°C` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Thermal ceiling: &lt; 80.0°C</span>
             </div>
@@ -402,7 +407,7 @@ export function AssetDetail() {
             <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 600 }}>Pneumatic Line Pressure</span>
               <div style={{ fontSize: "18px", fontWeight: 800, color: "#F59E0B", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
-                {currentAsset.id && iotTelemetry?.pressure ? `${Number(iotTelemetry.pressure).toFixed(2)} Bar` : "—"}
+                {currentAsset.id && (assetTelemetry?.pressure ?? currentAsset.pressure) != null ? `${Number(assetTelemetry?.pressure ?? currentAsset.pressure).toFixed(2)} Bar` : "—"}
               </div>
               <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Operating nominal: 6.0 ± 0.5 Bar</span>
             </div>

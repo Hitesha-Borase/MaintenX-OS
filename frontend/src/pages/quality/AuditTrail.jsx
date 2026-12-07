@@ -157,7 +157,9 @@ export function AuditTrail() {
           </div>
           <div>
             <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Audit Compliance Rate</div>
-            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>100% PASS</div>
+            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
+              {auditEvents.length > 0 ? "100% PASS" : "0 Events"}
+            </div>
           </div>
         </Card>
       </div>

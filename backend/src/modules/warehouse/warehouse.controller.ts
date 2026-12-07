@@ -217,8 +217,8 @@ export class WarehouseController {
   }
 
   async recordStockMovementTask(request: FastifyRequest, reply: FastifyReply) {
-    const data = await warehouseService.recordStockMovementTask(request.user.tenantId, request.body || {});
-    return reply.status(201).send(formatSuccess(data, `Stock movement ${data.id} logged cleanly`));
+    const data: any = await warehouseService.recordStockMovementTask(request.user.tenantId, request.body || {});
+    return reply.status(201).send(formatSuccess(data, `Stock movement ${data.id || data.transactionId || "MOV"} logged cleanly`));
   }
 
   async createTransfer(request: FastifyRequest, reply: FastifyReply) {
@@ -369,7 +369,8 @@ export class WarehouseController {
   }
 
   async simulateRecall(request: FastifyRequest, reply: FastifyReply) {
-    const data = await warehouseService.simulateRecall(request.user.tenantId, request.body || {}, (request.user as any)?.id);
+    const userId = (request.user as any)?.userId || (request.user as any)?.id;
+    const data = await warehouseService.simulateRecall(request.user.tenantId, request.body || {}, userId);
     return reply.send(formatSuccess(data, data.message));
   }
 
@@ -610,7 +611,8 @@ export class WarehouseController {
   // ==========================================
 
   async getWarehouseProfile(request: FastifyRequest, reply: FastifyReply) {
-    const data = await warehouseService.getWarehouseProfile(request.user.tenantId, (request.user as any)?.id);
+    const userId = (request.user as any)?.userId || (request.user as any)?.id;
+    const data = await warehouseService.getWarehouseProfile(request.user.tenantId, userId);
     return reply.send(formatSuccess(data));
   }
 

@@ -46,7 +46,14 @@ export function TroubleshootingWizard() {
 
   // Wizard state initialized for live data input
   const [selectedAssetId, setSelectedAssetId] = useState(paramAsset);
+  const [selectedFailureCode, setSelectedFailureCode] = useState(failureCodes?.[0]?.code || "MEC-004");
   const [symptom, setSymptom] = useState(paramSymptom);
+
+  React.useEffect(() => {
+    if (failureCodes?.length > 0 && !failureCodes.some((f) => f.code === selectedFailureCode)) {
+      setSelectedFailureCode(failureCodes[0].code);
+    }
+  }, [failureCodes]);
   const [diagnosticCheck, setDiagnosticCheck] = useState("");
   const [actualEvidence, setActualEvidence] = useState("");
   const [selectedCause, setSelectedCause] = useState("");
@@ -136,6 +143,7 @@ export function TroubleshootingWizard() {
   const handleSaveDraft = async () => {
     const draftData = {
       assetId: selectedAssetId,
+      failureCode: selectedFailureCode,
       symptom,
       diagnosticCheck,
       actualEvidence,
@@ -160,8 +168,8 @@ export function TroubleshootingWizard() {
       assetId: selectedAssetId,
       assetType: "Packaging & Bottling / Rotary Filler",
       applicableMachines: [selectedAssetId],
-      failureCode: "MEC-004",
-      failureCategory: "Mechanical",
+      failureCode: selectedFailureCode || "MEC-004",
+      failureCategory: failureCodes?.find((f) => f.code === selectedFailureCode)?.category || "Mechanical",
       rootCause: selectedCause,
       diagnosticSteps: diagnosticCheck ? diagnosticCheck.split("\n") : [],
       repairProcedure: repairProcedure ? repairProcedure.split("\n") : [],
@@ -247,6 +255,26 @@ export function TroubleshootingWizard() {
                     {a.id} - {a.name} ({a.department})
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Failure Mode / ISO Code</label>
+              <select className="form-select" value={selectedFailureCode} onChange={(e) => setSelectedFailureCode(e.target.value)}>
+                {failureCodes && failureCodes.length > 0 ? (
+                  failureCodes.map((fc) => (
+                    <option key={fc.code || fc.id} value={fc.code}>
+                      {fc.code} — {fc.name || fc.symptom} ({fc.category})
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="MEC-004">MEC-004 — Bearing / Mechanical Fault</option>
+                    <option value="ELE-002">ELE-002 — Electrical / Drive Fault</option>
+                    <option value="PNE-003">PNE-003 — Pneumatic / Pressure Fault</option>
+                    <option value="SEN-004">SEN-004 — Sensor / Calibration Drift</option>
+                  </>
+                )}
               </select>
             </div>
 

@@ -117,6 +117,18 @@ export const maintenanceService = {
     return apiClient.patch("/maintenance/profile", profileData);
   },
 
+  async getFailureCodes() {
+    return apiClient.get("/maintenance/failure-codes");
+  },
+
+  async createFailureCode(data) {
+    return apiClient.post("/maintenance/failure-codes", data);
+  },
+
+  async deleteFailureCode(id) {
+    return apiClient.delete(`/maintenance/failure-codes/${id}`);
+  },
+
   async getSpareParts() {
     return apiClient.get("/maintenance/spare-parts");
   },
@@ -150,6 +162,14 @@ export const maintenanceService = {
 
   async getReliabilityMetrics() {
     return apiClient.get("/maintenance/reliability");
+  },
+
+  async getPMChecklistTemplates() {
+    return apiClient.get("/maintenance/pm-checklists/templates");
+  },
+
+  async createPMChecklistTemplate(data) {
+    return apiClient.post("/maintenance/pm-checklists/templates", data);
   },
 
   async executePMChecklist(data) {

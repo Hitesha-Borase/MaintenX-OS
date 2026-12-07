@@ -155,7 +155,7 @@ export function BatchReview() {
             {totalBatches}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Across Lines 1, 2, 3, 4
+            {totalBatches > 0 ? "Active production lines" : "No active batches"}
           </div>
         </Card>
 

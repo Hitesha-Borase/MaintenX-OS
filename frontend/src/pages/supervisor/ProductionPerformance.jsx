@@ -26,7 +26,7 @@ export function ProductionPerformance() {
   const [isSpeedModalOpen, setIsSpeedModalOpen] = useState(false);
   const [isParetoModalOpen, setIsParetoModalOpen] = useState(false);
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
-  const [speedLimit, setSpeedLimit] = useState(600);
+  const [speedLimit, setSpeedLimit] = useState(0);
   const [paretoData, setParetoData] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -35,7 +35,7 @@ export function ProductionPerformance() {
     status: "RUNNING",
     producedQuantity: 0,
     scrapQuantity: 0,
-    speedBPM: 580,
+    speedBPM: 0,
   });
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function ProductionPerformance() {
         status: activeOrder.status || "RUNNING",
         producedQuantity: Number(activeOrder.producedQuantity || activeOrder.produced_quantity) || 0,
         scrapQuantity: Number(activeOrder.scrapQuantity || activeOrder.scrap_quantity) || 0,
-        speedBPM: activeOrder.currentSpeedBPM || (Number(activeOrder.notes?.match(/(\d+)\s*BPM/)?.[1]) || 580),
+        speedBPM: activeOrder.currentSpeedBPM || (Number(activeOrder.notes?.match(/(\d+)\s*BPM/)?.[1]) || 0),
       });
     }
   }, [activeOrder]);
@@ -74,7 +74,7 @@ export function ProductionPerformance() {
         status: activeOrder.status || "RUNNING",
         producedQuantity: Number(activeOrder.producedQuantity || activeOrder.produced_quantity) || 0,
         scrapQuantity: Number(activeOrder.scrapQuantity || activeOrder.scrap_quantity) || 0,
-        speedBPM: activeOrder.currentSpeedBPM || (Number(activeOrder.notes?.match(/(\d+)\s*BPM/)?.[1]) || 580),
+        speedBPM: activeOrder.currentSpeedBPM || (Number(activeOrder.notes?.match(/(\d+)\s*BPM/)?.[1]) || 0),
       });
     }
     setIsUpdateModalOpen(true);
@@ -85,13 +85,18 @@ export function ProductionPerformance() {
     try {
       const res = await dashboardService.setSupervisorProductionSpeedLimit({
         speedLimit: Number(speedLimit),
-        line: lineName
+        line: lineName,
+        lineId: activeOrder?.lineId || activeOrder?.line?.id,
+        orderId: activeOrder?.id
       });
+      if (syncWithBackend) {
+        await syncWithBackend();
+      }
       addToast(res.message || `Line speed cap set to ${speedLimit} BPM for ${lineName}.`, "success");
+      setIsSpeedModalOpen(false);
     } catch (err) {
-      addToast(`Line speed cap set to ${speedLimit} BPM for ${lineName}.`, "success");
+      addToast(err?.response?.data?.message || err.message || "Failed to update speed limit.", "danger");
     }
-    setIsSpeedModalOpen(false);
   };
 
   const handleSaveProductionRun = async (e) => {
@@ -133,20 +138,20 @@ export function ProductionPerformance() {
   // Safely extract line name — backend may return object {id, name, code, ...} or a plain string
   const lineName = (() => {
     const l = activeOrder?.line;
-    if (!l) return "Line 1";
+    if (!l) return "Unassigned Line";
     if (typeof l === "string") return l;
-    if (typeof l === "object") return l.name || l.code || l.lineType || "Line 1";
-    return "Line 1";
+    if (typeof l === "object") return l.name || l.code || l.lineType || "Unassigned Line";
+    return "Unassigned Line";
   })();
 
   const isRunning = activeOrder?.status === "RUNNING" || activeOrder?.status === "Running";
   const produced = Number(activeOrder?.producedQuantity || activeOrder?.produced_quantity) || 0;
   const scrap = Number(activeOrder?.scrapQuantity || activeOrder?.scrap_quantity) || 0;
   const target = Number(activeOrder?.targetQuantity || activeOrder?.target_quantity) || 0;
-  const ratedSpeed = Number(speedLimit) || 600;
+  const ratedSpeed = Number(speedLimit) || Number(activeOrder?.targetSpeedBPM) || 0;
 
   const actualSpeed = isRunning
-    ? (activeOrder?.currentSpeedBPM || (Number(activeOrder?.notes?.match(/(\d+)\s*BPM/)?.[1]) || 580))
+    ? (activeOrder?.currentSpeedBPM || (Number(activeOrder?.notes?.match(/(\d+)\s*BPM/)?.[1]) || 0))
     : 0;
 
   // Real industrial OEE calculations based on PostgreSQL data:
@@ -244,7 +249,9 @@ export function ProductionPerformance() {
           Production Velocity Analysis
         </h3>
         <p style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-          {isRunning ? (
+          {!activeOrder ? (
+            "No active production order running."
+          ) : isRunning ? (
             <>
               {lineName} is currently operating at <strong style={{ color: "var(--text-primary)" }}>{actualSpeed} BPM</strong> (Capped Limit: <strong style={{ color: "#0284C7" }}>{ratedSpeed} BPM</strong>).
               Order <strong>{activeOrder?.orderNumber || activeOrder?.id}</strong> is actively in progress (<strong style={{ color: "var(--text-primary)" }}>{produced.toLocaleString()} / {target.toLocaleString()} units</strong> • {completionPct}% complete).
@@ -263,7 +270,7 @@ export function ProductionPerformance() {
         isOpen={isUpdateModalOpen}
         onClose={() => setIsUpdateModalOpen(false)}
         title="Update Production Run & Floor Telemetry"
-        subtitle={`Order: ${activeOrder?.orderNumber || "ORD-200"} • Line: ${lineName}`}
+        subtitle={`Order: ${activeOrder?.orderNumber || "None"} • Line: ${lineName}`}
         maxWidth="500px"
         footer={
           <>

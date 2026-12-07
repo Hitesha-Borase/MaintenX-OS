@@ -609,7 +609,8 @@ export function BreakdownList() {
         const status = row.status || "Open";
         const isClosed = status === "Closed";
         const isResolved = status === "Resolved";
-        const isInvestigatingOrInProgress = status === "Investigating" || status === "In Progress";
+        const isInvestigatingOrInProgress =
+          status === "Investigating" || status === "In Progress" || status === "Active Repair";
         const isUnassigned = !row.technician || row.technician === "Unassigned";
 
         return (
@@ -652,7 +653,7 @@ export function BreakdownList() {
             )}
 
             {/* Contextual: + WO (if no linked work order & not closed) */}
-            {!row.linkedWorkOrder && !isClosed && (
+            {(!row.linkedWorkOrder || row.linkedWorkOrder === "-") && !isClosed && (
               <button
                 type="button"
                 className="table-btn table-btn-wo"

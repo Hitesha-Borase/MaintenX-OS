@@ -235,24 +235,12 @@ export function WarehouseDashboard() {
     loadStats();
   }, []);
 
-  // Approved Quick Actions
+  // Approved Quick Actions (Navigate cleanly without inserting dummy stock)
   const handleReceive = async () => {
-    try {
-      await warehouseService.quickReceive({ stage: stats.activeStage });
-      addToast(`Receiving session opened for ${stats.activeStage}`, "success");
-    } catch (err) {
-      console.warn("Quick receive API fallback:", err.message);
-    }
     navigate("/warehouse/receiving/receive");
   };
 
   const handleScanBarcode = async () => {
-    try {
-      await warehouseService.scanBarcode("LOT-RM-ORG-4402");
-      addToast("Barcode scanner initialized & connected to WMS", "info");
-    } catch (err) {
-      console.warn("Scan barcode API fallback:", err.message);
-    }
     navigate("/warehouse/receiving/scan");
   };
 
@@ -529,7 +517,7 @@ export function WarehouseDashboard() {
                     Assigned Production Line: <strong style={{ color: "var(--text-primary)" }}>{order.line?.name || "PET line"}</strong> &nbsp;|&nbsp; 
                     Target Volume: <strong style={{ color: "var(--text-primary)" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Bottles"}</strong>
                     {Number(order.producedQuantity) > 0 && (
-                      <> &nbsp;|&nbsp; Produced: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} (45%)</strong></>
+                      <> &nbsp;|&nbsp; Produced: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} ({Math.min(100, Math.round((Number(order.producedQuantity) / Math.max(1, Number(order.targetQuantity))) * 100))}%)</strong></>
                     )}
                     &nbsp;|&nbsp; Status: <span style={{ color: order.status === "RUNNING" ? "#10B981" : "#F59E0B", fontWeight: 700 }}>{order.status}</span>
                   </div>

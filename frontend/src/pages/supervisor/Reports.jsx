@@ -193,25 +193,37 @@ export function Reports() {
         />
         <StatCard
           title="Data Freshness"
-          value="Real-Time"
-          unit="Live"
-          trend={{ value: "Connected to plant telemetry", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "Real-Time" : "Idle"}
+          unit={reports.length > 0 ? "Live" : "No Feed"}
+          trend={{
+            value: reports.length > 0 ? "Connected to plant telemetry" : "Awaiting generated reports",
+            isPositive: reports.length > 0,
+            text: ""
+          }}
           icon={Sparkles}
           colorVariant="emerald"
         />
         <StatCard
           title="Audit Compliance"
-          value="100%"
-          unit="Certified"
-          trend={{ value: "ISO 22000 & 50001 compliant", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "100%" : "0%"}
+          unit={reports.length > 0 ? "Certified" : "No Audits"}
+          trend={{
+            value: reports.length > 0 ? "ISO 22000 & 50001 compliant" : "Generate a report to verify compliance",
+            isPositive: reports.length > 0,
+            text: ""
+          }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
           title="Scheduled Delivery"
-          value="Daily"
-          unit="Shift End"
-          trend={{ value: "Automatic email & print digest", isPositive: true, text: "" }}
+          value={reports.length > 0 ? "Daily" : "None"}
+          unit={reports.length > 0 ? "Shift End" : "Not Scheduled"}
+          trend={{
+            value: reports.length > 0 ? "Automatic email & print digest" : "No active schedules",
+            isPositive: reports.length > 0,
+            text: ""
+          }}
           icon={Calendar}
           colorVariant="amber"
         />

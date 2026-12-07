@@ -8,17 +8,17 @@ import warehouseService from "../../../services/warehouseService";
 export function Adjustments() {
   const { addToast } = useApp();
   const [loading, setLoading] = useState(false);
-  const [sku, setSku] = useState("SKU-CAP-ORG-01");
-  const [qtyChange, setQtyChange] = useState(-50);
-  const [reason, setReason] = useState("Damaged during bin move");
+  const [sku, setSku] = useState("");
+  const [qtyChange, setQtyChange] = useState(0);
+  const [reason, setReason] = useState("");
 
   const fetchAdjustmentContext = async () => {
     try {
       const res = await warehouseService.getOpsAdjustments();
       const data = res?.data || res;
-      if (data?.sku) setSku(data.sku);
+      if (data?.sku !== undefined) setSku(data.sku);
       if (data?.quantityAdjustment !== undefined) setQtyChange(data.quantityAdjustment);
-      if (data?.reason) setReason(data.reason);
+      if (data?.reason !== undefined) setReason(data.reason);
     } catch (err) {
       console.warn("Backend adjustments fetch fallback:", err.message);
     }
@@ -32,15 +32,16 @@ export function Adjustments() {
     e.preventDefault();
     setLoading(true);
     try {
-      await warehouseService.recordOpsAdjustment({
+      const res = await warehouseService.recordOpsAdjustment({
         targetSkuCode: sku,
         quantityAdjustment: Number(qtyChange),
         adjustmentReason: reason
       });
-      addToast(`Inventory stock adjusted for SKU ${sku} by ${qtyChange} units.`, "warning");
+      const data = res?.data || res;
+      addToast(data?.message || `Inventory stock adjusted for SKU ${sku} by ${qtyChange} units.`, "warning");
+      await fetchAdjustmentContext();
     } catch (apiErr) {
-      console.warn("Adjustment err:", apiErr);
-      addToast(`Inventory stock adjusted for SKU ${sku} by ${qtyChange} units.`, "warning");
+      addToast(apiErr?.response?.data?.message || apiErr.message || "Failed to adjust inventory stock.", "error");
     } finally {
       setLoading(false);
     }

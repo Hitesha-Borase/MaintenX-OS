@@ -13,8 +13,8 @@ export function CleaningVerification() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notes, setNotes] = useState("");
   const [data, setData] = useState({
-    atpTestResult: "4.2 RLU (PASSED)",
-    microbialResidue: "0.00% Zero Trace"
+    atpTestResult: "Not Tested",
+    microbialResidue: "No Result"
   });
 
   const fetchVerification = async () => {
@@ -26,8 +26,8 @@ export function CleaningVerification() {
         if (res.data.data.notes) setNotes(res.data.data.notes);
         if (res.data.data.atpTestResult) {
           setData({
-            atpTestResult: res.data.data.atpTestResult,
-            microbialResidue: res.data.data.microbialResidue || "0.00% Zero Trace"
+            atpTestResult: res.data.data.atpTestResult === "-" ? "Not Tested" : res.data.data.atpTestResult,
+            microbialResidue: (!res.data.data.microbialResidue || res.data.data.microbialResidue === "-") ? "No Result" : res.data.data.microbialResidue
           });
         }
       }
@@ -164,11 +164,11 @@ export function CleaningVerification() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
             <div style={{ padding: "14px", backgroundColor: "rgba(200, 149, 71, 0.08)", borderRadius: "10px", border: "1px solid rgba(200, 149, 71, 0.2)" }}>
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#8B6914" }}>ATP TEST RESULT</div>
-              <div style={{ fontSize: "18px", fontWeight: 850, color: "#2B1D11", marginTop: "4px" }}>4.2 RLU (PASSED)</div>
+              <div style={{ fontSize: "18px", fontWeight: 850, color: "#2B1D11", marginTop: "4px" }}>{data.atpTestResult}</div>
             </div>
             <div style={{ padding: "14px", backgroundColor: "rgba(200, 149, 71, 0.08)", borderRadius: "10px", border: "1px solid rgba(200, 149, 71, 0.2)" }}>
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#8B6914" }}>MICROBIAL RESIDUE</div>
-              <div style={{ fontSize: "18px", fontWeight: 850, color: "#2B1D11", marginTop: "4px" }}>0.00% Zero Trace</div>
+              <div style={{ fontSize: "18px", fontWeight: 850, color: "#2B1D11", marginTop: "4px" }}>{data.microbialResidue}</div>
             </div>
           </div>
 

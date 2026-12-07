@@ -122,14 +122,14 @@ export function BlockedBatches() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Primary Trigger</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              CCP-01
+              {holds.length > 0 ? "Active" : "None"}
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            Thermal
+            {holds.length > 0 ? "Quality Hold" : "None"}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Pasteurizer kill step excursion
+            {holds.length > 0 ? "Excursion or hold logged" : "No blocked batches"}
           </div>
         </Card>
 
@@ -141,7 +141,7 @@ export function BlockedBatches() {
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            Disposition
+            {holds.length > 0 ? "Disposition" : "Cleared"}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
             Rework / Scrap / Release decision

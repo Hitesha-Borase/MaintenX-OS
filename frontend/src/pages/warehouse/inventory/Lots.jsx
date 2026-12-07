@@ -52,7 +52,10 @@ export function Lots() {
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {lots.map((l) => (
+        {lots.map((l) => {
+          const upperStatus = (l.status || "").toUpperCase();
+          const isReleased = ["RELEASED", "APPROVED", "AVAILABLE", "SECURE STOCK", "STAGED"].includes(upperStatus);
+          return (
           <div 
             key={l.code} 
             style={{ 
@@ -62,25 +65,26 @@ export function Lots() {
               backgroundColor: "#ffffff",
               padding: "24px",
               borderRadius: "16px",
-              border: l.status === "Quarantined" ? "1px solid #fca5a5" : "1px solid #e8e6e1",
+              border: !isReleased ? "1px solid #fca5a5" : "1px solid #e8e6e1",
               boxShadow: "0 2px 8px rgba(0,0,0,0.02)"
             }}
           >
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "24px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap" }}>
                 <Layers size={24} color="#a855f7" strokeWidth={2} />
+                <span style={{ fontSize: "16px", fontWeight: 800, color: "#18181b" }}>{l.code}</span>
                 <span style={{ 
                   padding: "6px 12px", 
-                  backgroundColor: l.status === "Approved" ? "#e8fbf0" : "#fee2e2", 
-                  color: l.status === "Approved" ? "#10b981" : "#ef4444", 
-                  border: `1px solid ${l.status === "Approved" ? "#a7e6c4" : "#fca5a5"}`,
+                  backgroundColor: isReleased ? "#e8fbf0" : "#fee2e2", 
+                  color: isReleased ? "#10b981" : "#ef4444", 
+                  border: `1px solid ${isReleased ? "#a7e6c4" : "#fca5a5"}`,
                   borderRadius: "6px",
                   fontSize: "13px",
                   fontWeight: 700,
                   letterSpacing: "0.5px",
                   textTransform: "uppercase"
                 }}>
-                  {l.status.toUpperCase()}
+                  {upperStatus}
                 </span>
               </div>
               <div style={{ fontSize: "15px", color: "#71717a", marginTop: "4px" }}>
@@ -89,30 +93,31 @@ export function Lots() {
             </div>
 
             <button 
-              onClick={() => l.status === "Approved" && handleQuarantine(l.code, l.name)}
-              disabled={l.status !== "Approved"}
+              onClick={() => isReleased && handleQuarantine(l.code, l.name)}
+              disabled={!isReleased}
               style={{
                 display: "flex",
                 alignItems: "center",
                 gap: "6px",
                 padding: "8px 16px",
-                backgroundColor: l.status === "Approved" ? "#fee2e2" : "#f1f5f9",
-                color: l.status === "Approved" ? "#ef4444" : "#94a3b8",
-                border: l.status === "Approved" ? "1px solid #fca5a5" : "1px solid #e2e8f0",
+                backgroundColor: isReleased ? "#fee2e2" : "#f1f5f9",
+                color: isReleased ? "#ef4444" : "#94a3b8",
+                border: isReleased ? "1px solid #fca5a5" : "1px solid #e2e8f0",
                 borderRadius: "16px",
                 fontSize: "14px",
                 fontWeight: 600,
-                cursor: l.status === "Approved" ? "pointer" : "default",
+                cursor: isReleased ? "pointer" : "default",
                 transition: "background-color 0.2s"
               }}
-              onMouseOver={(e) => { if (l.status === "Approved") e.currentTarget.style.backgroundColor = '#fecaca' }}
-              onMouseOut={(e) => { if (l.status === "Approved") e.currentTarget.style.backgroundColor = '#fee2e2' }}
+              onMouseOver={(e) => { if (isReleased) e.currentTarget.style.backgroundColor = '#fecaca' }}
+              onMouseOut={(e) => { if (isReleased) e.currentTarget.style.backgroundColor = '#fee2e2' }}
             >
               <AlertCircle size={16} strokeWidth={2} />
-              {l.status === "Approved" ? "Quarantine" : "Quarantined"}
+              {isReleased ? "Quarantine" : "Quarantined"}
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

@@ -221,10 +221,10 @@ export function Workforce() {
       qualificationStatus: newEmployee.qualificationStatus || "In Qualification",
       status: newEmployee.status || "On Shift",
       phone: newEmployee.phone ? newEmployee.phone.trim() : "",
-      productivityScore: 95.0,
-      unitsPerHour: 150,
-      efficiency: "96.0%",
-      hoursWorkedMonth: 160,
+      productivityScore: 0,
+      unitsPerHour: 0,
+      efficiency: "0%",
+      hoursWorkedMonth: 0,
       plant: "Plant 1 - Meat Processing & Smokehouse Facility",
       activeStation: `${newEmployee.department || "Packaging"} Station`,
       shiftTiming: (newEmployee.shift || "").includes("Day") ? "06:00 - 14:30" : "14:30 - 22:30",
@@ -306,15 +306,27 @@ export function Workforce() {
           title="Active On Shift"
           value={employees.filter((e) => e.status === "On Shift").length}
           unit="Operators"
-          trend={{ value: "100% Shift A Attendance", isPositive: true, text: "" }}
+          trend={{
+            value: employees.length > 0
+              ? `${Math.round((employees.filter((e) => e.status === "On Shift").length / employees.length) * 100)}% Active Attendance`
+              : "No active roster",
+            isPositive: employees.some((e) => e.status === "On Shift"),
+            text: ""
+          }}
           icon={Users}
           colorVariant="emerald"
         />
         <StatCard
           title="Training Compliance"
-          value="96.2%"
+          value={employees.length > 0
+            ? `${Math.round((employees.filter((e) => e.trainingStatus === "Up to Date").length / employees.length) * 100)}%`
+            : "0%"}
           unit="Up to Date"
-          trend={{ value: "1 Due for Re-test", isPositive: false, text: "" }}
+          trend={{
+            value: `${employees.filter((e) => e.trainingStatus !== "Up to Date").length} Due for Re-test`,
+            isPositive: employees.filter((e) => e.trainingStatus !== "Up to Date").length === 0,
+            text: ""
+          }}
           icon={BookOpen}
           colorVariant="cyan"
         />
@@ -322,15 +334,25 @@ export function Workforce() {
           title="Fully Qualified"
           value={employees.filter((e) => e.qualificationStatus === "Fully Qualified").length}
           unit="Level 3 / Expert"
-          trend={{ value: "+2 Certified this month", isPositive: true, text: "" }}
+          trend={{
+            value: `${employees.filter((e) => e.qualificationStatus === "Fully Qualified").length} of ${employees.length} Certified`,
+            isPositive: true,
+            text: ""
+          }}
           icon={Award}
           colorVariant="indigo"
         />
         <StatCard
           title="Avg Plant Productivity"
-          value="96.8%"
+          value={employees.length > 0
+            ? `${(employees.reduce((sum, e) => sum + Number(e.productivityScore || 0), 0) / employees.length).toFixed(1)}%`
+            : "0%"}
           unit="Efficiency"
-          trend={{ value: "+3.4% above benchmark", isPositive: true, text: "" }}
+          trend={{
+            value: employees.length > 0 ? "Live workforce average" : "No telemetry recorded",
+            isPositive: employees.length > 0,
+            text: ""
+          }}
           icon={LineChart}
           colorVariant="emerald"
         />
@@ -1220,20 +1242,20 @@ export function Workforce() {
               <div style={{ padding: "12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", textAlign: "center" }}>
                 <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Productivity Score</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: "#10B981", marginTop: "4px" }}>
-                  {viewProductivityModal.productivityScore || 96.5}%
+                  {viewProductivityModal.productivityScore ?? 0}%
                 </div>
               </div>
               <div style={{ padding: "12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", textAlign: "center" }}>
                 <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Pacing Rate</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: "#0284C7", marginTop: "4px" }}>
-                  {viewProductivityModal.unitsPerHour || 154}
+                  {viewProductivityModal.unitsPerHour ?? 0}
                 </div>
                 <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Units / Hour</span>
               </div>
               <div style={{ padding: "12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", textAlign: "center" }}>
                 <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Monthly Hours</span>
                 <div style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)", marginTop: "4px" }}>
-                  {viewProductivityModal.hoursWorkedMonth || 168}h
+                  {viewProductivityModal.hoursWorkedMonth ?? 0}h
                 </div>
               </div>
             </div>
@@ -1241,7 +1263,7 @@ export function Workforce() {
             <div style={{ padding: "14px", border: "1px solid var(--border-subtle)", borderRadius: "8px" }}>
               <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "6px" }}>Operational Efficiency Benchmark</h4>
               <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: 0 }}>
-                Operator is currently operating at <strong>{viewProductivityModal.efficiency || '98.0%'}</strong> line yield standard with 0 quality holds and minimal micro-stoppage variance.
+                Operator is currently operating at <strong>{viewProductivityModal.efficiency || '0%'}</strong> line yield standard with 0 quality holds and minimal micro-stoppage variance.
               </p>
             </div>
           </div>

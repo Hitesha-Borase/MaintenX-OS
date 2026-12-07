@@ -1,16 +1,17 @@
 import React, { useState } from "react";
 
 export function ParetoChart({
-  items = [
-    { label: "Bearing Failure", count: 16, percentage: 35.5 },
-    { label: "Optical Sensor Glare", count: 12, percentage: 62.2 },
-    { label: "Gasket Leakage", count: 8, percentage: 80.0 },
-    { label: "Solenoid Sticking", count: 5, percentage: 91.1 },
-    { label: "Belt Jam / Sluggish", count: 4, percentage: 100.0 }
-  ],
+  items = [],
   height = 200
 }) {
   const [hovered, setHovered] = useState(null);
+  if (!items || items.length === 0) {
+    return (
+      <div style={{ height: `${height}px`, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+        No breakdown failure modes recorded yet.
+      </div>
+    );
+  }
   const maxCount = Math.max(...items.map((i) => i.count)) * 1.2 || 20;
 
   return (
