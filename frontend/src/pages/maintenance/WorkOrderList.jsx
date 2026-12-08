@@ -626,12 +626,7 @@ export function WorkOrderList() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Work Orders
             </h1>
-            <Badge variant="cyan">{workOrders.length} Total Orders</Badge>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
-            Manage scheduled, corrective and emergency maintenance tasks across all factory cells
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -654,7 +649,6 @@ export function WorkOrderList() {
           title="Open / Assigned"
           value={`${openCount}`}
           unit="orders"
-          trend={{ value: `${openCount} tasks pending`, isPositive: openCount === 0, text: "scheduled" }}
           icon={Wrench}
           colorVariant="amber"
           onClick={() => setStatusFilter("Open")}
@@ -663,7 +657,6 @@ export function WorkOrderList() {
           title="In Progress"
           value={`${inProgressCount}`}
           unit="active"
-          trend={{ value: "Work underway", isPositive: true, text: "shop floor" }}
           icon={Clock}
           colorVariant="cyan"
           onClick={() => setStatusFilter("In Progress")}
@@ -672,7 +665,6 @@ export function WorkOrderList() {
           title="P1 Critical Tasks"
           value={`${criticalCount}`}
           unit="urgent"
-          trend={{ value: criticalCount > 0 ? "Immediate Priority" : "Zero Critical", isPositive: criticalCount === 0, text: "safety & downtime" }}
           icon={AlertOctagon}
           colorVariant={criticalCount > 0 ? "rose" : "emerald"}
           onClick={() => setPriorityFilter("P1")}
@@ -681,7 +673,6 @@ export function WorkOrderList() {
           title="Completed & Closed"
           value={`${completedCount}`}
           unit="verified"
-          trend={{ value: "98.2% On-time SLA", isPositive: true, text: "maintenance SLA" }}
           icon={CheckCircle2}
           colorVariant="emerald"
           onClick={() => setStatusFilter("Completed")}

@@ -180,7 +180,7 @@ export function ProjectActions() {
         />
         <StatCard
           title="Execution Pace"
-          value="94%"
+          value={capaActions.length > 0 ? `${Math.round(((capaActions.length - overdueCapaCount) / capaActions.length) * 100)}%` : "0%"}
           unit="On-Time Delivery"
           icon={ShieldCheck}
           colorVariant="emerald"

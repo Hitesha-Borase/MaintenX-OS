@@ -83,46 +83,46 @@ export function WarehouseDashboard() {
   const [isStagePkgModalOpen, setIsStagePkgModalOpen] = useState(false);
   const [isCreateFgModalOpen, setIsCreateFgModalOpen] = useState(false);
 
-  // Modal Form States
+  // Modal Form States (Empty until user enters or selects a live DB record)
   const [issueRmForm, setIssueRmForm] = useState({
     lotNumber: "",
-    batchNumber: "BAT-2026-0885",
+    batchNumber: "",
     quantity: "",
-    uom: "Liters",
-    notes: "Raw material addition for batch blending"
+    uom: "Units",
+    notes: ""
   });
 
   const [createWipForm, setCreateWipForm] = useState({
-    batchNumber: "BAT-2026-0885",
+    batchNumber: "",
     lotNumber: "",
-    tankNumber: "Tank T-01",
-    volume: "8500",
-    uom: "Liters",
+    tankNumber: "",
+    volume: "",
+    uom: "Units",
     status: "RELEASED",
-    notes: "WIP citrus concentrate blend transferred to holding tank"
+    notes: ""
   });
 
   const [stagePkgForm, setStagePkgForm] = useState({
     lotNumber: "",
-    packagingLine: "PET line",
+    packagingLine: "",
     quantity: "",
-    uom: "Bottles",
-    runNumber: "PO-2026-3531",
-    notes: "Staged packaging for planned bottling run"
+    uom: "Units",
+    runNumber: "",
+    notes: ""
   });
 
   const [createFgForm, setCreateFgForm] = useState({
-    batchNumber: "PO-2026-3531",
+    batchNumber: "",
     wipLotNumber: "",
-    sku: "SKU-004",
-    productName: "SD HD",
-    finishedLot: `LOT-FG-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-    palletSerial: `PLT-PET-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-    quantity: "25,000 Bottles (25 Pallets)",
-    storageLocation: "Zone D - High Bay Rack H01",
-    qaStatus: "QA Released",
-    destination: "Main Logistics Distribution Center",
-    notes: "Finished output from PET line"
+    sku: "",
+    productName: "",
+    finishedLot: "",
+    palletSerial: "",
+    quantity: "",
+    storageLocation: "",
+    qaStatus: "QA Pending",
+    destination: "",
+    notes: ""
   });
 
   const loadStats = async (showToast = false) => {
@@ -383,10 +383,10 @@ export function WarehouseDashboard() {
   const openIssueModalForLot = (lot) => {
     setIssueRmForm({
       lotNumber: lot.lotNumber,
-      batchNumber: (flowSummary.processingBatches || [])[0]?.batchNumber || "BAT-2026-0885",
+      batchNumber: (flowSummary.processingBatches || [])[0]?.batchNumber || "",
       quantity: "",
-      uom: lot.uom || "Liters",
-      notes: `Issue from ${lot.lotNumber} for batch processing`
+      uom: lot.uom || "Units",
+      notes: ""
     });
     setIsIssueRmModalOpen(true);
   };
@@ -394,11 +394,11 @@ export function WarehouseDashboard() {
   const openStageModalForLot = (lot) => {
     setStagePkgForm({
       lotNumber: lot.lotNumber,
-      packagingLine: "Canning Line 1",
+      packagingLine: activeProductionOrders[0]?.line?.name || "",
       quantity: "",
-      uom: lot.uom || "Cans",
-      runNumber: "PKG-RUN-885",
-      notes: `Staging ${lot.lotNumber} for packaging line`
+      uom: lot.uom || "Units",
+      runNumber: activeProductionOrders[0]?.orderNumber || "",
+      notes: ""
     });
     setIsStagePkgModalOpen(true);
   };
@@ -417,9 +417,6 @@ export function WarehouseDashboard() {
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
             Warehouse Operations Hub
           </h1>
-          <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "var(--text-secondary)" }}>
-            Live material receipts, pallet stock levels, and line dispatch telemetry.
-          </p>
         </div>
 
         <Button
@@ -510,12 +507,12 @@ export function WarehouseDashboard() {
                       {order.orderNumber}
                     </strong>
                     <span style={{ fontSize: "14px", color: order.status === "RUNNING" ? "#10B981" : "#38BDF8", fontWeight: 600 }}>
-                      — {order.sku?.name || "SD HD"} ({order.sku?.skuCode || "SKU-004"})
+                      — {order.sku?.name || "Unassigned SKU"}{order.sku?.skuCode ? ` (${order.sku.skuCode})` : ""}
                     </span>
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                    Assigned Production Line: <strong style={{ color: "var(--text-primary)" }}>{order.line?.name || "PET line"}</strong> &nbsp;|&nbsp; 
-                    Target Volume: <strong style={{ color: "var(--text-primary)" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Bottles"}</strong>
+                    Assigned Production Line: <strong style={{ color: "var(--text-primary)" }}>{order.line?.name || "Unassigned Line"}</strong> &nbsp;|&nbsp; 
+                    Target Volume: <strong style={{ color: "var(--text-primary)" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong>
                     {Number(order.producedQuantity) > 0 && (
                       <> &nbsp;|&nbsp; Produced: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} ({Math.min(100, Math.round((Number(order.producedQuantity) / Math.max(1, Number(order.targetQuantity))) * 100))}%)</strong></>
                     )}
@@ -532,14 +529,14 @@ export function WarehouseDashboard() {
                     setActiveFlowTab("pkg-stage");
                     setStagePkgForm(prev => ({
                       ...prev,
-                      packagingLine: order.line?.name || "PET line",
+                      packagingLine: order.line?.name || "",
                       runNumber: order.orderNumber,
                       notes: `Staging packaging for Planner Order ${order.orderNumber}`
                     }));
                     setIsStagePkgModalOpen(true);
                   }}
                 >
-                  Stage Packaging for {order.line?.name || "PET line"}
+                  Stage Packaging{order.line?.name ? ` for ${order.line.name}` : ""}
                 </Button>
                 <Button
                   variant="primary"
@@ -550,11 +547,11 @@ export function WarehouseDashboard() {
                     setActiveFlowTab("pkg-run");
                     setCreateFgForm(prev => ({
                       ...prev,
-                      sku: order.sku?.skuCode || "SKU-004",
-                      productName: order.sku?.name || "SD HD",
+                      sku: order.sku?.skuCode || "",
+                      productName: order.sku?.name || "",
                       batchNumber: order.orderNumber,
                       wipLotNumber: `WIP-${order.orderNumber}`,
-                      quantity: `${Number(order.targetQuantity).toLocaleString()} ${order.sku?.uom || "Bottles"}`,
+                      quantity: `${Number(order.targetQuantity).toLocaleString()} ${order.sku?.uom || "Units"}`,
                       notes: `Packaging output for ${order.orderNumber}`
                     }));
                     setIsCreateFgModalOpen(true);
@@ -888,10 +885,10 @@ export function WarehouseDashboard() {
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <Badge variant="primary" size="sm">PLANNER WORK ORDER</Badge>
                         <strong style={{ color: "#FFFFFF", fontSize: "14px" }}>{order.orderNumber}</strong>
-                        <span style={{ color: "#38BDF8", fontSize: "13px" }}>— {order.sku?.name || "SD HD"} ({order.sku?.skuCode || "SKU-004"})</span>
+                        <span style={{ color: "#38BDF8", fontSize: "13px" }}>— {order.sku?.name || "Unassigned SKU"}{order.sku?.skuCode ? ` (${order.sku.skuCode})` : ""}</span>
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                        Assigned Line: <strong style={{ color: "#FFFFFF" }}>{order.line?.name || "PET line"}</strong> | Target Volume: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Bottles"}</strong> | Status: <strong style={{ color: order.status === "RUNNING" ? "#10B981" : "#F59E0B" }}>{order.status}</strong>
+                        Assigned Line: <strong style={{ color: "#FFFFFF" }}>{order.line?.name || "Unassigned Line"}</strong> | Target Volume: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong> | Status: <strong style={{ color: order.status === "RUNNING" ? "#10B981" : "#F59E0B" }}>{order.status}</strong>
                       </div>
                     </div>
                     <Button
@@ -901,14 +898,14 @@ export function WarehouseDashboard() {
                       onClick={() => {
                         setStagePkgForm(prev => ({
                           ...prev,
-                          packagingLine: order.line?.name || "PET line",
+                          packagingLine: order.line?.name || "",
                           runNumber: order.orderNumber,
                           notes: `Staging packaging for Planner Order ${order.orderNumber}`
                         }));
                         setIsStagePkgModalOpen(true);
                       }}
                     >
-                      Stage Packaging for {order.line?.name || "PET line"}
+                      Stage Packaging{order.line?.name ? ` for ${order.line.name}` : ""}
                     </Button>
                   </div>
                 ))}
@@ -1068,12 +1065,12 @@ export function WarehouseDashboard() {
                           {order.status === "RUNNING" ? "PRODUCTION OUTPUT ACTIVE" : "PLANNER OUTPUT SCHEDULED"}
                         </Badge>
                         <strong style={{ color: "#FFFFFF", fontSize: "14px" }}>{order.orderNumber}</strong>
-                        <span style={{ color: "#10B981", fontSize: "13px" }}>— {order.sku?.name || "SD HD"}</span>
+                        <span style={{ color: "#10B981", fontSize: "13px" }}>— {order.sku?.name || "Unassigned SKU"}</span>
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                        Target Output: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Bottles"}</strong> on {order.line?.name || "PET line"}
+                        Target Output: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong>{order.line?.name ? ` on ${order.line.name}` : ""}
                         {Number(order.producedQuantity) > 0 && (
-                          <> &nbsp;|&nbsp; Produced so far: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} Bottles</strong></>
+                          <> &nbsp;|&nbsp; Produced so far: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong></>
                         )}
                       </div>
                     </div>
@@ -1085,17 +1082,17 @@ export function WarehouseDashboard() {
                       onClick={() => {
                         setCreateFgForm(prev => ({
                           ...prev,
-                          sku: order.sku?.skuCode || "SKU-004",
-                          productName: order.sku?.name || "SD HD",
+                          sku: order.sku?.skuCode || "",
+                          productName: order.sku?.name || "",
                           batchNumber: order.orderNumber,
                           wipLotNumber: `WIP-${order.orderNumber}`,
-                          quantity: `${Number(order.targetQuantity).toLocaleString()} ${order.sku?.uom || "Bottles"}`,
+                          quantity: `${Number(order.targetQuantity).toLocaleString()} ${order.sku?.uom || "Units"}`,
                           notes: `Packaging output for ${order.orderNumber}`
                         }));
                         setIsCreateFgModalOpen(true);
                       }}
                     >
-                      Create Finished Pallet for {order.sku?.name || "SD HD"}
+                      Create Finished Pallet{order.sku?.name ? ` for ${order.sku.name}` : ""}
                     </Button>
                   </div>
                 ))}

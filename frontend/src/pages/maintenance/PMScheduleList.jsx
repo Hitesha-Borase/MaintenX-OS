@@ -475,12 +475,7 @@ export function PMScheduleList({ initialViewMode }) {
             <h1 style={{ fontSize: "clamp(20px, 3.5vw, 26px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.4px", lineHeight: 1.2 }}>
               Preventive Maintenance (PM) Scheduling
             </h1>
-            <Badge variant="emerald">ISO-55001 Runtime Master</Badge>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Interactive production line maintenance scheduling, automated runtime thresholds, and technician work order dispatch.
-          </p>
         </div>
 
         {/* View Switcher & Action Buttons */}
@@ -539,15 +534,6 @@ export function PMScheduleList({ initialViewMode }) {
           </div>
 
           <Button
-            variant="secondary"
-            icon={RotateCcw}
-            onClick={handleSyncTelemetry}
-            style={{ fontSize: "12px", padding: "8px 14px", borderRadius: "8px" }}
-          >
-            Sync Telemetry
-          </Button>
-
-          <Button
             variant="primary"
             icon={Plus}
             onClick={() => setIsAddModalOpen(true)}
@@ -575,21 +561,21 @@ export function PMScheduleList({ initialViewMode }) {
           colorVariant="amber"
         />
         <StatCard
-          title="Overdue PMs"
+          title="Overdue Service"
           value={overdueCount.toString()}
           unit="Critical"
           icon={Clock}
           colorVariant="rose"
         />
         <StatCard
-          title="Month PM Workload"
+          title="Monthly Service Hours"
           value={`${totalMonthHours} hrs`}
           unit={`${totalMonthTasks} Tasks`}
           icon={CalendarRange}
           colorVariant="cyan"
         />
         <StatCard
-          title="PM Compliance"
+          title="Scheduled Service"
           value={pmComplianceRate}
           unit="On-Time Rate"
           icon={CheckCircle2}
@@ -1042,60 +1028,6 @@ export function PMScheduleList({ initialViewMode }) {
       {/* LIST / TABLE VIEW */}
       {viewMode === "list" && (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          {/* Stage Filter Control Bar */}
-          <Card padding="14px">
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", marginRight: "6px" }}>
-                Filter PM Schedules by Stage:
-              </span>
-              <button
-                onClick={() => setStageFilter("ALL")}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: "6px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  backgroundColor: stageFilter === "ALL" ? "#C89547" : "var(--bg-card-subtle)",
-                  color: stageFilter === "ALL" ? "#261603" : "var(--text-secondary)",
-                  border: "1px solid var(--border-subtle)",
-                  cursor: "pointer"
-                }}
-              >
-                All PM Schedules ({pmSchedules.length})
-              </button>
-              <button
-                onClick={() => setStageFilter("PROCESSING")}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: "6px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  backgroundColor: stageFilter === "PROCESSING" ? "#C89547" : "var(--bg-card-subtle)",
-                  color: stageFilter === "PROCESSING" ? "#261603" : "var(--text-secondary)",
-                  border: "1px solid var(--border-subtle)",
-                  cursor: "pointer"
-                }}
-              >
-                🥣 Processing Stage PMs ({processingPmCount})
-              </button>
-              <button
-                onClick={() => setStageFilter("PACKAGING")}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: "6px",
-                  fontSize: "12px",
-                  fontWeight: 700,
-                  backgroundColor: stageFilter === "PACKAGING" ? "#C89547" : "var(--bg-card-subtle)",
-                  color: stageFilter === "PACKAGING" ? "#261603" : "var(--text-secondary)",
-                  border: "1px solid var(--border-subtle)",
-                  cursor: "pointer"
-                }}
-              >
-                📦 Packaging Stage PMs ({packagingPmCount})
-              </button>
-            </div>
-          </Card>
-
           <Card style={{ padding: "16px 20px", width: "100%", boxSizing: "border-box", borderRadius: "14px" }}>
             <DataTable
               title="Active Preventive Maintenance Schedules"

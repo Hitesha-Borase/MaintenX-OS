@@ -282,7 +282,7 @@ export function Evidence() {
         />
         <StatCard
           title="Integrity Audit"
-          value="100%"
+          value={evidenceList.length > 0 ? "100%" : "0%"}
           unit="Chain of Custody"
           icon={FileCheck}
           colorVariant="emerald"

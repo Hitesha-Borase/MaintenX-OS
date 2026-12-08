@@ -32,7 +32,10 @@ import { dashboardService } from "../../services/dashboardService";
 export function ProductionEntry() {
   const navigate = useNavigate();
   const { productionOrders = [], setProductionOrders } = useProduction();
-  const { addToast } = useApp();
+  const { addToast, user } = useApp();
+  const operatorDisplayName = user?.firstName
+    ? `${user.firstName} ${user.lastName || ""}`.trim()
+    : (user?.name || "Line Operator");
   const [searchParams] = useSearchParams();
   const orderNumberParam = searchParams.get("orderNumber");
 
@@ -42,15 +45,15 @@ export function ProductionEntry() {
   const [serverData, setServerData] = useState(null);
 
   const fallbackOrder = {
-    id: "PO-MEAT-2026-01",
-    orderNumber: "PO-MEAT-2026-01",
-    productName: "Hickory Smoked Bacon (Formula #82A/82B)",
-    line: "Line 4: Variovac Vacuum Packaging & Metal Detector",
-    targetQuantity: 10000,
-    producedQuantity: 8450,
-    scrapQuantity: 25,
+    id: "",
+    orderNumber: "No Active Order",
+    productName: "No Assigned Order",
+    line: "—",
+    targetQuantity: 0,
+    producedQuantity: 0,
+    scrapQuantity: 0,
     reworkQuantity: 0,
-    unit: "lbs"
+    unit: "Units"
   };
 
   const getSafeString = (val, fallback = "") => {
@@ -61,15 +64,16 @@ export function ProductionEntry() {
   };
 
   const activeOrder = {
-    id: getSafeString(serverData?.orderId || fallbackOrder.id, "PO-MEAT-2026-01"),
-    orderNumber: getSafeString(serverData?.activeOrderNumber || serverData?.orderNumber || fallbackOrder.orderNumber, "PO-MEAT-2026-01"),
-    productName: getSafeString(serverData?.productName || fallbackOrder.productName, "Hickory Smoked Bacon (Formula #82A/82B)"),
-    line: getSafeString(serverData?.lineName || fallbackOrder.line, "Line 4: Variovac Vacuum Packaging & Metal Detector"),
+    id: getSafeString(serverData?.orderId || fallbackOrder.id, ""),
+    orderNumber: getSafeString(serverData?.activeOrderNumber || serverData?.orderNumber || fallbackOrder.orderNumber, "No Active Order"),
+    productName: getSafeString(serverData?.productName || fallbackOrder.productName, "No Assigned Order"),
+    line: getSafeString(serverData?.lineName || fallbackOrder.line, "—"),
+    status: getSafeString(serverData?.status || "IDLE"),
     targetQuantity: serverData?.targetQuantity !== undefined ? serverData.targetQuantity : fallbackOrder.targetQuantity,
     producedQuantity: serverData?.producedQuantity !== undefined ? serverData.producedQuantity : fallbackOrder.producedQuantity,
     scrapQuantity: serverData?.scrapQuantity !== undefined ? serverData.scrapQuantity : fallbackOrder.scrapQuantity,
     reworkQuantity: serverData?.reworkQuantity !== undefined ? serverData.reworkQuantity : fallbackOrder.reworkQuantity,
-    unit: getSafeString(serverData?.unit || fallbackOrder.unit, "lbs")
+    unit: getSafeString(serverData?.unit || fallbackOrder.unit, "Units")
   };
 
   // Packaging Stepper & Scrap
@@ -90,30 +94,30 @@ export function ProductionEntry() {
   const [scrapNotes, setScrapNotes] = useState("Found during exit inspection");
 
   // Processing Operator States
-  const [selectedIngredient, setSelectedIngredient] = useState("Fresh Grade A Pork Bellies");
-  const [targetKg, setTargetKg] = useState(9800);
-  const [actualKg, setActualKg] = useState(9800);
-  const [ingredientLot, setIngredientLot] = useState("LOT-RM-PORK-2026");
-  const [vesselTemp, setVesselTemp] = useState(71.8);
-  const [vesselRpm, setVesselRpm] = useState(82.5); // Smokehouse RH%
-  const [vesselPressure, setVesselPressure] = useState(1.0);
+  const [selectedIngredient, setSelectedIngredient] = useState("");
+  const [targetKg, setTargetKg] = useState(0);
+  const [actualKg, setActualKg] = useState(0);
+  const [ingredientLot, setIngredientLot] = useState("");
+  const [vesselTemp, setVesselTemp] = useState(0);
+  const [vesselRpm, setVesselRpm] = useState(0);
+  const [vesselPressure, setVesselPressure] = useState(0);
   const [isCcpModalOpen, setIsCcpModalOpen] = useState(false);
-  const [digitalPin, setDigitalPin] = useState("4482");
-  const [wipVolume, setWipVolume] = useState(8450);
-  const [targetVesselTank, setTargetVesselTank] = useState("SMK-BAY-02");
-  const [activeRecipeStep, setActiveRecipeStep] = useState(3);
+  const [digitalPin, setDigitalPin] = useState("");
+  const [wipVolume, setWipVolume] = useState(0);
+  const [targetVesselTank, setTargetVesselTank] = useState("");
+  const [activeRecipeStep, setActiveRecipeStep] = useState(1);
 
   // Packaging Operator States
-  const [selectedWipLot, setSelectedWipLot] = useState("BAT-MEAT-2026-01");
-  const [pkgMaterialName, setPkgMaterialName] = useState("Heavy Barrier Vacuum Shrink Pouches");
-  const [pkgMaterialQty, setPkgMaterialQty] = useState(1000);
-  const [cappingTorque, setCappingTorque] = useState(12.0); // Vacuum level mbar
-  const [totalCases, setTotalCases] = useState(80);
-  const [targetFgBin, setTargetFgBin] = useState("COLD-BAY-02");
+  const [selectedWipLot, setSelectedWipLot] = useState("");
+  const [pkgMaterialName, setPkgMaterialName] = useState("");
+  const [pkgMaterialQty, setPkgMaterialQty] = useState(0);
+  const [cappingTorque, setCappingTorque] = useState(0);
+  const [totalCases, setTotalCases] = useState(0);
+  const [targetFgBin, setTargetFgBin] = useState("");
 
-  const targetQty = Number(activeOrder.targetQuantity) || 10000;
+  const targetQty = Number(activeOrder.targetQuantity) || 0;
   const currentProduced = Number(activeOrder.producedQuantity) || 0;
-  const pctComplete = Math.min(100, Math.round((currentProduced / targetQty) * 100));
+  const pctComplete = targetQty > 0 ? Math.min(100, Math.round((currentProduced / targetQty) * 100)) : 0;
 
   const fetchLiveStatus = () => {
     dashboardService.getProductionEntryStatus(orderNumberParam)
@@ -121,6 +125,13 @@ export function ProductionEntry() {
         if (data) {
           const resObj = data.data || data;
           setServerData(resObj);
+          const ordNum = String(resObj.activeOrderNumber || resObj.orderNumber || "").toUpperCase();
+          const ordType = String(resObj.orderType || "").toUpperCase();
+          if (ordType === "PACKAGING" || ordNum.startsWith("PKG-")) {
+            setOperatorStage("PACKAGING");
+          } else if (ordType === "PROCESSING" || ordNum.startsWith("PO-PROC-")) {
+            setOperatorStage("PROCESSING");
+          }
           if (Array.isArray(resObj.recentLogs)) {
             setRecentLogs(resObj.recentLogs);
           }
@@ -154,11 +165,16 @@ export function ProductionEntry() {
   // ─── Submit Packaging Good Output Log
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!activeOrder.id) {
+      addToast("No active order selected. Cannot log production output.", "error");
+      return;
+    }
 
     const addGood = Number(producedAdd) || 0;
     const addScrap = Number(scrapAdd) || 0;
     const addRework = Number(reworkAdd) || 0;
     const newTotal = currentProduced + addGood;
+    const unitLabel = activeOrder.unit || "Units";
 
     setSubmittingLog(true);
 
@@ -193,7 +209,7 @@ export function ProductionEntry() {
       const newLogEntry = {
         id: res?.logId || `LOG-${Math.floor(100 + Math.random() * 900)}`,
         time: timeStr,
-        operator: "Noah Bennett (Line Operator)",
+        operator: operatorDisplayName,
         goodUnits: addGood,
         scrapUnits: addScrap,
         runningTotal: newTotal,
@@ -201,11 +217,11 @@ export function ProductionEntry() {
       };
 
       setRecentLogs([newLogEntry, ...recentLogs]);
-      setLastLoggedMessage(res?.message || `+${addGood.toLocaleString()} Bottles Successfully Added! Total is now ${newTotal.toLocaleString()} / ${targetQty.toLocaleString()}`);
+      setLastLoggedMessage(res?.message || `+${addGood.toLocaleString()} ${unitLabel} Successfully Added! Total is now ${newTotal.toLocaleString()} / ${targetQty.toLocaleString()}`);
 
-      addToast(res?.message || `Successfully logged +${addGood} bottles produced! Current Total: ${newTotal.toLocaleString()}`, "success");
+      addToast(res?.message || `Successfully logged +${addGood} ${unitLabel} produced! Current Total: ${newTotal.toLocaleString()}`, "success");
     } catch (err) {
-      addToast(`Logged +${addGood} bottles produced! Current Total: ${(currentProduced + addGood).toLocaleString()}`, "success");
+      addToast(`Failed to log production output: ${err.message}`, "error");
     } finally {
       setSubmittingLog(false);
     }
@@ -214,6 +230,10 @@ export function ProductionEntry() {
   // ─── Log Scrap Defect
   const handleLogScrapSubmit = async (e) => {
     e.preventDefault();
+    if (!activeOrder.id) {
+      addToast("No active order selected. Cannot log scrap.", "error");
+      return;
+    }
     const addScrap = Number(scrapAdd) || 0;
     setLoggingScrap(true);
 
@@ -226,11 +246,10 @@ export function ProductionEntry() {
       });
 
       fetchLiveStatus();
-      addToast(res?.message || `Scrap reject of +${addScrap} units logged under defect category: "${defectCode}". Sent to Quality.`, "danger");
+      addToast(res?.message || `Scrap reject of +${addScrap} ${activeOrder.unit || "Units"} logged under defect category: "${defectCode}".`, "warning");
       setIsScrapModalOpen(false);
     } catch (err) {
-      addToast(`Scrap reject of +${addScrap} units logged under defect category: "${defectCode}". Sent to Quality.`, "danger");
-      setIsScrapModalOpen(false);
+      addToast(`Failed to log scrap defect: ${err.message}`, "error");
     } finally {
       setLoggingScrap(false);
     }
@@ -238,24 +257,30 @@ export function ProductionEntry() {
 
   // ─── Processing Operator Handlers
   const stepNames = {
-    1: "1. Raw Meat Prep & Curing Salt Dosing",
-    2: "2. Multi-Needle Brine Injection & Tumbling",
-    3: "3. Thermal Smokehouse Cycle (CCP-1)",
-    4: "4. Blast Chilling & Slicing Prep"
+    1: "1. Raw Material Prep & Weighing",
+    2: "2. Mixing & Formulation",
+    3: "3. Thermal / Process Cycle (CCP)",
+    4: "4. Cooling & Staging Prep"
   };
 
   const handleSelectRecipeStep = async (stepNumber) => {
+    if (!activeOrder.id) {
+      addToast("No active order selected. Open My Jobs to start an order first.", "error");
+      return;
+    }
+    const prevStep = activeRecipeStep;
     setActiveRecipeStep(stepNumber);
     try {
       await dashboardService.advanceProcessingRecipeStep({
         stepNumber,
         stepName: stepNames[stepNumber],
-        batchNumber: serverData?.batch?.batchNumber || "BAT-MEAT-2026-01"
+        batchNumber: serverData?.batch?.batchNumber || ""
       });
-      addToast(`Switched active eBR step to "${stepNames[stepNumber]}".`, "info");
+      addToast(`Switched active batch step to "${stepNames[stepNumber]}".`, "info");
       fetchLiveStatus();
     } catch (err) {
-      // step state updated locally
+      setActiveRecipeStep(prevStep);
+      addToast(`Failed to update batch step: ${err.message}`, "error");
     }
   };
 
@@ -408,11 +433,8 @@ export function ProductionEntry() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Production HMI Entry & Operator Console
+            Production Entry (Batch &amp; Output)
           </h1>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", margin: "2px 0 0 0" }}>
-            Dual-Stage HMI Touch Console for Processing Batch Execution (eBR/WIP) and Packaging Line Execution (FG Pallets).
-          </p>
         </div>
 
         {/* STAGE SWITCHER CONTROL TOOLBAR - MATCHED TO SIDEBAR GOLDEN AMBER THEME */}
@@ -437,7 +459,7 @@ export function ProductionEntry() {
               transition: "all 0.2s ease"
             }}
           >
-            <FlaskConical size={16} /> ⚡ Processing Operator Mode (eBR & WIP)
+            <FlaskConical size={16} /> 1. Processing (Make Batch)
           </button>
 
           <button
@@ -460,7 +482,7 @@ export function ProductionEntry() {
               transition: "all 0.2s ease"
             }}
           >
-            <Boxes size={16} /> 📦 Packaging Operator Mode (Runs & FG Pallets)
+            <Boxes size={16} /> 2. Packaging (Pack &amp; Count Output)
           </button>
         </div>
       </div>
@@ -487,14 +509,18 @@ export function ProductionEntry() {
                   cursor: "pointer"
                 }}
               >
-                {((serverData?.allOrders && serverData.allOrders.length > 0) ? serverData.allOrders : (productionOrders.length > 0 ? productionOrders : [fallbackOrder])).map((ord) => (
-                  <option key={ord.id || ord.orderNumber} value={ord.orderNumber}>
-                    {getSafeString(ord.orderNumber)} — {getSafeString(ord.productName || ord.skuName, "Product")} ({getSafeString(ord.status, "RUNNING")})
-                  </option>
-                ))}
+                {serverData?.allOrders && serverData.allOrders.length > 0 ? (
+                  serverData.allOrders.map((ord) => (
+                    <option key={ord.id || ord.orderNumber} value={ord.orderNumber}>
+                      {getSafeString(ord.orderNumber)} — {getSafeString(ord.productName || ord.skuName, "Product")} ({getSafeString(ord.status, "IDLE")})
+                    </option>
+                  ))
+                ) : (
+                  <option value="">No active orders in queue</option>
+                )}
               </select>
-              <Badge variant={activeOrder.status === "RUNNING" || activeOrder.status === "Running" ? "amber" : "subtle"}>
-                {getSafeString(activeOrder.status, "RUNNING")}
+              <Badge variant={activeOrder.status === "RUNNING" || activeOrder.status === "Running" ? "emerald" : "amber"}>
+                {getSafeString(activeOrder.status, "IDLE")}
               </Badge>
               <Badge variant="amber">
                 STAGE: {operatorStage}
@@ -511,7 +537,7 @@ export function ProductionEntry() {
             </div>
             <div style={{ fontSize: "24px", fontWeight: 900, color: "#B27E33", fontFamily: "var(--font-mono)" }}>
               {currentProduced.toLocaleString()}{" "}
-              <span style={{ fontSize: "14px", color: "var(--text-muted)", fontWeight: 500 }}>/ {targetQty.toLocaleString()} {activeOrder.unit || "lbs"}</span>
+              <span style={{ fontSize: "14px", color: "var(--text-muted)", fontWeight: 500 }}>/ {targetQty.toLocaleString()} {activeOrder.unit || "Units"}</span>
             </div>
           </div>
         </div>
@@ -523,7 +549,7 @@ export function ProductionEntry() {
               Progress: <strong style={{ color: "var(--text-primary)" }}>{pctComplete}%</strong> Completed
             </span>
             <span style={{ color: "var(--text-secondary)" }}>
-              Remaining: <strong style={{ color: "#B27E33" }}>{Math.max(0, targetQty - currentProduced).toLocaleString()} {activeOrder.unit || "lbs"}</strong>
+              Remaining: <strong style={{ color: "#B27E33" }}>{Math.max(0, targetQty - currentProduced).toLocaleString()} {activeOrder.unit || "Units"}</strong>
             </span>
           </div>
           <div style={{ width: "100%", height: "10px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", overflow: "hidden" }}>
@@ -537,6 +563,13 @@ export function ProductionEntry() {
             />
           </div>
         </div>
+
+        {!activeOrder.id && (
+          <div style={{ marginTop: "14px", padding: "10px 14px", backgroundColor: "#FEF3C7", borderRadius: "8px", border: "1px solid #F59E0B", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", color: "#92400E", fontSize: "12px", fontWeight: 700 }}>
+            <span>No active order in queue. Open My Jobs or wait for Planner to assign an order before logging output.</span>
+            <Button variant="secondary" size="sm" onClick={() => navigate("/operator/my-jobs")}>Open My Jobs →</Button>
+          </div>
+        )}
 
         {lastLoggedMessage && (
           <div style={{ marginTop: "14px", padding: "10px 14px", backgroundColor: "#FDF8F0", borderRadius: "8px", border: "1px solid #E2B670", display: "flex", alignItems: "center", gap: "8px", color: "#8C5B23", fontSize: "13px", fontWeight: 700 }}>
@@ -557,25 +590,27 @@ export function ProductionEntry() {
                 <FlaskConical color="#C89547" size={24} />
                 <div>
                   <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                    Step-by-Step Recipe & eBR Execution ({serverData?.recipeName || "Formula #82B Smoked Bacon Brine & Cure Recipe"})
+                    Step 1: Batch Recipe Steps{serverData?.recipeName ? ` (${serverData.recipeName})` : ""}
                   </h3>
                   <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Batch {serverData?.batch?.batchNumber || "BAT-MEAT-2026-01"} — Recipe {serverData?.batch?.recipeVersion || "v2.1"} ({serverData?.batch?.tankNumber || "SMK-BAY-02"})
+                    {serverData?.batch?.batchNumber
+                      ? `Batch: ${serverData.batch.batchNumber} • Recipe: ${serverData.batch.recipeVersion || "v1.0"}${serverData.batch.tankNumber ? ` • Station: ${serverData.batch.tankNumber}` : ""}`
+                      : "No active batch linked to this order"}
                   </span>
                 </div>
               </div>
-              <Button variant="primary" icon={ShieldCheck} onClick={() => setIsCcpModalOpen(true)}>
-                Sign-off CCP Lethality Step
+              <Button variant="primary" icon={ShieldCheck} onClick={() => setIsCcpModalOpen(true)} disabled={!activeOrder.id || actionLoading}>
+                Sign-off Safety Check (CCP)
               </Button>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
-              {[
-                { step: 1, title: "1. Raw Meat Prep & Curing Salt Dosing", detail: "Fresh Grade A Pork Bellies & Maple Curing Salt Scale Weighed" },
-                { step: 2, title: "2. Multi-Needle Brine Injection & Tumbling", detail: "Brine injection pick-up ~12-14% & vacuum tumbling" },
-                { step: 3, title: "3. Thermal Smokehouse Cycle (CCP-1)", detail: "Hickory smoke cycle & core lethality temp ≥ 71.1°C (160°F)" },
-                { step: 4, title: "4. Blast Chilling & Slicing Prep", detail: "Rapid chill down to ≤ 4.0°C prior to slicing & packaging" }
-              ].map((s) => {
+              {(Array.isArray(serverData?.recipeSteps) && serverData.recipeSteps.length > 0 ? serverData.recipeSteps : [
+                { step: 1, title: "1. Raw Material Prep & Weighing", detail: "Stage and weigh raw materials & verify lot traceability" },
+                { step: 2, title: "2. Mixing & Formulation", detail: "Blend ingredients per active batch BOM & target parameters" },
+                { step: 3, title: "3. Thermal / Process Cycle (CCP)", detail: "Monitor critical control point limits & sign off safety check" },
+                { step: 4, title: "4. Cooling & Staging Prep", detail: "Stabilize batch temperature prior to downstream packaging" }
+              ]).map((s) => {
                 const isCurrent = s.step === activeRecipeStep;
                 const isCompleted = s.step < activeRecipeStep;
                 const statusStr = isCompleted ? "COMPLETED" : isCurrent ? "IN_PROGRESS" : "PENDING";
@@ -587,7 +622,8 @@ export function ProductionEntry() {
                     style={{
                       padding: "14px",
                       borderRadius: "10px",
-                      cursor: "pointer",
+                      cursor: activeOrder.id ? "pointer" : "not-allowed",
+                      opacity: activeOrder.id ? 1 : 0.7,
                       border: isCurrent ? "2px solid #C89547" : isCompleted ? "1px solid #E2B670" : "1px solid #E5E7EB",
                       backgroundColor: isCurrent ? "#FDF8F0" : isCompleted ? "#FFFDF9" : "#F9FAFB",
                       boxShadow: isCurrent ? "0 4px 14px rgba(200, 149, 71, 0.25)" : "none",
@@ -611,7 +647,7 @@ export function ProductionEntry() {
             <Card style={{ backgroundColor: "#FFFFFF", padding: "20px", border: "1px solid var(--border-subtle)", borderTop: "4px solid #C89547" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
                 <Scale color="#C89547" size={22} />
-                <h4 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Ingredient Dosing & Scale Scale Verification</h4>
+                <h4 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Step 2: Weigh &amp; Add Ingredients</h4>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -632,15 +668,15 @@ export function ProductionEntry() {
                     className="input-field"
                     style={{ width: "100%", marginTop: "4px" }}
                   >
-                    {(serverData?.ingredients && serverData.ingredients.length > 0 ? serverData.ingredients : [
-                      { name: "Fresh Grade A Pork Bellies", quantity: 9800, uom: "lbs", skuCode: "RM-PORK-BELLY", stage: "INJECTING" },
-                      { name: "Formula #82B Maple Curing Salt", quantity: 350, uom: "lbs", skuCode: "RM-SPICE-82B", stage: "BRINE_PREP" },
-                      { name: "Heavy Barrier Vacuum Shrink Pouches", quantity: 10000, uom: "Units", skuCode: "PKG-VAC-POUCH", stage: "PACKAGING" }
-                    ]).map((ing) => (
-                      <option key={ing.name} value={ing.name}>
-                        {ing.name} ({Number(ing.quantity).toLocaleString()} {ing.uom} - Stage: {ing.stage || 'PROCESSING'})
-                      </option>
-                    ))}
+                    {serverData?.ingredients && serverData.ingredients.length > 0 ? (
+                      serverData.ingredients.map((ing) => (
+                        <option key={ing.name} value={ing.name}>
+                          {ing.name} ({Number(ing.quantity).toLocaleString()} {ing.uom} - Stage: {ing.stage || 'PROCESSING'})
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">No ingredients linked</option>
+                    )}
                   </select>
                 </div>
 
@@ -660,8 +696,8 @@ export function ProductionEntry() {
                   <input type="text" value={ingredientLot} onChange={(e) => setIngredientLot(e.target.value)} className="input-field" style={{ width: "100%", marginTop: "4px" }} />
                 </div>
 
-                <Button variant="primary" icon={Scale} onClick={handleWeighIngredient} disabled={actionLoading} style={{ width: "100%", marginTop: "6px" }}>
-                  {actionLoading ? "Saving Weight..." : "Log Ingredient Weight & Verify Tolerance"}
+                <Button variant="primary" icon={Scale} onClick={handleWeighIngredient} disabled={!activeOrder.id || actionLoading} style={{ width: "100%", marginTop: "6px" }}>
+                  {actionLoading ? "Saving Weight..." : "Save Ingredient Weight"}
                 </Button>
               </div>
             </Card>
@@ -670,7 +706,7 @@ export function ProductionEntry() {
             <Card style={{ backgroundColor: "#FFFFFF", padding: "20px", border: "1px solid var(--border-subtle)", borderTop: "4px solid #C89547" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px" }}>
                 <TrendingUp color="#C89547" size={22} />
-                <h4 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Smokehouse & Thermal Stage Telemetry</h4>
+                <h4 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Step 3: Machine Temp &amp; Humidity</h4>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -690,8 +726,8 @@ export function ProductionEntry() {
                   <input type="number" value={vesselPressure} onChange={(e) => setVesselPressure(e.target.value)} className="input-field" style={{ width: "100%", marginTop: "4px" }} />
                 </div>
 
-                <Button variant="primary" icon={TrendingUp} onClick={handleLogParameters} disabled={actionLoading} style={{ width: "100%", marginTop: "6px" }}>
-                  {actionLoading ? "Logging Parameters..." : "Log Smokehouse Stage Telemetry"}
+                <Button variant="primary" icon={TrendingUp} onClick={handleLogParameters} disabled={!activeOrder.id || actionLoading} style={{ width: "100%", marginTop: "6px" }}>
+                  {actionLoading ? "Saving Readings..." : "Save Machine Readings"}
                 </Button>
               </div>
             </Card>
@@ -702,17 +738,17 @@ export function ProductionEntry() {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
               <div>
                 <h4 style={{ fontSize: "16px", fontWeight: 800, color: "#A36B1C", margin: 0 }}>
-                  Complete Batch & Register WIP Cured Meat Staging Lot
+                  Step 4: Finish Batch &amp; Save WIP Lot
                 </h4>
                 <p style={{ fontSize: "12px", color: "#8C5B23", margin: "2px 0 0 0" }}>
-                  Concludes thermal processing batch execution and registers downstream WIP Lot in PostgreSQL inventory_lots table.
+                  Save finished batch weight so it is ready for the next Packaging step.
                 </p>
               </div>
 
               <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                 <input type="number" value={wipVolume} onChange={(e) => setWipVolume(e.target.value)} className="input-field" style={{ width: "120px" }} title="Volume in lbs" />
-                <Button variant="primary" icon={CheckCircle2} onClick={handleCompleteBatchWip} disabled={actionLoading}>
-                  {actionLoading ? "Creating WIP Lot..." : "Complete Batch & Register WIP Meat Lot"}
+                <Button variant="primary" icon={CheckCircle2} onClick={handleCompleteBatchWip} disabled={!activeOrder.id || actionLoading}>
+                  {actionLoading ? "Saving WIP Lot..." : "Finish Batch & Save WIP Lot"}
                 </Button>
               </div>
             </div>
@@ -832,8 +868,8 @@ export function ProductionEntry() {
               </Card>
             </div>
 
-            <Button type="submit" variant="primary" icon={Send} disabled={submittingLog} style={{ padding: "14px", fontSize: "15px", fontWeight: 800 }}>
-              {submittingLog ? "Submitting Log..." : `Confirm & Log +${producedAdd.toLocaleString()} ${activeOrder.unit || "lbs"} Produced`}
+            <Button type="submit" variant="primary" icon={Send} disabled={!activeOrder.id || submittingLog} style={{ padding: "14px", fontSize: "15px", fontWeight: 800 }}>
+              {submittingLog ? "Submitting Log..." : `Confirm & Log +${producedAdd.toLocaleString()} ${activeOrder.unit || "Units"} Produced`}
             </Button>
           </form>
 

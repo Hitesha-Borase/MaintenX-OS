@@ -400,13 +400,6 @@ export function Sidebar() {
 
   const renderBadge = (label) => {
     if (!label || typeof label !== "string") return null;
-    if (label === "Work Orders" && activeWOCount > 0) {
-      return (
-        <span style={{ fontSize: "10px", backgroundColor: "rgba(200, 149, 71, 0.18)", color: "#B27E33", padding: "1px 6px", borderRadius: "4px", fontWeight: 700 }}>
-          {activeWOCount}
-        </span>
-      );
-    }
     if ((label === "Escalations" || label === "Exception Tower") && openP1Count > 0) {
       return (
         <span style={{ fontSize: "10px", backgroundColor: "#EF4444", color: "#FFFFFF", padding: "1px 6px", borderRadius: "10px", fontWeight: 700 }}>
@@ -439,13 +432,6 @@ export function Sidebar() {
       return (
         <span style={{ fontSize: "10px", backgroundColor: "rgba(139, 92, 246, 0.12)", color: "#8B5CF6", padding: "1px 6px", borderRadius: "10px", fontWeight: 700 }}>
           {lines.length}
-        </span>
-      );
-    }
-    if (label.includes("Asset")) {
-      return (
-        <span style={{ fontSize: "10px", backgroundColor: "rgba(220, 38, 38, 0.12)", color: "#DC2626", padding: "1px 6px", borderRadius: "10px", fontWeight: 700 }}>
-          {masterAssets.length}
         </span>
       );
     }

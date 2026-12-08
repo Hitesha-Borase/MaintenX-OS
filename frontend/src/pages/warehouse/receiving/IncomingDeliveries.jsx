@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Truck, ArrowRight, RefreshCw, Boxes, Factory, Layers, CheckCircle2 } from "lucide-react";
+import { Truck, ArrowRight, Boxes, Factory, Layers, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../../context/AppContext";
 import { useInventory } from "../../../context/InventoryContext";
@@ -72,29 +72,7 @@ export function IncomingDeliveries() {
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "#2d2825", margin: "0 0 6px 0" }}>
             Incoming Shipments & Deliveries
           </h1>
-          <p style={{ margin: 0, fontSize: "14px", color: "#71717a" }}>
-            Inbound vendor shipments arriving at the dock & active Plant Planner production work orders awaiting line staging & finished goods receipt.
-          </p>
         </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            padding: "8px 16px",
-            backgroundColor: "#f4f4f5",
-            border: "1px solid #e4e4e7",
-            borderRadius: "8px",
-            fontSize: "13px",
-            fontWeight: 600,
-            cursor: "pointer",
-            color: "#3f3f46"
-          }}
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
-        </button>
       </div>
 
       {/* ========================================================================= */}
@@ -110,9 +88,6 @@ export function IncomingDeliveries() {
             LIVE PLANNER SCHEDULE
           </span>
         </div>
-        <p style={{ fontSize: "13px", color: "#64748b", margin: 0 }}>
-          Orders created by the Plant Planner/Admin. The warehouse stages packaging/raw materials for the line, and receives the resulting finished product pallets.
-        </p>
 
         {productionOrders.length === 0 ? (
           <div style={{ textAlign: "center", padding: "32px 20px", backgroundColor: "#ffffff", borderRadius: "14px", border: "1px dashed #cbd5e1" }}>

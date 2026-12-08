@@ -393,7 +393,10 @@ export class DashboardsController {
 
   async acknowledgeWorkInstructions(request: FastifyRequest, reply: FastifyReply) {
     const body = (request.body as any) || {};
-    const data = await dashboardsService.acknowledgeWorkInstructions(request.user.tenantId, body);
+    const data = await dashboardsService.acknowledgeWorkInstructions(request.user.tenantId, {
+      ...body,
+      userId: request.user.userId,
+    });
     return reply.send(formatSuccess(data, data.message));
   }
 
@@ -531,7 +534,10 @@ export class DashboardsController {
   async submitShiftHandoff(request: FastifyRequest, reply: FastifyReply) {
     const body = (request.body as any) || {};
     const tenantId = (request as any).user?.tenantId || (request as any).user?.tenant_id || "";
-    const data = await dashboardsService.submitShiftHandoff(tenantId, body);
+    const data = await dashboardsService.submitShiftHandoff(tenantId, {
+      ...body,
+      userId: (request as any).user?.userId,
+    });
     return reply.code(201).send(formatSuccess(data, data.message));
   }
 

@@ -41,35 +41,36 @@ const getSafeStr = (val, fallback = "") => {
 };
 
   // ── Fetch live jobs queue from API ─────────────────────────────────────────
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
+  const fetchJobs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await dashboardService.getOperatorJobs();
       const jobsList = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
       setJobs(
         jobsList.map((j) => ({
           ...j,
-          orderNumber: getSafeStr(j.orderNumber, "PO-100"),
-          productName: getSafeStr(j.productName || j.product || j.skuName, "Product"),
+          orderNumber: getSafeStr(j.orderNumber, "—"),
+          productName: getSafeStr(j.productName || j.product || j.skuName, "—"),
           productCode: getSafeStr(j.productCode || j.skuCode, ""),
-          lineName: getSafeStr(j.lineName || j.line, "Line 1"),
+          lineName: getSafeStr(j.lineName || j.line, "—"),
           batchCode: getSafeStr(j.batchCode || j.activeBatchId, "—"),
-          unitName: getSafeStr(j.unitName || j.unit, "Bottles"),
+          unitName: getSafeStr(j.unitName || j.unit, "Units"),
           status: getSafeStr(j.status, "PLANNED"),
+          lineAssets: Array.isArray(j.lineAssets) ? j.lineAssets : [],
         }))
       );
     } catch (err) {
       console.warn("[MyJobs] Failed to fetch jobs queue:", err.message);
       setJobs([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchJobs();
-    const interval = setInterval(fetchJobs, 4000);
-    const handleFocus = () => fetchJobs();
+    fetchJobs(false);
+    const interval = setInterval(() => fetchJobs(true), 4000);
+    const handleFocus = () => fetchJobs(true);
     window.addEventListener("focus", handleFocus);
     return () => {
       clearInterval(interval);
@@ -79,8 +80,8 @@ const getSafeStr = (val, fallback = "") => {
 
   // ── Modal state ──────────────────────────────────────────────────────────
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
-  const [selectedJobId, setSelectedJobId] = useState(null);
-  const [assetId, setAssetId] = useState("FM-001 High-Speed Filler");
+  const [selectedJob, setSelectedJob] = useState(null);
+  const [assetId, setAssetId] = useState("");
   const [operatorPin, setOperatorPin] = useState("");
 
   // ── Per-button loading ───────────────────────────────────────────────────
@@ -101,32 +102,40 @@ const getSafeStr = (val, fallback = "") => {
     setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status } : j)));
 
   // ── Start Production Run ─────────────────────────────────────────────────
-  const handleOpenStartModal = (jobId) => {
-    setSelectedJobId(jobId);
+  const handleOpenStartModal = (job) => {
+    setSelectedJob(job);
+    const firstAsset = Array.isArray(job?.lineAssets) && job.lineAssets.length > 0
+      ? job.lineAssets[0].label
+      : "";
+    setAssetId(firstAsset);
     setOperatorPin("");
     setIsStartModalOpen(true);
   };
 
   const handleConfirmStartJob = async (e) => {
     e.preventDefault();
-    if (!selectedJobId) return;
+    if (!selectedJob?.id) return;
+    if (!operatorPin || operatorPin.trim().length < 4) {
+      notify("Please enter at least a 4-digit Operator PIN.", "error");
+      return;
+    }
     setStartingJob(true);
     try {
-      const res = await dashboardService.startOperatorJob(selectedJobId, {
-        assetId,
-        operatorPin,
+      const res = await dashboardService.startOperatorJob(selectedJob.id, {
+        assetId: assetId || undefined,
+        operatorPin: operatorPin.trim(),
       });
       notify(
         res?.message ||
-          `Job ${selectedJobId} started on ${assetId}. Line status: Running.`,
+          `Job ${selectedJob.orderNumber} started${assetId ? ` on ${assetId}` : ""}. Line status: Running.`,
         "success"
       );
-      await fetchJobs();
+      await fetchJobs(true);
+      setIsStartModalOpen(false);
     } catch (err) {
       notify(`Failed to start job: ${err.message}`, "error");
     } finally {
       setStartingJob(false);
-      setIsStartModalOpen(false);
     }
   };
 
@@ -142,7 +151,7 @@ const getSafeStr = (val, fallback = "") => {
         res?.message || `Job ${orderNumber} has been marked as Completed.`,
         "info"
       );
-      await fetchJobs();
+      await fetchJobs(true);
     } catch (err) {
       notify(`Failed to complete job: ${err.message}`, "error");
     } finally {
@@ -256,7 +265,7 @@ const getSafeStr = (val, fallback = "") => {
                         variant="success"
                         size="sm"
                         icon={Play}
-                        onClick={() => handleOpenStartModal(job.id)}
+                        onClick={() => handleOpenStartModal(job)}
                         style={{ padding: "5px 12px", fontSize: "11px", height: "30px", fontWeight: 700 }}
                       >
                         Start Production Run
@@ -354,7 +363,7 @@ const getSafeStr = (val, fallback = "") => {
         isOpen={isStartModalOpen}
         onClose={() => setIsStartModalOpen(false)}
         title="Start Machine Production Run"
-        subtitle={`Job ID: ${selectedJobId || ""}`}
+        subtitle={`Order: ${selectedJob?.orderNumber || ""}`}
         maxWidth="480px"
         footer={
           <>
@@ -393,10 +402,15 @@ const getSafeStr = (val, fallback = "") => {
               onChange={(e) => setAssetId(e.target.value)}
               className="input-field"
             >
-              <option value="FM-001 High-Speed Filler">FM-001 High-Speed Filler</option>
-              <option value="CAP-102 Aseptic Capper">CAP-102 Aseptic Capper</option>
-              <option value="LBL-500 Rotary Labeler">LBL-500 Rotary Labeler</option>
-              <option value="PAC-900 End-of-Line Case Packer">PAC-900 End-of-Line Case Packer</option>
+              {Array.isArray(selectedJob?.lineAssets) && selectedJob.lineAssets.length > 0 ? (
+                selectedJob.lineAssets.map((asset) => (
+                  <option key={asset.id} value={asset.label}>
+                    {asset.label}
+                  </option>
+                ))
+              ) : (
+                <option value="">No machine assets linked to this line</option>
+              )}
             </select>
           </div>
 
@@ -417,7 +431,8 @@ const getSafeStr = (val, fallback = "") => {
               value={operatorPin}
               onChange={(e) => setOperatorPin(e.target.value)}
               className="input-field"
-              placeholder="Enter your PIN"
+              placeholder="Enter at least 4-digit PIN"
+              minLength={4}
               required
             />
           </div>

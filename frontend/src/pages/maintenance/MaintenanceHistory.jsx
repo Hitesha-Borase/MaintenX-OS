@@ -304,20 +304,12 @@ export function MaintenanceHistory() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Maintenance History & Regulatory Audit Log
             </h1>
-            <Badge variant="emerald">ISO-55001 / FDA CFR-11 Verified</Badge>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Comprehensive audit record of all resolved breakdowns, executed preventive schedules, and component replacements.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export Audit CSV
-          </Button>
-          <Button variant="ghost" icon={RotateCcw} onClick={handleRefresh} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Refresh
           </Button>
         </div>
       </div>

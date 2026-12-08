@@ -116,31 +116,14 @@ export function MaintenanceDashboard() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Maintenance Dashboard
             </h1>
-            <Badge variant="cyan">REAL-TIME OPERATIONAL CONTROL</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button
-            variant="secondary"
-            icon={Radio}
-            onClick={handleToggleIoT}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            {isLiveTelemetryStreaming ? "Pause Live IoT" : "Resume Live IoT"}
-          </Button>
-          <Button
-            variant="secondary"
-            icon={Clock}
-            onClick={() => navigate("/maintenance/pm-execute")}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            Execute PM Checklist
-          </Button>
-          <Button
             variant="primary"
             icon={Plus}
-            onClick={() => setIsQuickActionOpen(true)}
+            onClick={() => navigate("/maintenance/work-orders/create")}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
             + Create Work Order
@@ -159,12 +142,11 @@ export function MaintenanceDashboard() {
           minWidth: 0
         }}
       >
-        {/* Assets Fleet Health */}
+        {/* Machine Status */}
         <StatCard
-          title="Assets Fleet Health"
+          title="Machine Status"
           value={`${onlineCount} / ${assets.length}`}
           unit="Online"
-          trend={{ value: `${offlineCount} Offline, ${degradedCount} Degraded`, isPositive: offlineCount === 0, text: "" }}
           icon={Layers}
           colorVariant={offlineCount > 0 ? "rose" : "emerald"}
           onClick={() => navigate("/maintenance/assets")}
@@ -175,29 +157,26 @@ export function MaintenanceDashboard() {
           title="Open Work Orders"
           value={activeWOs.length.toString()}
           unit="Active"
-          trend={{ value: `${criticalWOs.length} Critical (P1)`, isPositive: criticalWOs.length === 0, text: "" }}
           icon={Wrench}
           colorVariant="amber"
           onClick={() => navigate("/maintenance/work-orders")}
         />
 
-        {/* Preventive Maintenance */}
+        {/* Scheduled Service */}
         <StatCard
-          title="PM Compliance"
+          title="Scheduled Service"
           value={`${reliabilityMetrics?.plantOverall?.pmComplianceRate ?? 0}%`}
           unit=""
-          trend={{ value: `${pmOverdueCount} Overdue, ${pmDueCount} Upcoming`, isPositive: pmOverdueCount === 0, text: "" }}
           icon={CheckCircle2}
           colorVariant={pmOverdueCount > 0 ? "amber" : "emerald"}
           onClick={() => navigate("/maintenance/pm-schedules")}
         />
 
-        {/* Downtime Impact */}
+        {/* Breakdown Loss */}
         <StatCard
-          title="Downtime Impact"
+          title="Breakdown Loss"
           value={`$${totalDowntimeLostCost.toLocaleString()}`}
           unit="Loss"
-          trend={{ value: activeBDs.length > 0 ? `${activeBDs.length} Breakdown Active` : "Zero active breakdown", isPositive: activeBDs.length === 0, text: "" }}
           icon={DollarSign}
           colorVariant="rose"
           onClick={() => navigate("/maintenance/breakdowns")}

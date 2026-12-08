@@ -391,6 +391,7 @@ import { QAReleasePage } from "./pages/quality/QAReleasePage";
 import { QualityTrendsPage } from "./pages/quality/QualityTrendsPage";
 import { AssetHealthPage } from "./pages/maintenance/AssetHealthPage";
 import { WorkOrdersOverviewPage } from "./pages/maintenance/WorkOrdersOverviewPage";
+import { CreateWorkOrder } from "./pages/maintenance/CreateWorkOrder";
 import { BreakdownsOverviewPage } from "./pages/maintenance/BreakdownsOverviewPage";
 import { ReliabilityOverviewPage } from "./pages/maintenance/ReliabilityOverviewPage";
 import { StaffingPage } from "./pages/labour/StaffingPage";
@@ -598,6 +599,7 @@ export function AppContent() {
 
           {/* 6. Work Orders */}
           <Route path="/maintenance/work-orders" element={<RoleProtectedRoute><WorkOrderList /></RoleProtectedRoute>} />
+          <Route path="/maintenance/work-orders/create" element={<RoleProtectedRoute><CreateWorkOrder /></RoleProtectedRoute>} />
           <Route path="/maintenance/work-orders/:id" element={<RoleProtectedRoute><WorkOrderDetail /></RoleProtectedRoute>} />
 
           {/* 7. Maintenance Calendar */}

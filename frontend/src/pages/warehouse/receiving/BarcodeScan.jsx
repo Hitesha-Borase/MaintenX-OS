@@ -289,11 +289,7 @@ export function BarcodeScan() {
             <h1 style={{ fontSize: "clamp(20px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", margin: 0 }}>
               Inbound Barcode & QR Receiving Scanner
             </h1>
-            <Badge variant="amber">WMS OPTICAL DECODER</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "6px", marginBottom: 0 }}>
-            High-speed optical and laser symbology decoder for GS1-128, SSCC-18 pallet tags, and 2D DataMatrix with instant ERP ingestion.
-          </p>
         </div>
 
         {/* Action Controls */}
@@ -324,22 +320,6 @@ export function BarcodeScan() {
             <Zap size={15} />
             <span style={{ fontSize: "12px" }}>{continuousMode ? "Continuous Mode" : "Single Scan"}</span>
           </Button>
-
-          {/* Hardware Status Indicator */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "6px 12px",
-              borderRadius: "8px",
-              backgroundColor: "rgba(16, 185, 129, 0.1)",
-              border: "1px solid rgba(16, 185, 129, 0.25)"
-            }}
-          >
-            <span style={{ width: "8px", height: "8px", borderRadius: "50%", backgroundColor: "#10B981", display: "inline-block" }} />
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "#10B981" }}>Laser HID Ready</span>
-          </div>
         </div>
       </div>
 
@@ -355,34 +335,30 @@ export function BarcodeScan() {
         }}
       >
         <StatCard
-          title="Today's Intake Scans"
+          title="Today's Scans"
           value={scanHistory.length.toString()}
-          unit="Pallets / Units"
-          trend={{ value: scanHistory.length > 0 ? "Active session scans" : "0 scans logged", isPositive: true, text: "" }}
+          unit="Items Scanned"
           icon={Barcode}
           colorVariant="amber"
         />
         <StatCard
-          title="First-Pass Read Rate"
+          title="Scan Success Rate"
           value={scanHistory.length > 0 ? "100%" : "0%"}
-          unit="Optical Accuracy"
-          trend={{ value: scanHistory.length > 0 ? "Optical decode active" : "Awaiting scans", isPositive: true, text: "" }}
+          unit="Successful Scans"
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
-          title="Active Receiving Docks"
+          title="Active Loading Docks"
           value={`${Array.from(new Set(scanHistory.map((s) => s.dockBay).filter(Boolean))).length} Docks`}
-          unit={Array.from(new Set(scanHistory.map((s) => s.dockBay).filter(Boolean))).join(", ") || "No active docks"}
-          trend={{ value: scanHistory.length > 0 ? "Docks connected" : "Standby", isPositive: true, text: "" }}
+          unit={Array.from(new Set(scanHistory.map((s) => s.dockBay).filter(Boolean))).join(", ") || "No docks used yet"}
           icon={Truck}
           colorVariant="blue"
         />
         <StatCard
-          title="Pending Put-Away"
+          title="Waiting to Store"
           value={`${scanHistory.filter((s) => s.wmsStatus !== "Ingested").length} Lots`}
-          unit="Dock Staging Buffer"
-          trend={{ value: scanHistory.filter((s) => s.wmsStatus !== "Ingested").length > 0 ? "Awaiting put-away" : "Queue clear", isPositive: scanHistory.filter((s) => s.wmsStatus !== "Ingested").length === 0, text: "" }}
+          unit="Ready for Storage"
           icon={Box}
           colorVariant="cyan"
         />

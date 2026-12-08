@@ -713,7 +713,6 @@ export function PurchasingSupplierHub() {
                 <h1 style={{ fontSize: "clamp(20px, 3.5vw, 26px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.4px", lineHeight: 1.2 }}>
                   Approved Supplier & Vendor SLA Scorecards
                 </h1>
-                <Badge variant="emerald">ISO-9001 Approved Vendors</Badge>
               </div>
             </div>
 
@@ -735,7 +734,6 @@ export function PurchasingSupplierHub() {
               title="Approved Active Vendors"
               value={(supplierMetrics.activeVendors ?? suppliers.length).toString()}
               unit="Companies"
-              trend={{ value: (supplierMetrics.activeVendors ?? 0) > 0 ? `${supplierMetrics.activeVendors} Active` : "No active vendors", isPositive: true, text: "in directory" }}
               icon={Building2}
               colorVariant="blue"
             />
@@ -743,7 +741,6 @@ export function PurchasingSupplierHub() {
               title="Fleet Mean OTIF"
               value={supplierMetrics.meanOtif || "0.0%"}
               unit="On-Time In-Full"
-              trend={{ value: parseFloat(supplierMetrics.meanOtif) > 0 ? "From completed POs" : "No deliveries yet", isPositive: true, text: "" }}
               icon={Truck}
               colorVariant="emerald"
             />
@@ -751,7 +748,6 @@ export function PurchasingSupplierHub() {
               title="Average Lead Time"
               value={supplierMetrics.avgLeadTime || "0.0 Days"}
               unit="SLA Commitment"
-              trend={{ value: parseFloat(supplierMetrics.avgLeadTime) > 0 ? "Configured SLA" : "No SLA set", isPositive: true, text: "" }}
               icon={Clock}
               colorVariant="amber"
             />
@@ -759,7 +755,6 @@ export function PurchasingSupplierHub() {
               title="Inbound Quality Rate"
               value={supplierMetrics.inboundQualityRate || "0.0%"}
               unit="Acceptance Rate"
-              trend={{ value: parseFloat(supplierMetrics.inboundQualityRate) > 0 ? "From CoA / lots" : "No lots inspected", isPositive: true, text: "" }}
               icon={CheckCircle2}
               colorVariant="cyan"
             />
@@ -878,7 +873,6 @@ export function PurchasingSupplierHub() {
                 <h1 style={{ fontSize: "clamp(20px, 3.5vw, 26px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.4px", lineHeight: 1.2 }}>
                   Purchase Orders & Inbound Material Requisitions
                 </h1>
-                <Badge variant="emerald">Inbound Material Pipeline</Badge>
               </div>
             </div>
 
@@ -900,7 +894,6 @@ export function PurchasingSupplierHub() {
               title="Active Procurement Spend"
               value={`$${totalPoSpend.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
               unit="CAD/USD"
-              trend={{ value: `${purchaseOrders.length} Active Orders`, isPositive: true, text: "in supply pipeline" }}
               icon={DollarSign}
               colorVariant="emerald"
             />
@@ -908,11 +901,6 @@ export function PurchasingSupplierHub() {
               title="Inbound Shipments In Flight"
               value={purchaseOrders.filter((p) => p.status.includes("Transit") || p.status.includes("Submitted")).length.toString()}
               unit="En Route"
-              trend={{
-                value: purchaseOrders.some((p) => p.status.includes("Transit") || p.status.includes("Submitted")) ? "Dock ETA on schedule" : "No active shipments",
-                isPositive: true,
-                text: "live ASNs"
-              }}
               icon={Truck}
               colorVariant="blue"
             />
@@ -920,13 +908,6 @@ export function PurchasingSupplierHub() {
               title="Expedited / Priority Freight"
               value={purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length.toString()}
               unit="Emergency"
-              trend={{
-                value: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length > 0
-                  ? (purchaseOrders.find((p) => p.priority === "Emergency" || p.priority === "Expedited")?.items || "Urgent PO")
-                  : "No emergency freight",
-                isPositive: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length === 0,
-                text: purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length > 0 ? "priority" : "all clear"
-              }}
               icon={AlertTriangle}
               colorVariant="rose"
             />
@@ -934,11 +915,6 @@ export function PurchasingSupplierHub() {
               title="Received & Staged"
               value={purchaseOrders.filter((p) => p.status === "Received").length.toString()}
               unit="Completed"
-              trend={{
-                value: purchaseOrders.some((p) => p.status === "Received") ? "100% Inbound Matched" : "0% Matched",
-                isPositive: true,
-                text: "barcode verified"
-              }}
               icon={CheckCircle2}
               colorVariant="cyan"
             />

@@ -325,9 +325,6 @@ export function Traceability() {
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
             Supply Lot Traceability (Batch 360°)
           </h1>
-          <p style={{ fontSize: "14px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
-            End-to-end forward and backward genealogy tracking connected directly to PostgreSQL database.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>

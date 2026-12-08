@@ -153,42 +153,6 @@ export function AssetDetail() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
-      {/* Top Breadcrumb & Asset Selector Bar */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", width: "100%" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={ArrowLeft}
-            onClick={() => navigate("/maintenance/assets")}
-            style={{ fontSize: "12px" }}
-          >
-            Back to Asset List
-          </Button>
-          <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>/</span>
-          <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-            Equipment Dossier & Details
-          </span>
-        </div>
-
-        {/* Machine Quick Switcher */}
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>SWITCH ASSET:</span>
-          <select
-            className="form-select"
-            value={currentAsset.id}
-            onChange={(e) => handleAssetSwitch(e.target.value)}
-            style={{ fontSize: "12px", padding: "6px 12px", minWidth: "220px", backgroundColor: "var(--bg-surface)", border: "1px solid var(--border-active)" }}
-          >
-            {assets.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.id} — {a.name} ({a.line})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
       {/* Hero Asset Header Card */}
       <Card style={{ padding: "20px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
@@ -213,20 +177,6 @@ export function AssetDetail() {
                 <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.2 }}>
                   {currentAsset.name}
                 </h1>
-                {currentAsset.id && <Badge variant="cyan">{currentAsset.id}</Badge>}
-                <Badge variant={statusColor} dot>{currentAsset.status || "—"}</Badge>
-                <Badge variant={currentAsset.criticality === "Critical" ? "rose" : "amber"}>
-                  {currentAsset.criticality && currentAsset.criticality !== "—" ? `${currentAsset.criticality} Criticality` : "—"}
-                </Badge>
-              </div>
-              <div style={{ display: "flex", gap: "16px", marginTop: "6px", fontSize: "12px", color: "var(--text-muted)", flexWrap: "wrap" }}>
-                <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.plant || "—"}</strong></span>
-                <span>•</span>
-                <span>Line: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.line}</strong></span>
-                <span>•</span>
-                <span>Location: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.location}</strong></span>
-                <span>•</span>
-                <span>Type: <strong style={{ color: "var(--text-primary)" }}>{currentAsset.type}</strong></span>
               </div>
             </div>
           </div>
@@ -276,39 +226,31 @@ export function AssetDetail() {
         }}
       >
         <StatCard
-          title="Health Index"
+          title="Machine Condition"
           value={`${currentAsset.health ?? 0}%`}
           unit=""
-          trend={{
-            value: currentAsset.id ? (currentAsset.health > 80 ? "Optimal Condition" : "Inspection Due") : "No asset data",
-            isPositive: (currentAsset.health ?? 0) > 80 || !currentAsset.id,
-            text: currentAsset.id ? "real-time" : ""
-          }}
           icon={Activity}
           colorVariant={(currentAsset.health ?? 0) > 80 ? "emerald" : (currentAsset.health ?? 0) > 60 ? "amber" : "slate"}
         />
         <StatCard
-          title="MTBF (Reliability)"
+          title="Avg. Running Time"
           value={`${currentAsset.mtbf ?? 0}`}
           unit="hrs"
-          trend={{ value: currentAsset.id ? "Operating Window" : "No asset data", isPositive: true, text: "mean time between" }}
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
-          title="Active Work Orders"
+          title="Open Work Orders"
           value={`${activeWOCount}`}
           unit="orders"
-          trend={{ value: activeWOCount > 0 ? "Open Tasks" : "All Clear", isPositive: activeWOCount === 0, text: "scheduled" }}
           icon={Wrench}
           colorVariant={activeWOCount > 0 ? "amber" : "emerald"}
           onClick={() => navigate("/maintenance/work-orders")}
         />
         <StatCard
-          title="Active Breakdowns"
+          title="Machine Breakdowns"
           value={`${activeBDCount}`}
           unit="events"
-          trend={{ value: activeBDCount > 0 ? "Outage Logged" : "Zero Stoppage", isPositive: activeBDCount === 0, text: "current shift" }}
           icon={AlertOctagon}
           colorVariant={activeBDCount > 0 ? "rose" : "emerald"}
           onClick={() => navigate("/maintenance/breakdowns")}
@@ -323,7 +265,6 @@ export function AssetDetail() {
             <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
               <FileText size={16} style={{ color: "#38BDF8" }} /> Technical Specifications & Nameplate Data
             </h3>
-            <Badge variant="slate">OEM SPEC SHEET</Badge>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px" }}>
@@ -384,7 +325,6 @@ export function AssetDetail() {
             <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px" }}>
               <Activity size={16} style={{ color: "#10B981" }} /> Real-Time Sensor Telemetry & Health
             </h3>
-            <Badge variant="emerald" dot>LIVE TELEMETRY STREAM</Badge>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px" }}>

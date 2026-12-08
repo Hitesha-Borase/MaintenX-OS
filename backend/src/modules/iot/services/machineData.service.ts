@@ -33,11 +33,9 @@ export class MachineDataService {
     this.modbusAdapter.onData((payload) => this.ingest(payload));
     this.simulatorAdapter.onData((payload) => this.ingest(payload));
 
-    // Seed initial cache with baseline nominal data
-    this.seedInitialCache();
-
-    // Auto-start simulator if enabled in env
+    // Auto-start simulator and seed baseline cache only if explicitly enabled
     if (process.env.IOT_SIMULATOR_ENABLED !== "false") {
+      this.seedInitialCache();
       this.startSimulator().catch((e) => console.warn("Failed to auto-start simulator:", e.message));
     }
   }

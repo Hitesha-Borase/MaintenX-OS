@@ -116,9 +116,6 @@ export function LocationTransfers() {
           <h1 style={{ fontSize: "22px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.01em", margin: 0 }}>
             Storage Location Transfers
           </h1>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "4px 0 0 0" }}>
-            Execute atomic bin-to-bin inventory movements with PostgreSQL ledger verification.
-          </p>
         </div>
 
         <button

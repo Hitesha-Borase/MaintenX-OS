@@ -21,13 +21,7 @@ export function WorkInstructions() {
     productName: "Loading active job...",
     workInstructions: "SOP Loading..."
   });
-  const [steps, setSteps] = useState([
-    { title: "1. Pre-Start Sanitation Guard", text: "Verify that sanitation release tag has been signed by Quality QA. Perform visual sanitisation inspection of the aseptic filler nozzles." },
-    { title: "2. Equipment Readiness", text: "Validate Nitrogen flush pressure is at 2.4 Bar. Confirm cap chute and raw bottle feed are fully stocked with SKU raw materials." },
-    { title: "3. Inline HMI Controls", text: "Initialize speed dials. Line standard speed is 580 BPM. Do not exceed 600 BPM limit without supervisor authorization." },
-    { title: "4. Quality CCP Logging", text: "Log Brix sugar levels and pH measurements every 30 minutes in the Quality Checks tab. Burst limit: 200 kPa." },
-    { title: "5. Lot Handoff Procedure", text: "Before shift change, complete production quantities, log active downtime reasons, and clean the line conveyor." }
-  ]);
+  const [steps, setSteps] = useState([]);
 
 const toSafeStr = (val, fallback = "") => {
   if (!val) return fallback;
@@ -67,10 +61,9 @@ const toSafeStr = (val, fallback = "") => {
         orderNumber: sopData.activeOrderNumber
       });
       setAcknowledged(true);
-      addToast(res?.message || "SOP safety, PPE requirements, and CCP operational controls acknowledged.", "success");
+      addToast(res?.message || "SOP clearance acknowledged.", "success");
     } catch (err) {
-      setAcknowledged(true);
-      addToast("SOP safety, PPE requirements, and CCP operational controls acknowledged.", "success");
+      addToast(`Failed to acknowledge SOP: ${err.message}`, "error");
     } finally {
       setAcknowledging(false);
     }

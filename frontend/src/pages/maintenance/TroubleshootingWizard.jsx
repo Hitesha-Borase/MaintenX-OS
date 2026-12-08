@@ -191,36 +191,14 @@ export function TroubleshootingWizard() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <button
-            onClick={() => navigate("/maintenance")}
-            className="btn btn-ghost"
-            style={{ padding: "4px 8px", fontSize: "12px", marginBottom: "8px", display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
-            <ArrowLeft size={14} /> Back to Maintenance
-          </button>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px" }}>
               Guided Troubleshooting & Diagnostic Wizard
             </h1>
-            <Badge variant="cyan">Standardized 7-Step Method</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleClearAll}
-          >
-            Clear Form
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleLoadSample}
-          >
-            Load Sample
-          </Button>
           <Button
             variant="primary"
             size="sm"

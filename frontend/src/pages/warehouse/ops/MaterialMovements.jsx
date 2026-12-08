@@ -146,9 +146,6 @@ export function MaterialMovements() {
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.01em", margin: 0 }}>
             Material Movements & Audit Ledger
           </h1>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "4px 0 0 0" }}>
-            Live PostgreSQL ledger of all inventory transactions, bin relocations, and pallet movements.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>

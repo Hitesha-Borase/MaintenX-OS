@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Save, ArrowRight, Sparkles, Boxes } from "lucide-react";
+import { Save } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../../context/AppContext";
 import { useInventory } from "../../../context/InventoryContext";
 import { Card } from "../../../components/common/Card";
 import { Button } from "../../../components/common/Button";
 import warehouseService from "../../../services/warehouseService";
-import productionService from "../../../services/productionService";
 
 export function ReceiveMaterial() {
   const { addToast } = useApp();
@@ -14,19 +13,22 @@ export function ReceiveMaterial() {
   const { addLot } = useInventory();
 
   const [vendor, setVendor] = useState("");
+  const [suppliersList, setSuppliersList] = useState([]);
   const [materialCode, setMaterialCode] = useState("");
   const [material, setMaterial] = useState("");
+  const [category, setCategory] = useState("Raw Material");
   const [qty, setQty] = useState("");
   const [unit, setUnit] = useState("Liters");
+  const [costPerUnit, setCostPerUnit] = useState("");
+  const [qaStatus, setQaStatus] = useState("Pending Inspection");
   const [lotNum, setLotNum] = useState(() => `LOT-RCV-${Math.floor(1000 + Math.random() * 9000)}`);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [productionOrders, setProductionOrders] = useState([]);
 
   useEffect(() => {
     warehouseService.getReceivingDetails().catch(() => null);
-    productionService.getOrders().then(res => {
-      const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-      setProductionOrders(list);
+    warehouseService.getSuppliers().then((res) => {
+      const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.suppliers) ? res.suppliers : []));
+      setSuppliersList(list);
     }).catch(() => null);
   }, []);
 
@@ -45,14 +47,14 @@ export function ReceiveMaterial() {
       lotNumber: lotNum,
       materialCode: generatedCode,
       materialName: material,
-      category: unit.toLowerCase().includes("pc") || unit.toLowerCase().includes("can") || unit.toLowerCase().includes("box") || unit.toLowerCase().includes("tray") ? "Packaging" : "Raw Material",
+      category,
       quantity: Number(qty),
       unit: unit,
       location: "Receiving Dock - Staging Area",
       supplier: vendor,
       supplierLot: `VND-${Math.floor(1000 + Math.random() * 9000)}`,
-      qaStatus: "Released",
-      costPerUnitUSD: 10.00,
+      qaStatus,
+      ...(costPerUnit !== "" ? { costPerUnitUSD: Number(costPerUnit) } : {}),
       barcode: `890281${Math.floor(100000 + Math.random() * 900000)}`
     };
 
@@ -83,56 +85,23 @@ export function ReceiveMaterial() {
 
       <form onSubmit={handleReceive}>
         <Card style={{ padding: "32px", display: "flex", flexDirection: "column", gap: "24px" }}>
-          {productionOrders.length > 0 && (
-            <div style={{ padding: "14px 18px", backgroundColor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "10px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", fontWeight: 700, color: "#166534" }}>
-                <Sparkles size={16} color="#16a34a" /> Quick-Receive Packaging for Planner Production Orders:
-              </div>
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-                {productionOrders.map(order => (
-                  <button
-                    key={order.id}
-                    type="button"
-                    onClick={() => {
-                      setVendor("Vanguard Rigid Packaging");
-                      setMaterial(`500ml PET Bottles (${order.sku?.name || "SD HD"})`);
-                      setMaterialCode("PKG-PET-500");
-                      setQty(order.targetQuantity || "25000");
-                      setUnit("Pcs");
-                      addToast(`Pre-filled packaging for Order ${order.orderNumber} on ${order.line?.name || "Line"}`, "info");
-                    }}
-                    style={{
-                      padding: "8px 14px",
-                      backgroundColor: "#ffffff",
-                      border: "1px solid #86efac",
-                      borderRadius: "8px",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      color: "#15803d",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px"
-                    }}
-                  >
-                    <Boxes size={14} /> Auto-fill Bottles for {order.orderNumber} ({Number(order.targetQuantity).toLocaleString()} Pcs)
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           <div className="grid-3">
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Carrier / Supplier Vendor</label>
               <input
                 type="text"
-                placeholder="e.g. Acme Chemical & Agro Supply"
+                list="vendor-suggestions"
+                placeholder="Select or enter supplier"
                 value={vendor}
                 onChange={(e) => setVendor(e.target.value)}
                 className="form-input"
                 required
               />
+              <datalist id="vendor-suggestions">
+                {suppliersList.map((s) => (
+                  <option key={s.id || s.name} value={s.name || s.supplierName} />
+                ))}
+              </datalist>
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -145,6 +114,29 @@ export function ReceiveMaterial() {
                 className="form-input"
                 required
               />
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Material Code (Optional)</label>
+              <input
+                type="text"
+                placeholder="Auto-generated if blank"
+                value={materialCode}
+                onChange={(e) => setMaterialCode(e.target.value)}
+                className="form-input"
+              />
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="form-input"
+              >
+                <option value="Raw Material">Raw Material</option>
+                <option value="Packaging">Packaging</option>
+              </select>
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -172,6 +164,32 @@ export function ReceiveMaterial() {
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">Unit Cost (USD, Optional)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="e.g. 10.00"
+                value={costPerUnit}
+                onChange={(e) => setCostPerUnit(e.target.value)}
+                className="form-input"
+              />
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
+              <label className="form-label">QA Status</label>
+              <select
+                value={qaStatus}
+                onChange={(e) => setQaStatus(e.target.value)}
+                className="form-input"
+              >
+                <option value="Pending Inspection">Pending Inspection</option>
+                <option value="Quarantine">Quarantine</option>
+                <option value="Released">Released</option>
+              </select>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Lot Code Registration</label>
               <input
                 type="text"
@@ -183,8 +201,8 @@ export function ReceiveMaterial() {
             </div>
           </div>
 
-          <Button type="submit" variant="primary" icon={Save} style={{ width: "100%", justifyContent: "center", padding: "12px", marginTop: "8px" }}>
-            Confirm Material Receipt & Go To Staging
+          <Button type="submit" variant="primary" icon={Save} disabled={isSubmitting} style={{ width: "100%", justifyContent: "center", padding: "12px", marginTop: "8px" }}>
+            {isSubmitting ? "Receiving..." : "Confirm Material Receipt & Go To Staging"}
           </Button>
         </Card>
       </form>

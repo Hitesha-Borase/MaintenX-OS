@@ -87,9 +87,6 @@ export function PalletsContainers() {
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary, #1e293b)", letterSpacing: "-0.01em", margin: 0 }}>
             Pallets & Cargo Containers
           </h1>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary, #64748b)" }}>
-            Real-time tracking of staged finished goods pallets, storage bays, and outbound trailer loading
-          </p>
         </div>
         <button
           onClick={fetchPallets}

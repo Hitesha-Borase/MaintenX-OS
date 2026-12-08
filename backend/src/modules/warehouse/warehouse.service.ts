@@ -162,7 +162,7 @@ export class WarehouseService {
     const [lot] = await db
       .select()
       .from(inventoryLots)
-      .where(or(eq(inventoryLots.id, idOrLotNumber), eq(inventoryLots.lotNumber, idOrLotNumber)))
+      .where(or(isValidUuid(idOrLotNumber) ? eq(inventoryLots.id, idOrLotNumber) : sql`1=0`, eq(inventoryLots.lotNumber, idOrLotNumber)))
       .limit(1);
 
     if (!lot) {
@@ -417,7 +417,7 @@ export class WarehouseService {
       .where(
         and(
           isValidUuid(tenantId) ? eq(inventoryLots.tenantId, tenantId) : sql`1=1`,
-          or(eq(inventoryLots.id, lotIdentifier), eq(inventoryLots.lotNumber, lotIdentifier))
+          or(isValidUuid(lotIdentifier) ? eq(inventoryLots.id, lotIdentifier) : sql`1=0`, eq(inventoryLots.lotNumber, lotIdentifier))
         )
       )
       .limit(1);
@@ -427,7 +427,7 @@ export class WarehouseService {
       [lot] = await db
         .select()
         .from(inventoryLots)
-        .where(or(eq(inventoryLots.id, lotIdentifier), eq(inventoryLots.lotNumber, lotIdentifier)))
+        .where(or(isValidUuid(lotIdentifier) ? eq(inventoryLots.id, lotIdentifier) : sql`1=0`, eq(inventoryLots.lotNumber, lotIdentifier)))
         .limit(1);
     }
 
@@ -725,7 +725,7 @@ export class WarehouseService {
       .where(
         and(
           isValidUuid(tenantId) ? eq(inventoryLots.tenantId, tenantId) : sql`1=1`,
-          or(eq(inventoryLots.id, lotIdentifier), eq(inventoryLots.lotNumber, lotIdentifier))
+          or(isValidUuid(lotIdentifier) ? eq(inventoryLots.id, lotIdentifier) : sql`1=0`, eq(inventoryLots.lotNumber, lotIdentifier))
         )
       )
       .limit(1);
@@ -734,7 +734,7 @@ export class WarehouseService {
       [lot] = await db
         .select()
         .from(inventoryLots)
-        .where(or(eq(inventoryLots.id, lotIdentifier), eq(inventoryLots.lotNumber, lotIdentifier)))
+        .where(or(isValidUuid(lotIdentifier) ? eq(inventoryLots.id, lotIdentifier) : sql`1=0`, eq(inventoryLots.lotNumber, lotIdentifier)))
         .limit(1);
     }
 
