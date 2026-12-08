@@ -55,7 +55,7 @@ export function PermissionsMatrixPage() {
   const { addToast } = useApp();
 
   const [rolesList, setRolesList] = useState(ROLES_LIST);
-  const [selectedRoleKey, setSelectedRoleKey] = useState(locationRole || "plant_manager");
+  const [selectedRoleKey, setSelectedRoleKey] = useState(locationRole || "admin");
   const [testModule, setTestModule] = useState("BOM / Recipe");
   const [testAction, setTestAction] = useState("delete");
   const [testResult, setTestResult] = useState(null);
@@ -166,7 +166,6 @@ export function PermissionsMatrixPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Granular Role & Permissions Matrix
             </h1>
-            <Badge variant="cyan">RBAC ACCESS ENGINE</Badge>
           </div>
         </div>
 
@@ -198,7 +197,6 @@ export function PermissionsMatrixPage() {
           title="Active Role Selected"
           value={rolesList.find((r) => r.id === selectedRoleKey)?.label.split(" / ")[0] || "Plant Manager"}
           unit="Role"
-          trend={{ value: "Granular action rights active", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />
@@ -206,7 +204,6 @@ export function PermissionsMatrixPage() {
           title="Governed Modules"
           value={MODULES_LIST.length.toString()}
           unit="Functional Areas"
-          trend={{ value: "SKU, BOM, Asset, Line, QA scope", isPositive: true, text: "" }}
           icon={Layers}
           colorVariant="cyan"
         />
@@ -214,18 +211,10 @@ export function PermissionsMatrixPage() {
           title="Action Control Scopes"
           value="5 Actions"
           unit="View / Create / Edit / Del / Approve"
-          trend={{ value: "Zero-trust action authorization", isPositive: true, text: "" }}
           icon={Lock}
           colorVariant="amber"
         />
-        <StatCard
-          title="Audit Trail Logging"
-          value="100%"
-          unit="Certified"
-          trend={{ value: "Dual signature verification", isPositive: true, text: "" }}
-          icon={FileCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Permission Verification Simulator Box */}

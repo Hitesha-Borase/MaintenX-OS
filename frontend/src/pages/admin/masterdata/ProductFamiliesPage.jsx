@@ -230,14 +230,14 @@ export function ProductFamiliesPage() {
         <StatCard
           title="Active Families"
           value={productFamilies.filter((f) => f.status === "Active").length.toString()}
-          unit="Categories"
+          unit=""
           icon={Boxes}
           colorVariant="emerald"
         />
         <StatCard
           title="Associated SKUs"
           value={totalSKUs.toString()}
-          unit="Formulations"
+          unit=""
           icon={Tag}
           colorVariant="cyan"
         />
@@ -253,25 +253,11 @@ export function ProductFamiliesPage() {
                 ).toFixed(1)}%`
               : "0.0%"
           }
-          unit="Blended"
+          unit=""
           icon={Percent}
           colorVariant="amber"
         />
-        <StatCard
-          title="Allergen Segregation"
-          value={
-            productFamilies.length > 0
-              ? `${Math.round(
-                  (productFamilies.filter((f) => Boolean(f.allergenRisk)).length /
-                    productFamilies.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Compliant"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

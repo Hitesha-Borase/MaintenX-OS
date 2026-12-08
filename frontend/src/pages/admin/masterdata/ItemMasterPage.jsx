@@ -275,43 +275,25 @@ export function ItemMasterPage() {
         <StatCard
           title="Finished Goods SKUs"
           value={finishedGoodsCount.toString()}
-          unit="Active Products"
-          trend={{ value: "Commercial inventory", isPositive: true, text: "" }}
+          unit=""
           icon={Package}
           colorVariant="emerald"
         />
         <StatCard
           title="Ingredients & Packaging"
           value={materialsCount.toString()}
-          unit="Input Items"
-          trend={{ value: "Raw & packaging materials", isPositive: true, text: "" }}
+          unit=""
           icon={Boxes}
           colorVariant="cyan"
         />
         <StatCard
           title="Active Master Plants"
           value={plants.length.toString()}
-          unit="Facilities"
-          trend={{ value: plants.length > 0 ? "Configured facilities" : "No plants registered yet", isPositive: plants.length > 0, text: "" }}
+          unit=""
           icon={Building2}
           colorVariant="amber"
         />
-        <StatCard
-          title="Single Source Compliance"
-          value={
-            skus.length > 0
-              ? `${Math.round(
-                  (skus.filter((i) => (i.code || i.skuCode) && i.uom && i.category).length /
-                    skus.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Certified"
-          trend={{ value: "Unified ID master architecture", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

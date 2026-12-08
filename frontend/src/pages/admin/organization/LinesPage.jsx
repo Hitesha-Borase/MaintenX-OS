@@ -254,31 +254,25 @@ export function LinesPage() {
         <StatCard
           title="Active Production Lines"
           value={activeLinesCount.toString()}
-          unit="Lines"
+          unit=""
           icon={Layers}
           colorVariant="emerald"
         />
         <StatCard
           title="Mapped Assets"
           value={mappedAssetsCount.toString()}
-          unit="Machines"
+          unit=""
           icon={Gauge}
           colorVariant="cyan"
         />
         <StatCard
           title="Average Rated Speed"
           value={avgSpeedDisplay}
-          unit="Paced"
+          unit=""
           icon={Activity}
           colorVariant="amber"
         />
-        <StatCard
-          title="OEE Benchmark Target"
-          value={avgOeeDisplay}
-          unit="Standard"
-          icon={Zap}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

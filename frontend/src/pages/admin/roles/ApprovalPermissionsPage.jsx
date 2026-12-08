@@ -127,11 +127,7 @@ export function ApprovalPermissionsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               High-Value Electronic Approval Governance
             </h1>
-            <Badge variant="emerald">{approvalRules.length} E-SIGNATURE RULES</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Manage and configure regulatory multi-tier sign-offs and approval gates stored in PostgreSQL.
-          </p>
         </div>
         <Button variant="primary" onClick={handleOpenCreateModal} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <Plus size={16} />
@@ -171,13 +167,7 @@ export function ApprovalPermissionsPage() {
           icon={Lock}
           colorVariant="amber"
         />
-        <StatCard
-          title="Enforcement Rate"
-          value={approvalRules.length > 0 ? "100%" : "0%"}
-          unit="Strict"
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Rules Table */}
