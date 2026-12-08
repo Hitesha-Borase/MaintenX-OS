@@ -670,6 +670,30 @@ export function ItemMasterPage() {
               </div>
 
               <div>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Product Family</label>
+                <select
+                  value={newSku.familyId || ""}
+                  onChange={(e) => {
+                    const selected = productFamilies.find((f) => String(f.id || f.familyId) === e.target.value);
+                    setNewSku({
+                      ...newSku,
+                      familyId: e.target.value,
+                      family: selected ? selected.name : ""
+                    });
+                  }}
+                  className="form-input"
+                  style={{ height: "36px", fontSize: "12px", marginTop: "4px", width: "100%" }}
+                >
+                  <option value="">-- Select Product Family (Optional) --</option>
+                  {productFamilies.map((f) => (
+                    <option key={f.id || f.familyId || f.code} value={f.id || f.familyId || ""}>
+                      {f.name} ({f.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Description & Quality Notes</label>
                 <textarea
                   rows={2}
