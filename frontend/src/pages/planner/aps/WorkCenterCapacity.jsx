@@ -40,7 +40,7 @@ export function WorkCenterCapacity() {
     loadWorkCenters();
   }, []);
 
-  const activeWorkCenters = apiWorkCenters || capacityCalculations.map((c) => ({
+  const baseWorkCenters = apiWorkCenters || capacityCalculations.map((c) => ({
     lineId: c.lineId,
     lineCode: c.lineCode,
     name: c.name,
@@ -53,6 +53,32 @@ export function WorkCenterCapacity() {
     availableCapacityHours: c.remainingHours,
     status: c.status?.toUpperCase() || "RUNNING"
   }));
+
+  const existingWcKeys = new Set(
+    baseWorkCenters.map((w) => String(w.lineCode || w.lineId || w.name || "").toLowerCase())
+  );
+
+  const extraMasterLines = (lines || [])
+    .filter((l) => {
+      const code = String(l.code || l.lineCode || "").toLowerCase();
+      const name = String(l.name || "").toLowerCase();
+      return !existingWcKeys.has(code) && !existingWcKeys.has(name);
+    })
+    .map((l) => ({
+      lineId: l.id || l.lineId || l.code,
+      lineCode: l.code || l.lineCode || l.id,
+      name: l.name || "Production Line",
+      plantFacility: l.plantName || l.plant || "Plant Facility",
+      ratedCapacity: l.ratedSpeedBPH || l.nominalSpeedBpm ? `${Number(l.ratedSpeedBPH || l.nominalSpeedBpm * 60).toLocaleString()} BPH` : (l.ratedSpeed || "Standard"),
+      assignedAssetsCount: (assets || []).filter((a) => a.lineId && String(a.lineId) === String(l.id || l.lineId)).length,
+      assetDescription: "Configured Line Assets",
+      scheduledLoadHours: 0,
+      utilizationPercent: 0,
+      availableCapacityHours: 120,
+      status: (l.status || "ACTIVE").toUpperCase()
+    }));
+
+  const activeWorkCenters = [...baseWorkCenters, ...extraMasterLines];
 
   const filtered = activeWorkCenters.filter(
     (c) =>

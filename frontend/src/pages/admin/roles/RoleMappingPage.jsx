@@ -120,7 +120,6 @@ export function RoleMappingPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               User-to-Role Mapping Registry
             </h1>
-            <Badge variant="emerald">LIVE RBAC ASSIGNMENTS</Badge>
           </div>
         </div>
       </div>
@@ -140,7 +139,6 @@ export function RoleMappingPage() {
           title="Mapped Accounts"
           value={users.length.toString()}
           unit="Users"
-          trend={{ value: "100% RBAC mapped", isPositive: true, text: "" }}
           icon={Users}
           colorVariant="cyan"
         />
@@ -148,7 +146,6 @@ export function RoleMappingPage() {
           title="Available Profiles"
           value={displayRoles.length.toString()}
           unit="Profiles"
-          trend={{ value: "Granular access tiers", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />
@@ -156,18 +153,10 @@ export function RoleMappingPage() {
           title="Multi-Plant Users"
           value={users.filter(u => u.plant?.includes("All")).length.toString()}
           unit="Enterprise"
-          trend={{ value: "Global oversight scope", isPositive: true, text: "" }}
           icon={Building2}
           colorVariant="amber"
         />
-        <StatCard
-          title="RBAC Compliance"
-          value="100%"
-          unit="Least Privilege"
-          trend={{ value: "Zero orphaned rights", isPositive: true, text: "" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Mapping Table */}

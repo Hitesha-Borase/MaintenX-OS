@@ -228,9 +228,6 @@ export function UserActivityPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               User Live Activity Stream & Audit Log
             </h1>
-            <Badge variant="emerald" dot>
-              STREAMING LIVE
-            </Badge>
           </div>
         </div>
 
@@ -242,14 +239,6 @@ export function UserActivityPage() {
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
             + Add Audit Note
-          </Button>
-          <Button
-            variant="secondary"
-            icon={RefreshCw}
-            onClick={handleRefresh}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            {isRefreshing ? "Refreshing..." : "Refresh Stream"}
           </Button>
           {displayLogs.length > 0 && (
             <Button
@@ -280,33 +269,22 @@ export function UserActivityPage() {
         <StatCard
           title="Events Streamed"
           value={displayLogs.length.toString()}
-          unit="Real-time"
-          trend={{ value: "Immutable audit ledger", isPositive: true, text: "" }}
+          unit=""
           icon={Activity}
           colorVariant="cyan"
         />
         <StatCard
-          title="Security Anomalies"
-          value="0"
-          unit="Incidents"
-          trend={{ value: "Zero rogue login attempts", isPositive: true, text: "" }}
+          title="Security Events"
+          value={displayLogs.filter((l) => (l.category || "").toUpperCase() === "SECURITY").length.toString()}
+          unit=""
           icon={ShieldCheck}
           colorVariant="emerald"
         />
         <StatCard
-          title="21 CFR Part 11"
-          value="100%"
-          unit="Compliant"
-          trend={{ value: "Digital signatures tracked", isPositive: true, text: "" }}
+          title="Active Users Logged"
+          value={new Set(displayLogs.map((l) => l.user || l.userName || l.email).filter(Boolean)).size.toString()}
+          unit=""
           icon={FileText}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Avg Latency"
-          value="14ms"
-          unit="Telemetry"
-          trend={{ value: "Sub-second event capture", isPositive: true, text: "" }}
-          icon={Clock}
           colorVariant="amber"
         />
       </div>

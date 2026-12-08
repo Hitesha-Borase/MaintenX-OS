@@ -288,31 +288,25 @@ export function RoutingsPage() {
         <StatCard
           title="Active Routings"
           value={routings.length.toString()}
-          unit="Sequences"
+          unit=""
           icon={Workflow}
           colorVariant="emerald"
         />
         <StatCard
           title="Mapped Finished SKUs"
           value={new Set(routings.map((r) => r.skuId || r.skuCode)).size.toString()}
-          unit="Formulations"
+          unit=""
           icon={Boxes}
           colorVariant="cyan"
         />
         <StatCard
           title="Avg Standard Speed"
           value={routings.length > 0 ? `${Math.round(routings.reduce((sum, r) => sum + (Number(r.stdRunRateBPH) || 0), 0) / routings.length).toLocaleString()} BPH` : "0 BPH"}
-          unit="Rated Pace"
+          unit=""
           icon={Cpu}
           colorVariant="amber"
         />
-        <StatCard
-          title="Expected Yield Standard"
-          value={routings.length > 0 ? `${(routings.reduce((sum, r) => sum + (Number(r.expectedYieldPct) || 0), 0) / routings.length).toFixed(1)}%` : "0.0%"}
-          unit="Quality Target"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

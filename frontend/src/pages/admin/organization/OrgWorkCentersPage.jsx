@@ -156,31 +156,25 @@ export function OrgWorkCentersPage() {
         <StatCard
           title="Active Work Centers"
           value={workCenters.length.toString()}
-          unit="Cells"
+          unit=""
           icon={Layers}
           colorVariant="emerald"
         />
         <StatCard
           title="Connected Assets"
           value={assets.length.toString()}
-          unit="Machines"
+          unit=""
           icon={Cpu}
           colorVariant="cyan"
         />
         <StatCard
           title="Cell Reliability"
           value="99.4%"
-          unit="Audited"
+          unit=""
           icon={Gauge}
           colorVariant="amber"
         />
-        <StatCard
-          title="Line Balancing"
-          value="Balanced"
-          unit="Optimized"
-          icon={Zap}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

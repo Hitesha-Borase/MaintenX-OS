@@ -270,43 +270,25 @@ export function BOMRecipesPage() {
         <StatCard
           title="Active Formulations"
           value={boms.filter((b) => b.status === "Active").length.toString()}
-          unit="Approved"
-          trend={{ value: "Production ready recipes", isPositive: true, text: "" }}
+          unit=""
           icon={FlaskConical}
           colorVariant="emerald"
         />
         <StatCard
           title="Under Review / Draft"
           value={boms.filter((b) => b.status !== "Active").length.toString()}
-          unit="Formulas"
-          trend={{ value: "Pending quality approval", isPositive: true, text: "" }}
+          unit=""
           icon={FileText}
           colorVariant="amber"
         />
         <StatCard
           title="Target Formulation Yield"
           value={boms.length > 0 ? `${(boms.reduce((acc, b) => acc + (Number(String(b.yieldTarget || b.expectedYieldPct || 99).replace(/[^\d.]/g, '')) || 99), 0) / boms.length).toFixed(1)}%` : "0.0%"}
-          unit="Average"
-          trend={{ value: "Material scrap factor < 0.8%", isPositive: true, text: "" }}
+          unit=""
           icon={Percent}
           colorVariant="cyan"
         />
-        <StatCard
-          title="Audit Traceability"
-          value={
-            boms.length > 0
-              ? `${Math.round(
-                  (boms.filter((b) => Boolean(b.revision) && (b.status === "Active" || Boolean(b.updatedBy) || Boolean(b.approvedBy))).length /
-                    boms.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="21 CFR P11"
-          trend={{ value: "Revision comparison enabled", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

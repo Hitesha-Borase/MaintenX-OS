@@ -134,7 +134,6 @@ export function CompaniesPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Enterprise Companies & Legal Entities
             </h1>
-            <Badge variant="cyan">{companies.length} ENTITY CONFIGURED</Badge>
           </div>
         </div>
 
@@ -159,31 +158,25 @@ export function CompaniesPage() {
         <StatCard
           title="Legal Entities"
           value={companies.length.toString()}
-          unit="Registered"
+          unit=""
           icon={Building2}
           colorVariant="emerald"
         />
         <StatCard
           title="Consolidated Plants"
           value={plants.length.toString()}
-          unit="Facilities"
+          unit=""
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
           title="Base Currency"
           value="USD ($)"
-          unit="Consolidated"
+          unit=""
           icon={DollarSign}
           colorVariant="amber"
         />
-        <StatCard
-          title="Entity Compliance"
-          value="100%"
-          unit="SOX / IFRS"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

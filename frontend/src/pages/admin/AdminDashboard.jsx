@@ -32,6 +32,7 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { AreaChart } from "../../components/charts/AreaChart";
 import { useAdmin } from "../../context/AdminContext";
+import { useMasterData } from "../../context/MasterDataContext";
 import { useApp } from "../../context/AppContext";
 import { useRole } from "../../context/RoleContext";
 import { useNavigate } from "react-router-dom";
@@ -39,6 +40,8 @@ import { adminService } from "../../services/adminService";
 
 export function AdminDashboard() {
   const { users = [], roles = [], items = [], dataHealthStats = {}, addUser } = useAdmin() || {};
+  const { skus: masterSkus = [] } = useMasterData() || {};
+  const displaySkus = masterSkus.length > 0 ? masterSkus : items;
   const { currentRole } = (useRole ? useRole() : null) || {};
   const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
   const navigate = useNavigate();
@@ -168,7 +171,7 @@ export function AdminDashboard() {
             onClick={() => setIsProvisionModalOpen(true)}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            + Provision User
+            + Add User
           </Button>
         </div>
       </div>
@@ -189,71 +192,80 @@ export function AdminDashboard() {
           title="Active Users & RBAC"
           value={liveMetrics?.totalUsers != null ? liveMetrics.totalUsers.toString() : users.length.toString()}
           unit="Accounts"
-          trend={{
-            value: `${liveMetrics?.activeUsers != null ? liveMetrics.activeUsers : users.filter(u => u.status === "Active").length} Active • ${liveMetrics?.rolesCount != null ? liveMetrics.rolesCount : roles.length} Roles`,
-            isPositive: true,
-            text: ""
-          }}
           icon={Users}
           colorVariant="cyan"
           onClick={() => navigate("/users")}
         />
 
-        {/* 2. Enterprise Plants & Master Data */}
+        {/* 2. Master Data */}
         <StatCard
-          title="Plants & Master Data"
-          value={`${liveMetrics?.sitesCount != null ? liveMetrics.sitesCount : 0} Sites`}
-          unit={`${liveMetrics?.linesCount != null ? liveMetrics.linesCount : 0} Lines`}
-          trend={{
-            value: `${liveMetrics?.skusCount != null ? liveMetrics.skusCount : items.length} SKUs • ${liveMetrics?.syncedTablesCount != null ? liveMetrics.syncedTablesCount : 0} Tables Synced`,
-            isPositive: true,
-            text: ""
-          }}
-          icon={Building2}
+          title="Master Data"
+          value={`${liveMetrics?.skusCount != null ? liveMetrics.skusCount : items.length} SKUs`}
+          unit="Active Items"
+          icon={Database}
           colorVariant="amber"
           onClick={() => navigate("/master-data/items")}
         />
 
-        {/* 3. Integrations Status */}
+        {/* 3. Plants & Production Lines */}
         <StatCard
-          title="Integrations Status"
-          value={`${liveMetrics?.liveConnectors != null ? liveMetrics.liveConnectors : 0} / ${liveMetrics?.totalConnectors != null ? liveMetrics.totalConnectors : 0} Live`}
-          unit="Connectors"
-          trend={{ value: liveMetrics?.liveConnectors ? "Connected" : "Standard SaaS Tenant", isPositive: true, text: "" }}
-          icon={Cpu}
+          title="Plants & Lines"
+          value={`${liveMetrics?.sitesCount != null ? liveMetrics.sitesCount : 0} Sites`}
+          unit={`${liveMetrics?.linesCount != null ? liveMetrics.linesCount : 0} Active Lines`}
+          icon={Building2}
           colorVariant="emerald"
-          onClick={() => navigate("/integrations/erp")}
-        />
-
-        {/* 4. Data Health & Security */}
-        <StatCard
-          title="Data Health & Security"
-          value={`${liveMetrics?.qualityIndex != null ? liveMetrics.qualityIndex : (dataHealthStats.healthScore || 99.98)}%`}
-          unit="Quality Index"
-          trend={{ value: "Hardened MFA • 21 CFR Part 11", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-          onClick={() => navigate("/data-health/missing-data")}
+          onClick={() => navigate("/organization/plants")}
         />
       </div>
 
       {/* Main Grid: System Latency & Governance Direct Actions */}
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>
-        {/* System Latency Trend */}
+        {/* Master SKUs List */}
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              API Gateway & Database Query Response Time (ms)
+              Master SKUs ({displaySkus.length})
             </h3>
-            <Badge variant="emerald">Avg: {currentAvgLatency}ms</Badge>
+            <button
+              onClick={() => navigate("/master-data/items")}
+              style={{ fontSize: "11px", fontWeight: 700, color: "#8C5B23", background: "transparent", border: "none", cursor: "pointer" }}
+            >
+              View All →
+            </button>
           </div>
 
-          <AreaChart
-            data={latencyData}
-            height={210}
-            color="#8C5B23"
-            unit="ms"
-          />
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxHeight: "220px", overflowY: "auto" }}>
+            {displaySkus.length === 0 ? (
+              <div style={{ padding: "24px", textAlign: "center", fontSize: "12px", color: "var(--text-muted)" }}>
+                No SKUs found in database.
+              </div>
+            ) : (
+              displaySkus.slice(0, 5).map((sku) => (
+                <div
+                  key={sku.id || sku.skuCode}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 12px",
+                    borderRadius: "10px",
+                    backgroundColor: "var(--bg-card-subtle)",
+                    border: "1px solid var(--border-subtle)"
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>
+                      {sku.name}
+                    </div>
+                    <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>
+                      {sku.skuCode || sku.code} • {sku.category || "Finished Goods"}
+                    </div>
+                  </div>
+                  <Badge variant="emerald">{sku.uom || "Units"}</Badge>
+                </div>
+              ))
+            )}
+          </div>
         </Card>
 
         {/* Quick Admin Navigation Tiles */}
@@ -294,8 +306,8 @@ export function AdminDashboard() {
                 <Users size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>User Invites</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Onboarding portal</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>User Management</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Users & onboarding</div>
               </div>
             </button>
 
@@ -319,8 +331,8 @@ export function AdminDashboard() {
                 <ShieldCheck size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Permission Matrix</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Granular RBAC</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Roles & Permissions</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>RBAC access control</div>
               </div>
             </button>
 
@@ -338,14 +350,14 @@ export function AdminDashboard() {
                 transition: "all 0.15s ease",
                 boxSizing: "border-box"
               }}
-              onClick={() => navigate("/data-health/remediation")}
+              onClick={() => navigate("/organization/plants")}
             >
               <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(217, 119, 6, 0.1)", color: "#D97706" }}>
                 <HeartPulse size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Data Remediation</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Fix broken records</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Organization</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Plants, lines & cells</div>
               </div>
             </button>
 
@@ -363,14 +375,14 @@ export function AdminDashboard() {
                 transition: "all 0.15s ease",
                 boxSizing: "border-box"
               }}
-              onClick={() => navigate("/migration")}
+              onClick={() => navigate("/master-data/items")}
             >
               <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(5, 150, 105, 0.1)", color: "#059669" }}>
                 <UploadCloud size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Data Migration</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>CSV bulk upload</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Master Data</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>SKUs, BOMs & routings</div>
               </div>
             </button>
 
@@ -388,14 +400,14 @@ export function AdminDashboard() {
                 transition: "all 0.15s ease",
                 boxSizing: "border-box"
               }}
-              onClick={() => navigate("/security")}
+              onClick={() => navigate("/integrations/erp")}
             >
               <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(220, 38, 38, 0.1)", color: "#DC2626" }}>
                 <Lock size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Security & 2FA</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>SAML SSO policies</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Integrations</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>ERP, IoT & APIs</div>
               </div>
             </button>
 
@@ -413,14 +425,14 @@ export function AdminDashboard() {
                 transition: "all 0.15s ease",
                 boxSizing: "border-box"
               }}
-              onClick={() => navigate("/audit-logs")}
+              onClick={() => navigate("/data-health/missing-data")}
             >
               <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(140, 91, 35, 0.1)", color: "#8C5B23" }}>
                 <FileText size={16} />
               </div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Audit Trail</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Compliance records</div>
+                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Data Health</div>
+                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Quality & remediation</div>
               </div>
             </button>
           </div>

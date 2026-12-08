@@ -237,13 +237,7 @@ export function UserInvitationsPage() {
           icon={CheckCircle2}
           colorVariant="emerald"
         />
-        <StatCard
-          title="SSO / Magic Link"
-          value="Enabled"
-          unit="Auth0 Gateway"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Invitations Table */}

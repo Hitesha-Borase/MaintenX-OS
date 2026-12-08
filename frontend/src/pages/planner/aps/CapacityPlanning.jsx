@@ -95,16 +95,45 @@ export function CapacityPlanning() {
 
   const baseCalculations = apiLines || capacityCalculations;
   const activeCalculations = useMemo(() => {
-    if (!baseCalculations || baseCalculations.length === 0) return defaultResources;
-    // Map existing lines to types if needed
-    return baseCalculations.map((c) => {
+    const existing = (baseCalculations && baseCalculations.length > 0 ? baseCalculations : defaultResources).map((c) => {
       const isVessel = c.name?.toLowerCase().includes("vessel") || c.name?.toLowerCase().includes("tank") || c.lineCode?.includes("VES");
       return {
         ...c,
         type: isVessel ? "PROCESSING_VESSEL" : "PACKAGING_LINE"
       };
     });
-  }, [baseCalculations, defaultResources]);
+
+    const existingKeys = new Set(
+      existing.map((e) => String(e.lineCode || e.lineId || e.name || "").toLowerCase())
+    );
+
+    const extraFromMaster = (lines || [])
+      .filter((l) => {
+        const code = String(l.code || l.lineCode || "").toLowerCase();
+        const name = String(l.name || "").toLowerCase();
+        return !existingKeys.has(code) && !existingKeys.has(name);
+      })
+      .map((l) => {
+        const isVessel = l.name?.toLowerCase().includes("vessel") || l.name?.toLowerCase().includes("tank") || l.code?.includes("VES");
+        const speed = l.ratedSpeedBPH || l.nominalSpeedBpm ? `${Number(l.ratedSpeedBPH || l.nominalSpeedBpm * 60).toLocaleString()} BPH` : (l.ratedSpeed || "Standard");
+        return {
+          lineId: l.id || l.lineId || l.code,
+          lineCode: l.code || l.lineCode || l.id,
+          name: l.name || "Production Line",
+          type: isVessel ? "PROCESSING_VESSEL" : "PACKAGING_LINE",
+          plantName: l.plantName || l.plant || "Plant Facility",
+          runRateSpec: speed,
+          availableHours: 120,
+          plannedHours: 0,
+          remainingHours: 120,
+          utilizationPercent: 0,
+          assignedOrdersCount: 0,
+          hasConflict: false
+        };
+      });
+
+    return [...existing, ...extraFromMaster];
+  }, [baseCalculations, defaultResources, lines]);
 
   const filtered = activeCalculations.filter((c) => {
     const matchesSearch =

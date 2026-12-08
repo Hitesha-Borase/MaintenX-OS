@@ -149,7 +149,15 @@ export function SafetyStock() {
         />
         <StatCard
           title="Target Service Level"
-          value="99.0%"
+          value={
+            activeList.length > 0
+              ? `${(
+                  (activeList.filter((m) => Number(m.onHand || 0) >= Number(m.safetyStock || 0)).length /
+                    activeList.length) *
+                  100
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Stockout Probability: 1%"
           icon={CheckCircle2}
           colorVariant="emerald"

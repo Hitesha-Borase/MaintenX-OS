@@ -199,7 +199,16 @@ export function ScheduleVersions() {
         />
         <StatCard
           title="AVG SCHEDULED LOAD"
-          value="88.5%"
+          value={
+            scheduleVersions.length > 0
+              ? `${(
+                  scheduleVersions.reduce((acc, v) => {
+                    const hrs = parseFloat(String(v.totalHours || v.plannedHours || "0").replace(/[^0-9.]/g, ""));
+                    return acc + (Number.isNaN(hrs) ? 0 : Math.min(100, (hrs / 120) * 100));
+                  }, 0) / scheduleVersions.length
+                ).toFixed(1)}%`
+              : "0.0%"
+          }
           unit="Line Capacity Target"
           icon={Layers}
           colorVariant="amber"

@@ -197,31 +197,25 @@ export function UOMPage() {
         <StatCard
           title="Active UOMs"
           value={uoms.filter((u) => u.status === "Active").length.toString()}
-          unit="Standard Units"
+          unit=""
           icon={Scale}
           colorVariant="emerald"
         />
         <StatCard
           title="Packaging Types"
           value={uoms.filter((u) => u.type === "Packaging").length.toString()}
-          unit="Multipliers"
+          unit=""
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
           title="Volume & Mass"
           value={uoms.filter((u) => u.type?.includes("Measure")).length.toString()}
-          unit="Metric Base"
+          unit=""
           icon={Cpu}
           colorVariant="amber"
         />
-        <StatCard
-          title="Conversion Integrity"
-          value="100%"
-          unit="Audited"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

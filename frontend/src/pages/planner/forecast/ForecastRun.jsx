@@ -242,7 +242,7 @@ export function ForecastRun() {
         />
         <StatCard
           title="MODEL CONFIDENCE"
-          value="97.8%"
+          value={lastRunStats?.mapeAccuracy || "0.0%"}
           unit="R² Correlation Fit"
           icon={CheckCircle2}
           colorVariant="amber"

@@ -208,14 +208,14 @@ export function PackagingMasterPage() {
         <StatCard
           title="Active Pack Configurations"
           value={packConfigs.length.toString()}
-          unit="Configurations"
+          unit=""
           icon={Package}
           colorVariant="emerald"
         />
         <StatCard
           title="SKUs Covered"
           value={new Set(packConfigs.map((p) => p.skuId)).size.toString()}
-          unit="Finished SKUs"
+          unit=""
           icon={Boxes}
           colorVariant="cyan"
         />
@@ -235,29 +235,11 @@ export function PackagingMasterPage() {
                 )}%`
               : "0%"
           }
-          unit="Standardized"
+          unit=""
           icon={Truck}
           colorVariant="amber"
         />
-        <StatCard
-          title="Secondary Packaging"
-          value={
-            packConfigs.length > 0
-              ? `${Math.round(
-                  (packConfigs.filter(
-                    (p) =>
-                      Boolean(p.packagingType) &&
-                      (p.status || "Active").toLowerCase() === "active"
-                  ).length /
-                    packConfigs.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="GMP Compliant"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}
