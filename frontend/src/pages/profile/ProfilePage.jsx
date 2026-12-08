@@ -121,11 +121,7 @@ export function ProfilePage() {
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)" }}>
               User Profile & Technician Credentials
             </h1>
-            <Badge variant="emerald">VERIFIED LEAD SPECIALIST</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Technician authorization credentials, ISO/CMRP certifications, skill matrix proficiencies, and assigned production lines.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -162,7 +158,6 @@ export function ProfilePage() {
               <h2 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary, #2B1D11)" }}>
                 {profile.name}
               </h2>
-              <Badge variant="amber">{profile.role}</Badge>
             </div>
 
             <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px", maxWidth: "680px" }}>
@@ -193,7 +188,6 @@ export function ProfilePage() {
           title="ASSIGNED WORK ORDERS"
           value={(userProfile?.activeWorkOrdersCount ?? activeWOs.length).toString()}
           unit="Active"
-          trend={{ value: "Dispatch queue", isPositive: true, text: "" }}
           icon={Wrench}
           colorVariant="amber"
         />
@@ -201,7 +195,6 @@ export function ProfilePage() {
           title="COMPLETED WOS (YTD)"
           value={(userProfile?.completedWOsThisYear ?? completedWOs.length).toString()}
           unit="Completed"
-          trend={{ value: "100% QA verified", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -209,7 +202,6 @@ export function ProfilePage() {
           title="PM COMPLIANCE CONTRIBUTION"
           value={userProfile?.pmComplianceContribution || pmComplianceRate}
           unit=""
-          trend={{ value: "Live PM calculation", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />

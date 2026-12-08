@@ -3062,10 +3062,31 @@ export class PlanningService {
       }
 
       if (!targetSkuId || !isValidUuid(targetSkuId)) {
-        const skuRes = await client.query(`SELECT id FROM public.skus LIMIT 1;`);
+        const skuRes = await client.query(`SELECT id FROM public.skus WHERE tenant_id = $1 LIMIT 1;`, [validTenant]);
         if (skuRes.rows.length > 0) {
           targetSkuId = skuRes.rows[0].id;
+        } else {
+          const anySkuRes = await client.query(`SELECT id FROM public.skus LIMIT 1;`);
+          if (anySkuRes.rows.length > 0) {
+            targetSkuId = anySkuRes.rows[0].id;
+          }
         }
+      }
+
+      if (!poId || !isValidUuid(poId)) {
+        if (!targetSkuId) {
+          throw new Error("No master SKU found to create parent processing order for this batch.");
+        }
+        const autoOrderNum = `PO-${batchNum}`;
+        const createdPo = await client.query(
+          `INSERT INTO public.production_orders
+           (tenant_id, plant_id, order_number, sku_id, order_type, uom, target_quantity, status, planned_start, planned_end, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, 'PROCESSING', $5, $6, 'PLANNED', NOW(), NOW() + INTERVAL '8 hours', NOW(), NOW())
+           ON CONFLICT (tenant_id, order_number) DO UPDATE SET updated_at = NOW()
+           RETURNING id;`,
+          [validTenant, resolvedPlant, autoOrderNum, targetSkuId, payload.uom || 'Liters', Number(payload.targetVolume) || 5000]
+        );
+        poId = createdPo.rows[0]?.id;
       }
 
       const res = await client.query(`

@@ -2885,11 +2885,12 @@ export class MaintenanceService {
 
     let pmCompliancePercent = 0;
     if (allPMs.length > 0) {
-      const compliantPMs = allPMs.filter((p: any) => {
+      const completedPMs = allPMs.filter((p: any) => {
         const st = String(p.status || "").toLowerCase();
-        return st !== "overdue" && st !== "failed";
+        const isDoneStatus = ["completed", "passed", "done", "verified", "closed"].includes(st);
+        return (isDoneStatus || Boolean(p.lastPerformedDate)) && st !== "overdue" && st !== "failed";
       });
-      pmCompliancePercent = Number(((compliantPMs.length / allPMs.length) * 100).toFixed(1));
+      pmCompliancePercent = Number(((completedPMs.length / allPMs.length) * 100).toFixed(1));
     } else if (pmWOs.length > 0) {
       pmCompliancePercent = Number(((completedPMWOs.length / pmWOs.length) * 100).toFixed(1));
     }

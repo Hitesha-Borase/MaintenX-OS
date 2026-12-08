@@ -737,12 +737,7 @@ export function BreakdownList() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Breakdown Management
             </h1>
-            <Badge variant="rose">{activeCount} Active Stoppages</Badge>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
-            Industrial unplanned stoppage logging, technician triage, and emergency response workflows
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -765,7 +760,6 @@ export function BreakdownList() {
           title="Active Breakdowns"
           value={activeCount.toString()}
           unit="machines"
-          trend={{ value: activeCount > 0 ? "Action Required" : "Zero Stoppage", isPositive: activeCount === 0, text: "current line state" }}
           icon={AlertOctagon}
           colorVariant="rose"
         />
@@ -773,7 +767,6 @@ export function BreakdownList() {
           title="Total Downtime"
           value={`${totalDowntimeMin}`}
           unit="mins"
-          trend={{ value: `${(totalDowntimeMin / 60).toFixed(1)} hrs lost`, isPositive: false, text: "cumulative shift" }}
           icon={Clock}
           colorVariant="amber"
         />
@@ -781,7 +774,6 @@ export function BreakdownList() {
           title="Financial Loss"
           value={`$${totalCostUSD.toLocaleString()}`}
           unit="USD"
-          trend={{ value: "Production Loss", isPositive: false, text: "estimated cost" }}
           icon={DollarSign}
           colorVariant="rose"
         />
@@ -789,13 +781,6 @@ export function BreakdownList() {
           title="Avg Restoration (MTTR)"
           value={avgMttrHours}
           unit="hrs"
-          trend={{
-            value: resolvedBreakdowns.length > 0
-              ? (Number(avgMttrHours) <= 1.5 ? "Within 1.5h SLA" : "Above 1.5h SLA")
-              : "No resolved stoppages",
-            isPositive: resolvedBreakdowns.length === 0 || Number(avgMttrHours) <= 1.5,
-            text: resolvedBreakdowns.length > 0 ? "target SLA" : ""
-          }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />

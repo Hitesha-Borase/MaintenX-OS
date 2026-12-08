@@ -408,77 +408,15 @@ export function AssetList() {
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)" }}>
               Equipment & Assets Registry
             </h1>
-            <Badge variant="cyan">{assets.length} Registered Machines</Badge>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <Button variant="secondary" icon={RefreshCw} onClick={handleRefresh} disabled={loading}>
-            {loading ? "Syncing..." : "Sync DB"}
-          </Button>
-          <Button variant="secondary" icon={RotateCcw} onClick={handlePollTelemetry}>
-            Poll Telemetry
-          </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsAddAssetModalOpen(true)}>
             Register New Machine
           </Button>
         </div>
       </div>
-
-      {/* Stage Filter Buttons */}
-      <Card padding="14px">
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-muted)", marginRight: "6px" }}>
-            Filter by Manufacturing Stage:
-          </span>
-          <button
-            onClick={() => setStageTab("ALL")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              fontSize: "12px",
-              fontWeight: 700,
-              backgroundColor: stageTab === "ALL" ? "#C89547" : "var(--bg-card-subtle)",
-              color: stageTab === "ALL" ? "#261603" : "var(--text-secondary)",
-              border: "1px solid var(--border-subtle)",
-              cursor: "pointer"
-            }}
-          >
-            All Equipment ({assets.length})
-          </button>
-          <button
-            onClick={() => setStageTab("PROCESSING")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              fontSize: "12px",
-              fontWeight: 700,
-              backgroundColor: stageTab === "PROCESSING" ? "#C89547" : "var(--bg-card-subtle)",
-              color: stageTab === "PROCESSING" ? "#261603" : "var(--text-secondary)",
-              border: "1px solid var(--border-subtle)",
-              cursor: "pointer"
-            }}
-          >
-            🥣 Processing Equipment ({processingCount})
-          </button>
-          <button
-            onClick={() => setStageTab("PACKAGING")}
-            style={{
-              padding: "6px 14px",
-              borderRadius: "6px",
-              fontSize: "12px",
-              fontWeight: 700,
-              backgroundColor: stageTab === "PACKAGING" ? "#C89547" : "var(--bg-card-subtle)",
-              color: stageTab === "PACKAGING" ? "#261603" : "var(--text-secondary)",
-              border: "1px solid var(--border-subtle)",
-              cursor: "pointer"
-            }}
-          >
-            📦 Packaging Equipment ({packagingCount})
-          </button>
-        </div>
-      </Card>
 
       {/* Main Asset Data Table */}
       <Card>

@@ -155,9 +155,6 @@ export function BinsRacks() {
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
             Bins & Storage Racks Put-Away
           </h1>
-          <p style={{ fontSize: "14px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
-            Allocate optimal storage slots, enforce cold-chain / packaging rack segregation, and execute put-away for staged deliveries.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>

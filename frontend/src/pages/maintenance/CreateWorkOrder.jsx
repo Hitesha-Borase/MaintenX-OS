@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Wrench, Plus, ArrowLeft, Save, AlertCircle } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { Badge } from "../../components/common/Badge";
@@ -9,24 +9,25 @@ import { useApp } from "../../context/AppContext";
 
 export function CreateWorkOrder() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { assets, addWorkOrder, failureCodes, spareParts } = useCMMS();
   const { addToast } = useApp();
 
-  const [assetId, setAssetId] = useState(assets[0]?.id || "FM-001");
+  const [assetId, setAssetId] = useState(searchParams.get("assetId") || assets[0]?.id || "");
   const [title, setTitle] = useState("");
   const [type, setType] = useState("Corrective");
   const [priority, setPriority] = useState("P2 - High");
-  const [technician, setTechnician] = useState("Marcus Vance (Maintenance Lead)");
-  const [failureCode, setFailureCode] = useState(failureCodes[0]?.code || "MEC-004");
-  const [dueDate, setDueDate] = useState("2026-09-01 16:00");
+  const [technician, setTechnician] = useState("");
+  const [failureCode, setFailureCode] = useState(failureCodes[0]?.code || "");
+  const [dueDate, setDueDate] = useState(() => new Date().toISOString().substring(0, 10));
   const [symptom, setSymptom] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedPartNo, setSelectedPartNo] = useState(spareParts[0]?.partNo || "BRG-6208-2RS");
+  const [selectedPartNo, setSelectedPartNo] = useState(spareParts[0]?.partNo || "");
   const [selectedPartQty, setSelectedPartQty] = useState(1);
 
   const selectedAsset = assets.find((a) => a.id === assetId);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
       addToast("Please provide a Work Order title", "warning");
@@ -34,31 +35,33 @@ export function CreateWorkOrder() {
     }
 
     const partObj = spareParts.find((p) => p.partNo === selectedPartNo);
-    const newWO = addWorkOrder({
+    const newWO = await addWorkOrder({
       title,
       assetId,
       assetName: selectedAsset?.name || assetId,
       type,
       priority,
-      department: selectedAsset?.department || "Packaging",
-      assignedTechnician: technician,
+      department: selectedAsset?.department || "General",
+      assignedTechnician: technician || "Unassigned",
       dueDate,
-      failureCode: `${failureCode} (${failureCodes.find(f => f.code === failureCode)?.name || ""})`,
+      failureCode: failureCode ? `${failureCode} (${failureCodes.find(f => f.code === failureCode)?.name || ""})` : "",
       symptom,
       description,
-      partsRequired: [
-        {
-          partNo: partObj?.partNo || selectedPartNo,
-          name: partObj?.name || "Replacement Component",
-          qty: selectedPartQty,
-          unitCost: partObj?.unitCost || 45.0,
-          status: "Issued"
-        }
-      ]
+      partsRequired: selectedPartNo
+        ? [
+            {
+              partNo: partObj?.partNo || selectedPartNo,
+              name: partObj?.name || "Replacement Component",
+              qty: selectedPartQty,
+              unitCost: partObj?.unitCost || 0,
+              status: "Issued"
+            }
+          ]
+        : []
     });
 
-    addToast(`Work Order ${newWO.id} created and dispatched!`);
-    navigate(`/maintenance/work-orders/${newWO.id}`);
+    addToast(`Work Order ${newWO?.id || ""} created and dispatched!`);
+    navigate(newWO?.id ? `/maintenance/work-orders/${newWO.id}` : "/maintenance/work-orders");
   };
 
   return (

@@ -3,14 +3,10 @@ import { Package, RefreshCw } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
 import { useApp } from "../../../context/AppContext";
-import { useInventory } from "../../../context/InventoryContext";
-import { useMasterData } from "../../../context/MasterDataContext";
 import warehouseService from "../../../services/warehouseService";
 
 export function RawMaterials() {
   const { addToast } = useApp();
-  const { lots } = useInventory();
-  const { skus = [] } = useMasterData();
   const [loading, setLoading] = useState(false);
   const [apiMaterials, setApiMaterials] = useState([]);
 
@@ -34,40 +30,8 @@ export function RawMaterials() {
     fetchRawMaterials();
   }, []);
 
-  // Filter lots that are Raw Materials from InventoryContext (live context data)
-  const rmLots = lots.filter(lot => lot.category === "Raw Material");
-
-  // Fallback master data SKUs
-  const rawMasterSkus = skus.filter((s) => s.category !== "Finished Goods");
-
-  // Merged materials list prioritizing backend API > local context > master data
-  const displayMaterials = apiMaterials.length > 0 
-    ? apiMaterials 
-    : rmLots.length > 0 
-      ? rmLots.map((m, idx) => ({
-          id: m.id || m.lotNumber || `RM-${idx + 1}`,
-          lotNumber: m.lotNumber,
-          materialName: m.materialName || m.name || "Raw Material",
-          sku: m.sku || m.materialCode || "ING-1001",
-          quantity: m.quantity ? `${m.quantity} ${m.unit || "Drums"}` : "2 Drums",
-          onHand: m.onHand || `${m.quantity || 2} ${m.unit || "Drums"}`,
-          location: m.location || "Receiving Dock - Staging Area",
-          status: m.status || "STAGED",
-          category: "Raw Material"
-        }))
-      : rawMasterSkus.length > 0
-        ? rawMasterSkus.map((s, idx) => ({
-            id: s.skuId || `RM-${idx + 1}`,
-            lotNumber: `LOT-RM-${s.skuCode || "00" + (idx + 1)}`,
-            materialName: s.name,
-            sku: s.skuCode,
-            quantity: idx === 0 ? "8,500 Liters (4 Bulk Tanks)" : idx === 1 ? "1,200 Kg (48 Bags)" : "42,000 Units",
-            onHand: idx === 0 ? "8,500 Liters" : idx === 1 ? "1,200 Kg" : "42,000 Units",
-            location: idx === 0 ? "Receiving Dock - Staging Area" : "Aisle B - Ambient Rack 04",
-            status: idx === 0 ? "STAGED" : idx === 1 ? "SECURE STOCK" : "AVAILABLE",
-            category: "Raw Material"
-          }))
-        : [];
+  // Display only real raw material lots stored in PostgreSQL
+  const displayMaterials = apiMaterials;
 
   const handleToggleStatus = async (item) => {
     const lotId = item.id || item.lotNumber;

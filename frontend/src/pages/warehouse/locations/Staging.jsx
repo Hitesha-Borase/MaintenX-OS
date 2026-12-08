@@ -185,9 +185,6 @@ export function Staging() {
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
             Inbound Staging Area
           </h1>
-          <p style={{ fontSize: "14px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
-            Real-time dock staging bays, quarantine holds, and raw material intake awaiting warehouse rack slotting.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px" }}>

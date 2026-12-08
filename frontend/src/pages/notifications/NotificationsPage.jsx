@@ -70,17 +70,7 @@ export function NotificationsPage() {
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)" }}>
               Notifications & Maintenance Alerts
             </h1>
-            {unreadNotifCount > 0 ? (
-              <Badge variant="rose" dot>
-                {unreadNotifCount} Unread Alerts
-              </Badge>
-            ) : (
-              <Badge variant="emerald">All Clear</Badge>
-            )}
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Real-time equipment telemetry threshold alarms, overdue PM alerts, work order dispatches, and spare parts notifications.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -100,19 +90,6 @@ export function NotificationsPage() {
           <Button variant="secondary" icon={Sliders} onClick={() => setIsPrefModalOpen(true)}>
             Alert Settings
           </Button>
-
-          {notifications.length > 0 && (
-            <Button
-              variant="ghost"
-              icon={Trash2}
-              onClick={() => {
-                clearAllNotifications();
-                addToast("Notification tray cleared.", "info");
-              }}
-            >
-              Clear Tray
-            </Button>
-          )}
         </div>
       </div>
 
@@ -122,7 +99,6 @@ export function NotificationsPage() {
           title="Unread Alerts"
           value={unreadNotifCount.toString()}
           unit="Active"
-          trend={{ value: unreadNotifCount > 0 ? "Requires technician review" : "Inbox zero", isPositive: unreadNotifCount === 0, text: "" }}
           icon={Bell}
           colorVariant={unreadNotifCount > 0 ? "amber" : "emerald"}
           onClick={() => setTypeFilter("UNREAD")}
@@ -131,7 +107,6 @@ export function NotificationsPage() {
           title="Critical P1 Alarms"
           value={notifications.filter((n) => n.type === "critical").length.toString()}
           unit="Immediate"
-          trend={{ value: "Direct line stoppages", isPositive: false, text: "" }}
           icon={AlertOctagon}
           colorVariant="rose"
           onClick={() => setTypeFilter("critical")}
@@ -140,7 +115,6 @@ export function NotificationsPage() {
           title="Warning Notifications"
           value={notifications.filter((n) => n.type === "warning").length.toString()}
           unit="Upcoming"
-          trend={{ value: "PM & calibration thresholds", isPositive: true, text: "" }}
           icon={AlertTriangle}
           colorVariant="amber"
           onClick={() => setTypeFilter("warning")}

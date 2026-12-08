@@ -672,11 +672,11 @@ export function Asset360() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", width: "100%", maxWidth: "1600px", margin: "0 auto", boxSizing: "border-box" }}>
       {/* Top Header / Banner */}
-      <Card className="asset-360-header-card" style={{ padding: "clamp(14px, 3vw, 24px)", width: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
+      <Card className="asset-360-header-card" style={{ padding: "16px 20px", width: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", width: "100%" }}>
           <div style={{ width: "100%", maxWidth: "100%", minWidth: 0, flex: 1 }}>
             {/* Top Navigation & Switcher Row */}
-            <div className="asset-360-top-controls" style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px", flexWrap: "wrap", width: "100%" }}>
+            <div className="asset-360-top-controls" style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "8px", flexWrap: "wrap", width: "100%" }}>
               <button
                 onClick={() => navigate("/maintenance/assets")}
                 className="btn btn-ghost"
@@ -713,92 +713,35 @@ export function Asset360() {
             </div>
 
             {/* Asset Identity Details */}
-            <div style={{ display: "flex", alignItems: "flex-start", gap: "12px", width: "100%" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", width: "100%" }}>
               <div
                 style={{
-                  width: "44px",
-                  height: "44px",
+                  width: "40px",
+                  height: "40px",
                   borderRadius: "10px",
                   backgroundColor: "rgba(56, 189, 248, 0.15)",
                   color: "#38BDF8",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  flexShrink: 0,
-                  marginTop: "2px"
+                  flexShrink: 0
                 }}
               >
-                <Wrench size={22} />
+                <Wrench size={20} />
               </div>
 
               <div style={{ minWidth: 0, flex: 1, width: "100%" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <h1 style={{ fontSize: "clamp(17px, 3.5vw, 24px)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.25, wordBreak: "break-word", margin: 0 }}>
+                  <h1 style={{ fontSize: "clamp(17px, 3.5vw, 22px)", fontWeight: 800, color: "var(--text-primary)", lineHeight: 1.25, wordBreak: "break-word", margin: 0 }}>
                     {asset.name}
                   </h1>
-                  <span
-                    style={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      color: "var(--accent-blue)",
-                      whiteSpace: "nowrap"
-                    }}
-                  >
-                    [{asset.id}]
-                  </span>
-                  <Badge
-                    variant={
-                      asset.status === "Operational" || asset.status === "RUNNING"
-                        ? "emerald"
-                        : asset.status === "Breakdown" || asset.status === "DOWN"
-                        ? "rose"
-                        : asset.status === "Out of Service"
-                        ? "slate"
-                        : "amber"
-                    }
-                    dot
-                  >
-                    {asset.status}
-                  </Badge>
-                  <Badge
-                    variant={
-                      asset.criticality === "Critical"
-                        ? "rose"
-                        : asset.criticality === "High"
-                        ? "amber"
-                        : "cyan"
-                    }
-                  >
-                    {asset.criticality && asset.criticality !== "—" ? `${asset.criticality} Criticality` : "—"}
-                  </Badge>
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "6px 14px",
-                    marginTop: "8px",
-                    fontSize: "12px",
-                    color: "var(--text-muted)",
-                    flexWrap: "wrap",
-                    alignItems: "center"
-                  }}
-                >
-                  <span>Plant: <strong style={{ color: "var(--text-primary)" }}>{asset.plant || "—"}</strong></span>
-                  <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Area: <strong style={{ color: "var(--text-primary)" }}>{asset.department || "—"}</strong></span>
-                  <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Line: <strong style={{ color: "var(--text-primary)" }}>{asset.line || "—"}</strong></span>
-                  <span style={{ opacity: 0.4 }}>•</span>
-                  <span>Location: <strong style={{ color: "var(--text-primary)" }}>{asset.location || "—"}</strong></span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Common Top Header Actions */}
-          <div className="asset-360-actions-row" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", width: "100%", justifyContent: "flex-start", marginTop: "6px" }}>
+          <div className="asset-360-actions-row" style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", justifyContent: "flex-end" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 600, whiteSpace: "nowrap" }}>SET STATUS:</span>
               <select
@@ -848,7 +791,7 @@ export function Asset360() {
                 variant="primary"
                 size="sm"
                 icon={Plus}
-                onClick={() => openQuickAction("work_order", { assetId: asset.id })}
+                onClick={() => navigate(`/maintenance/work-orders/create${asset?.id ? `?assetId=${encodeURIComponent(asset.id)}` : ""}`)}
               >
                 + Create WO
               </Button>

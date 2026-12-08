@@ -23,51 +23,13 @@ export function CMMSProvider({ children }) {
   const hasTenant = Boolean(typeof window !== "undefined" && (localStorage.getItem("maintenx_tenant_name") || localStorage.getItem("maintenx_tenant_id")));
   const isTenantActive = Boolean(hasTenant || hasAuthToken);
 
-  // Helper for tenant-safe initial state
-  const getCMMSInitialState = (key, fallback) => {
-    if (isTenantActive) return Array.isArray(fallback) ? [] : (fallback && typeof fallback === "object" ? {} : fallback);
-    if (typeof window === "undefined") return fallback;
-    const saved = localStorage.getItem(key);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed !== null && parsed !== undefined) return parsed;
-      } catch (e) {}
-    }
-    return fallback;
+  // Helper for live-DB-only initial state (no mock/dummy/stale localStorage fallback)
+  const getCMMSInitialState = (_key, fallback) => {
+    return Array.isArray(fallback) ? [] : (fallback && typeof fallback === "object" ? {} : fallback);
   };
 
-  // 1. Assets State — Unified with MasterDataContext / PostgreSQL Assets
-  const [assets, setAssets] = useState(() => {
-    if (isTenantActive) return [];
-    const masterSaved = typeof window !== "undefined" ? localStorage.getItem("mx_master_assets") : null;
-    if (masterSaved) {
-      try {
-        const parsed = JSON.parse(masterSaved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((a) => ({
-            id: a.assetId || a.assetCode || a.id,
-            name: a.name,
-            department: a.department || a.lineName || a.type || "General",
-            line: a.lineName || a.line || "Line 1",
-            status: a.status || "Operational",
-            health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
-            vibration: a.vibration !== undefined ? Number(a.vibration) : 1.5,
-            temperature: a.temperature !== undefined ? Number(a.temperature) : 48,
-            _raw: a,
-          }));
-        }
-      } catch (e) {}
-    }
-    const saved = typeof window !== "undefined" ? localStorage.getItem("flowstate_assets") : null;
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) {}
-    }
-    return INITIAL_ASSETS;
-  });
+  // 1. Assets State — Unified with MasterDataContext / PostgreSQL Assets (no mock fallback)
+  const [assets, setAssets] = useState([]);
 
   const [assetHierarchy, setAssetHierarchy] = useState(() => getCMMSInitialState("flowstate_asset_hierarchy", ASSET_HIERARCHY_TREE));
 
@@ -113,14 +75,14 @@ export function CMMSProvider({ children }) {
   const [isLiveTelemetryStreaming, setIsLiveTelemetryStreaming] = useState(true);
   const [telemetryByAsset, setTelemetryByAsset] = useState({});
   const [iotTelemetry, setIotTelemetry] = useState({
-    vibration: isTenantActive ? 0 : 2.1,
-    temperature: isTenantActive ? 0 : 62.4,
-    pressure: isTenantActive ? 0 : 6.2,
-    rpm: isTenantActive ? 0 : 1200,
-    powerKW: isTenantActive ? 0 : 45.2,
-    flowRate: isTenantActive ? 0 : 9400,
-    status: isTenantActive ? "Offline" : "Normal",
-    lastUpdated: isTenantActive ? "—" : new Date().toLocaleTimeString()
+    vibration: 0,
+    temperature: 0,
+    pressure: 0,
+    rpm: 0,
+    powerKW: 0,
+    flowRate: 0,
+    status: "Offline",
+    lastUpdated: "—"
   });
 
   // Subscribe to live SSE telemetry stream
@@ -173,10 +135,7 @@ export function CMMSProvider({ children }) {
   }, [isLiveTelemetryStreaming]);
 
   // 11. Maintenance Labour
-  const [employees, setEmployees] = useState(() => {
-    const saved = localStorage.getItem("flowstate_employees");
-    return saved ? JSON.parse(saved) : INITIAL_EMPLOYEES;
-  });
+  const [employees, setEmployees] = useState([]);
   const [skillsMatrix] = useState(SKILLS_MATRIX);
 
   // 12. Reports
@@ -272,7 +231,7 @@ export function CMMSProvider({ children }) {
     try {
       const res = await maintenanceService.getWorkOrders();
       const list = Array.isArray(res) ? res : (res?.data || []);
-      if (Array.isArray(list) && list.length > 0) {
+      if (Array.isArray(list)) {
         const normalized = normalizeWorkOrders(list);
         setWorkOrders(normalized);
         return normalized;
@@ -449,7 +408,7 @@ export function CMMSProvider({ children }) {
         }
         if (remoteTemplates.status === "fulfilled") {
           const list = Array.isArray(remoteTemplates.value) ? remoteTemplates.value : (remoteTemplates.value?.data || []);
-          if (Array.isArray(list) && list.length > 0) {
+          if (Array.isArray(list)) {
             setChecklistTemplates(list);
           }
         }

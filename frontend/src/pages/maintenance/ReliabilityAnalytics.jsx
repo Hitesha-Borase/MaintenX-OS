@@ -228,12 +228,7 @@ export function ReliabilityAnalytics() {
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px" }}>
               Reliability Engineering & Asset Performance
             </h1>
-            <Badge variant="cyan">Weibull Distribution Model</Badge>
-            <Badge variant="purple">Failure Rate λ = {weibull.hazardRatePerHour}/hr</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Plant-wide MTBF, MTTR, Availability, Failure Pareto, and chronic repeat failure tracking.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

@@ -1113,7 +1113,7 @@ export function RoleProvider({ children }) {
 
     // Direct module aliases across roles
     if (currentRole.id === "maintenance") {
-      allowedPaths.push("/work-orders", "/assets", "/breakdowns", "/pm", "/spare-parts", "/calibration", "/troubleshooting", "/cmms", "/ci", "/maintenance");
+      allowedPaths.push("/work-orders", "/assets", "/breakdowns", "/pm", "/spare-parts", "/calibration", "/troubleshooting", "/cmms", "/ci", "/maintenance", "/warehouse/traceability", "/traceability");
     } else if (currentRole.id === "plant_manager") {
       allowedPaths.push(
         "/work-orders", "/assets", "/breakdowns", "/pm", "/spare-parts", "/calibration", "/troubleshooting",
