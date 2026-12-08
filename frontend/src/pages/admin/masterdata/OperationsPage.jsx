@@ -159,28 +159,22 @@ export function OperationsPage() {
         <StatCard
           title="Active Operations"
           value={operations.length.toString()}
-          unit="Catalogue"
+          unit=""
           icon={Layers}
           colorVariant="emerald"
         />
         <StatCard
           title="Avg Cycle Duration"
           value="48 mins"
-          unit="Standard"
+          unit=""
           icon={Clock}
           colorVariant="cyan"
         />
-        <StatCard
-          title="Work Centers Mapped"
-          value="100%"
-          unit="Indexed"
-          icon={Cpu}
-          colorVariant="amber"
-        />
+
         <StatCard
           title="HACCP Critical Steps"
           value="2 CCPs"
-          unit="Verified"
+          unit=""
           icon={ShieldCheck}
           colorVariant="emerald"
         />

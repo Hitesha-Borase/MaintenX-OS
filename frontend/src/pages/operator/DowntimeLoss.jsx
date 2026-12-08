@@ -12,14 +12,14 @@ export function DowntimeLoss() {
   const { assets = [], breakdowns = [], setBreakdowns, updateAssetStatus, resolveBreakdown } = useCMMS();
   const { addToast } = useApp();
 
-  const [assetId, setAssetId] = useState("FM-001");
+  const [assetId, setAssetId] = useState("");
   const [duration, setDuration] = useState(30);
   const [category, setCategory] = useState("Mechanical Failure");
   const [symptom, setSymptom] = useState("");
 
   const [isMicroModalOpen, setIsMicroModalOpen] = useState(false);
   const [microMins, setMicroMins] = useState(2);
-  const [microReason, setMicroReason] = useState("Bottle Conveyor Jam at Star-Wheel");
+  const [microReason, setMicroReason] = useState("Infeed Sensor Misalignment");
 
   // Loading states
   const [loggingDowntime, setLoggingDowntime] = useState(false);
@@ -29,7 +29,7 @@ export function DowntimeLoss() {
 
   const handleResolveDowntime = async (b) => {
     try {
-      await dashboardService.resolveDowntime(b.id).catch(() => {});
+      await dashboardService.resolveDowntime(b.id);
       if (resolveBreakdown) {
         await resolveBreakdown(b.id, { notes: "Line resumed and downtime cleared by operator" });
       } else if (setBreakdowns) {
@@ -54,33 +54,38 @@ export function DowntimeLoss() {
       if (setBreakdowns) {
         setBreakdowns((prev) => (prev || []).filter((b) => b.id !== id));
       }
-      addToast(`Downtime event #${id} deleted from PostgreSQL public.downtime_logs table.`, "success");
+      addToast(`Downtime event deleted from PostgreSQL.`, "success");
     } catch (err) {
-      if (setBreakdowns) {
-        setBreakdowns((prev) => (prev || []).filter((b) => b.id !== id));
-      }
-      addToast(`Downtime event cleared from active list.`, "info");
+      addToast(`Failed to delete downtime event: ${err.message}`, "error");
     }
+  };
+
+  const refreshDowntimeList = () => {
+    dashboardService.getOperatorDowntime()
+      .then(data => {
+        if (Array.isArray(data) && setBreakdowns) {
+          setBreakdowns(data.map(d => ({
+            id: d.id,
+            assetId: d.assetId,
+            assetName: d.assetName,
+            failureCategory: d.failureCategory,
+            startTime: d.startTime
+          })));
+        }
+      })
+      .catch(err => console.warn("[DowntimeLoss] Failed to fetch downtime data:", err.message));
   };
 
   // Fetch active downtime events from backend on mount
   useEffect(() => {
-    dashboardService.getOperatorDowntime()
-      .then(data => {
-        if (data && Array.isArray(data) && data.length > 0) {
-          if (setBreakdowns && breakdowns.length === 0) {
-            setBreakdowns(data.map(d => ({
-              id: d.id,
-              assetId: d.assetId,
-              assetName: d.assetName,
-              failureCategory: d.failureCategory,
-              startTime: d.startTime
-            })));
-          }
-        }
-      })
-      .catch(err => console.warn("[DowntimeLoss] Failed to fetch downtime data:", err.message));
+    refreshDowntimeList();
   }, []);
+
+  useEffect(() => {
+    if (!assetId && Array.isArray(assets) && assets.length > 0) {
+      setAssetId(assets[0].id);
+    }
+  }, [assets, assetId]);
 
 const toStr = (val, fallback = "") => {
   if (!val) return fallback;
@@ -133,36 +138,9 @@ const toStr = (val, fallback = "") => {
 
       addToast(res?.message || `Successfully reported downtime for ${selectedAsset.name}. Asset marked as Out of Service.`, "warning");
       setSymptom("");
+      refreshDowntimeList();
     } catch (err) {
-      const newBD = {
-        id: `BD-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-        assetId,
-        assetName: selectedAsset.name,
-        plant: selectedAsset.plant || "Plant 1",
-        department: selectedAsset.department || "Bottling",
-        line: selectedAsset.line || "Line 1",
-        startTime: new Date().toISOString().replace("T", " ").substring(0, 16),
-        endTime: null,
-        durationMinutes: Number(duration),
-        failureCategory: category,
-        symptom: symptom || "Operator reported downtime via terminal console",
-        status: "Investigating",
-        impact: {
-          productionLossUnits: 0,
-          downtimeCostUSD: 0
-        }
-      };
-
-      if (setBreakdowns) {
-        setBreakdowns((prev) => [newBD, ...(prev || [])]);
-      }
-
-      if (updateAssetStatus) {
-        updateAssetStatus(assetId, "Out of Service", -10);
-      }
-
-      addToast(`Successfully reported downtime for ${selectedAsset.name}. Asset marked as Out of Service.`, "warning");
-      setSymptom("");
+      addToast(`Failed to report downtime: ${err.message}`, "error");
     } finally {
       setLoggingDowntime(false);
     }
@@ -180,9 +158,9 @@ const toStr = (val, fallback = "") => {
       });
       addToast(res?.message || `Micro-stop (${microMins} mins) logged: "${microReason}". Added to shift loss logs.`, "warning");
       setIsMicroModalOpen(false);
+      refreshDowntimeList();
     } catch (err) {
-      addToast(`Micro-stop (${microMins} mins) logged: "${microReason}". Added to shift loss logs.`, "warning");
-      setIsMicroModalOpen(false);
+      addToast(`Failed to log micro-stop: ${err.message}`, "error");
     } finally {
       setLoggingMicroStop(false);
     }
@@ -238,7 +216,9 @@ const toStr = (val, fallback = "") => {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                   <Badge variant="danger">{b.failureCategory}</Badge>
-                  <span style={{ color: "var(--text-muted)", fontSize: "11px", fontFamily: "var(--font-mono)" }}>{b.startTime}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "11px", fontFamily: "var(--font-mono)" }}>
+                    {b.startTime ? String(b.startTime).replace("T", " ").substring(0, 16) : ""}
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleResolveDowntime(b)}
@@ -341,7 +321,7 @@ const toStr = (val, fallback = "") => {
                 <option value="Tool Changeover">Tool Changeover</option>
                 <option value="Raw Material Shortage">Raw Material Shortage</option>
                 <option value="Quality Deviation Hold">Quality Deviation Hold</option>
-                <option value="Micro-Stop / Jam">Micro-Stop / Bottle Jam</option>
+                <option value="Micro-Stop / Line Jam">Micro-Stop / Line Jam</option>
               </select>
             </div>
 
@@ -412,7 +392,7 @@ const toStr = (val, fallback = "") => {
         isOpen={isMicroModalOpen}
         onClose={() => setIsMicroModalOpen(false)}
         title="Log Micro-Stop Reason (< 5 Min)"
-        subtitle="Quick Entry for Minor Jams & Bottle Stoppages"
+        subtitle="Quick Entry for Minor Jams & Line Stoppages"
         maxWidth="480px"
         footer={
           <>

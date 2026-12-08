@@ -137,31 +137,25 @@ export function DepartmentsPage() {
         <StatCard
           title="Departments"
           value={departments.length.toString()}
-          unit="Active Units"
+          unit=""
           icon={Building2}
           colorVariant="emerald"
         />
         <StatCard
           title="Direct Plant Labor"
           value={totalPersonnel.toString()}
-          unit="Headcount"
+          unit=""
           icon={Users}
           colorVariant="cyan"
         />
         <StatCard
           title="Cost Centers"
           value={departments.length.toString()}
-          unit="Financial Nodes"
+          unit=""
           icon={Briefcase}
           colorVariant="amber"
         />
-        <StatCard
-          title="Org Alignment"
-          value="100%"
-          unit="Integrated"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

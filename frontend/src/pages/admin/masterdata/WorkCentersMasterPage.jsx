@@ -348,32 +348,28 @@ export function WorkCentersMasterPage() {
         <StatCard
           title="Active Production Lines"
           value={activeLinesCount.toString()}
-          unit="Lines"
-          trend={{ value: `${safeLines.length} Total Registered`, isPositive: true, text: "" }}
+          unit=""
           icon={Layers}
           colorVariant="emerald"
         />
         <StatCard
           title="Work Center Stations"
           value={activeWCCount.toString()}
-          unit="Cells"
-          trend={{ value: "Bottling, Canning & Sealing", isPositive: true, text: "" }}
+          unit=""
           icon={Gauge}
           colorVariant="cyan"
         />
         <StatCard
           title="Total Assigned Machines"
           value={safeAssets.length.toString()}
-          unit="Equipments"
-          trend={{ value: "Allocated across cells", isPositive: true, text: "" }}
+          unit=""
           icon={Cpu}
           colorVariant="blue"
         />
         <StatCard
           title="Shift Supervisors & Leads"
           value={supervisorsCount.toString()}
-          unit="Qualified"
-          trend={{ value: "Operational Line Oversight", isPositive: true, text: "" }}
+          unit=""
           icon={Users}
           colorVariant="amber"
         />

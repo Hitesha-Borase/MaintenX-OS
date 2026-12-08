@@ -159,7 +159,7 @@ export function OccurrenceCause() {
       >
         <StatCard
           title="Occurrence Confidence"
-          value={currentInv ? (isConfirmed ? "100%" : "85%") : "0%"}
+          value={currentInv ? (isConfirmed ? "100%" : "0%") : "0%"}
           unit={currentInv ? (isConfirmed ? "Validated" : "Under Review") : "No Active Case"}
           icon={CheckCircle2}
           colorVariant="emerald"

@@ -184,8 +184,7 @@ export function BarcodeScan() {
       addToast(res?.message || `Lot Tag ${scanResult?.id} verified and attached to Active Batch ${activeBatchId}. Traceability record updated (PDF Section 8 Batch 360°).`, "success");
       setIsAttachModalOpen(false);
     } catch (err) {
-      addToast(`Lot Tag ${scanResult?.id} verified and attached to Active Batch ${activeBatchId}. Traceability record updated (PDF Section 8 Batch 360°).`, "success");
-      setIsAttachModalOpen(false);
+      addToast(`Failed to attach lot to batch: ${err.message}`, "error");
     } finally {
       setAttachingLot(false);
     }

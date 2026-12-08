@@ -107,17 +107,7 @@ export function UserStatusPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               User Account Lifecycle & Lockout Status
             </h1>
-            <Badge variant="emerald">AUTHENTICATION STATUS</Badge>
           </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="secondary" onClick={() => handleBulkAction("Active")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Activate All
-          </Button>
-          <Button variant="danger" onClick={() => handleBulkAction("Suspended")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Emergency Lock All
-          </Button>
         </div>
       </div>
 
@@ -136,7 +126,6 @@ export function UserStatusPage() {
           title="Active Accounts"
           value={activeCount.toString()}
           unit="Active"
-          trend={{ value: "All credentials nominal", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -144,25 +133,15 @@ export function UserStatusPage() {
           title="Suspended Accounts"
           value={lockedCount.toString()}
           unit="Locked"
-          trend={{ value: "Access revoked", isPositive: false, text: "" }}
           icon={XCircle}
           colorVariant="rose"
         />
         <StatCard
-          title="Security Enforcement"
-          value="100%"
-          unit="MFA Active"
-          trend={{ value: "Strict password policy", isPositive: true, text: "" }}
-          icon={Lock}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Session Health"
-          value="100%"
-          unit="Secure"
-          trend={{ value: "Zero rogue tokens", isPositive: true, text: "" }}
+          title="Total Registered Users"
+          value={users.length.toString()}
+          unit="Accounts"
           icon={ShieldCheck}
-          colorVariant="emerald"
+          colorVariant="cyan"
         />
       </div>
 

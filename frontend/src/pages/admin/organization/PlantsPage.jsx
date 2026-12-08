@@ -228,31 +228,25 @@ export function PlantsPage() {
         <StatCard
           title="Active Plants"
           value={plants.length.toString()}
-          unit="Facilities"
+          unit=""
           icon={Building2}
           colorVariant="emerald"
         />
         <StatCard
           title="Operational Lines"
           value={totalLines.toString()}
-          unit="Packaging Cells"
+          unit=""
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
           title="Total Rated Capacity"
           value={totalRatedCapacity}
-          unit="Units/Day"
+          unit=""
           icon={Gauge}
           colorVariant="amber"
         />
-        <StatCard
-          title="Site Availability"
-          value={siteAvailability}
-          unit="Operational"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

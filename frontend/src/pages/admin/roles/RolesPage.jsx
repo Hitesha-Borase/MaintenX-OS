@@ -170,7 +170,6 @@ export function RolesPage() {
           title="Active Roles"
           value={displayRoles.length.toString()}
           unit="Profiles"
-          trend={{ value: "100% RBAC coverage", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />
@@ -178,7 +177,6 @@ export function RolesPage() {
           title="Assigned Users"
           value={totalUsers.toString()}
           unit="Accounts"
-          trend={{ value: "Principle of Least Privilege", isPositive: true, text: "" }}
           icon={Users}
           colorVariant="cyan"
         />
@@ -186,18 +184,10 @@ export function RolesPage() {
           title="System Roles"
           value={displayRoles.filter(r => r.isSystem).length.toString()}
           unit="Built-in"
-          trend={{ value: "Protected core profiles", isPositive: true, text: "" }}
           icon={Lock}
           colorVariant="amber"
         />
-        <StatCard
-          title="Audit Compliance"
-          value="100%"
-          unit="Audited"
-          trend={{ value: "Zero unmapped permissions", isPositive: true, text: "" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Roles Grid */}

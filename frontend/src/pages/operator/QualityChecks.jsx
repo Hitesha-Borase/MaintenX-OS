@@ -17,45 +17,43 @@ export function QualityChecks() {
     return String(val);
   };
 
-  const [brix, setBrix] = useState("11.8");
-  const [ph, setPh] = useState("3.72");
-  const [torque, setTorque] = useState("15");
+  const [brix, setBrix] = useState("");
+  const [ph, setPh] = useState("");
+  const [torque, setTorque] = useState("");
   const [sealPassed, setSealPassed] = useState(true);
 
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false);
-  const [ccpParameter, setCcpParameter] = useState("Brix Sugar (°Bx) Exceeded Limit");
-  const [holdReason, setHoldReason] = useState("High Brix reading 12.5 °Bx at filler outlet nozzle");
+  const [ccpParameter, setCcpParameter] = useState("Core Temp (°C) Below Lethality Limit (< 71.1°C)");
+  const [holdReason, setHoldReason] = useState("");
 
   // Loading states
   const [submittingChecklist, setSubmittingChecklist] = useState(false);
   const [triggeringHold, setTriggeringHold] = useState(false);
 
-  const [checkHistory, setCheckHistory] = useState([
-    { time: "14:00", brix: "11.7 °Bx", ph: "3.71 pH", torque: "14 in-lbs", seal: "PASS" },
-    { time: "13:30", brix: "11.8 °Bx", ph: "3.75 pH", torque: "15 in-lbs", seal: "PASS" },
-    { time: "13:00", brix: "11.9 °Bx", ph: "3.72 pH", torque: "16 in-lbs", seal: "PASS" }
-  ]);
+  const [checkHistory, setCheckHistory] = useState([]);
 
-  // Fetch quality history from backend on mount
-  useEffect(() => {
+  const refreshQualityHistory = () => {
     dashboardService.getOperatorQualityChecks()
       .then(data => {
-        if (data && Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setCheckHistory(data);
         }
       })
       .catch(err => console.warn("[QualityChecks] Failed to fetch quality logs:", err.message));
+  };
+
+  // Fetch quality history from backend on mount
+  useEffect(() => {
+    refreshQualityHistory();
   }, []);
 
   // ─── Submit Quality Checklist -> POST /api/v1/dashboards/operator/quality-checks/submit
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const isBrixValid = parseFloat(brix) >= 11.5 && parseFloat(brix) <= 12.1;
-    const isPhValid = parseFloat(ph) >= 3.6 && parseFloat(ph) <= 3.8;
-    const isTorqueValid = parseFloat(torque) >= 12 && parseFloat(torque) <= 18;
-
-    const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const isCoreValid = parseFloat(brix) >= 71.1 && parseFloat(brix) <= 76.0;
+    const isChillValid = parseFloat(ph) >= 0.0 && parseFloat(ph) <= 4.0;
+    const isVacuumValid = parseFloat(torque) >= 10 && parseFloat(torque) <= 20;
 
     setSubmittingChecklist(true);
 
@@ -67,37 +65,18 @@ export function QualityChecks() {
         sealPassed
       });
 
-      const newCheck = {
-        time: res?.time || timeString,
-        brix: `${brix} °Bx`,
-        ph: `${ph} pH`,
-        torque: `${torque} in-lbs`,
-        seal: sealPassed && isBrixValid && isPhValid && isTorqueValid ? "PASS" : "FAIL"
-      };
+      refreshQualityHistory();
+      setBrix("");
+      setPh("");
+      setTorque("");
 
-      setCheckHistory(prev => [newCheck, ...prev]);
-
-      if (!isBrixValid || !isPhValid || !isTorqueValid || !sealPassed) {
-        addToast(res?.message || "Quality check failed limits! CCP Deviation Incident logged.", "danger");
+      if (!isCoreValid || !isChillValid || !isVacuumValid || !sealPassed) {
+        addToast(res?.message || "Quality check failed limits! CCP Deviation logged.", "danger");
       } else {
-        addToast(res?.message || "Hourly quality parameter checklist logged successfully.", "success");
+        addToast(res?.message || "Hourly quality parameter checklist saved.", "success");
       }
     } catch (err) {
-      const newCheck = {
-        time: timeString,
-        brix: `${brix} °Bx`,
-        ph: `${ph} pH`,
-        torque: `${torque} in-lbs`,
-        seal: sealPassed && isBrixValid && isPhValid && isTorqueValid ? "PASS" : "FAIL"
-      };
-
-      setCheckHistory(prev => [newCheck, ...prev]);
-
-      if (!isBrixValid || !isPhValid || !isTorqueValid || !sealPassed) {
-        addToast("Quality check failed limits! CCP Deviation Incident logged.", "danger");
-      } else {
-        addToast("Hourly quality parameter checklist logged successfully.", "success");
-      }
+      addToast(`Failed to submit quality check: ${err.message}`, "error");
     } finally {
       setSubmittingChecklist(false);
     }
@@ -113,11 +92,11 @@ export function QualityChecks() {
         ccpParameter,
         holdReason
       });
-      addToast(res?.message || `CCP Deviation triggered: "${ccpParameter}". Quality Hold Ticket raised. Batch LOCKED (PDF QA Release Gate Rule).`, "danger");
+      addToast(res?.message || `Quality Hold raised for "${ccpParameter}".`, "warning");
+      setHoldReason("");
       setIsHoldModalOpen(false);
     } catch (err) {
-      addToast(`CCP Deviation triggered: "${ccpParameter}". Quality Hold Ticket raised. Batch LOCKED (PDF QA Release Gate Rule).`, "danger");
-      setIsHoldModalOpen(false);
+      addToast(`Failed to trigger Quality Hold: ${err.message}`, "error");
     } finally {
       setTriggeringHold(false);
     }
@@ -148,63 +127,67 @@ export function QualityChecks() {
                 Hourly Parameter Checklist
               </h3>
               <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-                Audited against USDA / FDA Bottling Quality Parameters
+                Audited against USDA / HACCP Meat Processing Quality Limits
               </span>
             </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
-            {/* Brix Check */}
+            {/* Core Temp Check */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Brix Sugar (°Bx)</label>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>11.5 - 12.1</span>
+                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Core Temp (°C)</label>
+                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>71.1 - 76.0</span>
               </div>
               <input
                 type="number"
                 step="0.1"
                 value={brix}
                 onChange={(e) => setBrix(e.target.value)}
+                placeholder="e.g. 72.5"
                 className="input-field"
                 required
               />
             </div>
 
-            {/* pH Check */}
+            {/* Chill Temp Check */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>pH Acidity</label>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>3.60 - 3.80</span>
+                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Chill Temp (°C)</label>
+                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>0.0 - 4.0</span>
               </div>
               <input
                 type="number"
-                step="0.01"
+                step="0.1"
                 value={ph}
                 onChange={(e) => setPh(e.target.value)}
+                placeholder="e.g. 2.5"
                 className="input-field"
                 required
               />
             </div>
 
-            {/* Cap Torque */}
+            {/* Vacuum Seal Check */}
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Torque (in-lbs)</label>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>12 - 18</span>
+                <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Vacuum Seal (mbar)</label>
+                <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>10 - 20</span>
               </div>
               <input
                 type="number"
+                step="0.1"
                 value={torque}
                 onChange={(e) => setTorque(e.target.value)}
+                placeholder="e.g. 15"
                 className="input-field"
                 required
               />
             </div>
 
-            {/* Visual Check */}
+            {/* Metal Detector & Visual Check */}
             <div>
               <label style={{ fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
-                Induction Seal Inspection
+                Metal &amp; Seal Check
               </label>
               <div style={{ display: "flex", gap: "8px", height: "42px" }}>
                 <button
@@ -259,7 +242,11 @@ export function QualityChecks() {
 
         <div style={{ overflowX: "auto", width: "100%" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "340px" }}>
-            {checkHistory.map((item, idx) => (
+            {checkHistory.length === 0 ? (
+              <div style={{ fontSize: "12px", color: "var(--text-muted)", padding: "12px 0", textAlign: "center" }}>
+                No quality checks recorded in this shift yet.
+              </div>
+            ) : checkHistory.map((item, idx) => (
               <div
                 key={idx}
                 style={{
@@ -315,10 +302,10 @@ export function QualityChecks() {
               onChange={(e) => setCcpParameter(e.target.value)}
               className="input-field"
             >
-              <option value="Brix Sugar (°Bx) Exceeded Limit">Brix Sugar (°Bx) Exceeded Limit</option>
-              <option value="pH Acidity Out-of-Range">pH Acidity Out-of-Range</option>
-              <option value="Torque Failure / Loose Cap">Torque Failure / Loose Cap</option>
-              <option value="Induction Seal Leak Failure">Induction Seal Leak Failure</option>
+              <option value="Core Temp (°C) Below Lethality Limit (< 71.1°C)">Core Temp (°C) Below Lethality Limit (&lt; 71.1°C)</option>
+              <option value="Chill Temp (°C) Above Limit (> 4.0°C)">Chill Temp (°C) Above Limit (&gt; 4.0°C)</option>
+              <option value="Vacuum Seal Pressure Out-of-Range">Vacuum Seal Pressure Out-of-Range</option>
+              <option value="Metal Detector / Visual Seal Failure">Metal Detector / Visual Seal Failure</option>
             </select>
           </div>
 

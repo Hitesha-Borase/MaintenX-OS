@@ -196,40 +196,25 @@ export function LabourStandardsPage() {
         <StatCard
           title="Total Crew Allocated"
           value={totalCrew.toString()}
-          unit="Operators"
+          unit=""
           icon={Users}
           colorVariant="emerald"
         />
         <StatCard
           title="Onboarded Techs"
           value={employees.length.toString()}
-          unit="Qualified"
+          unit=""
           icon={Briefcase}
           colorVariant="cyan"
         />
         <StatCard
           title="Avg Manning Cost"
           value={avgManningCost}
-          unit="PerHour"
+          unit=""
           icon={DollarSign}
           colorVariant="amber"
         />
-        <StatCard
-          title="Labor Variance Target"
-          value={
-            labourStandards.length > 0
-              ? `${(
-                  labourStandards.reduce((acc, l) => {
-                    const v = parseFloat(String(l.varianceTarget || l.laborVarianceTarget || "2.0").replace(/[^0-9.]/g, ""));
-                    return acc + (Number.isNaN(v) ? 2.0 : v);
-                  }, 0) / labourStandards.length
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
-          unit="Variance"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

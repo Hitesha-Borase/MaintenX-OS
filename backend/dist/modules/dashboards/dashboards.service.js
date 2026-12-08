@@ -2222,17 +2222,32 @@ class DashboardsService {
         }
     }
     async logOperatorMicroStop(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
-        try {
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO downtime_logs (tenant_id, plant_id, line_id, equipment_name, duration_minutes, reason_code, category, logged_by, created_at)
-        VALUES (${validTenant}, 'bead41e2-b735-41b8-bd00-bdba1682fb6a', 'fc64af9c-5b2d-4111-8a80-85def57dd758', 'Filler Station HMI', ${payload.durationMins || 3}, ${payload.reason || 'Micro-Stop'}, 'Unplanned Downtime', 'Operator HMI', NOW())
-      `);
+        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+        const [plant] = await database_js_1.db.select().from(tenants_js_1.plants).where((0, drizzle_orm_1.eq)(tenants_js_1.plants.tenantId, validTenant)).limit(1);
+        const [line] = plant
+            ? await database_js_1.db.select().from(masterData_js_1.productionLines).where((0, drizzle_orm_1.eq)(masterData_js_1.productionLines.plantId, plant.id)).limit(1)
+            : await database_js_1.db.select().from(masterData_js_1.productionLines).limit(1);
+        const resolvedTenant = plant?.tenantId || validTenant;
+        const resolvedPlant = plant?.id || line?.plantId;
+        const resolvedLine = line?.id;
+        if (!resolvedPlant || !resolvedLine) {
+            throw new Error("No active plant or production line found to log micro-stop.");
         }
-        catch (e) {
-            console.warn("logOperatorMicroStop DB error:", e.message);
-        }
+        const [created] = await database_js_1.db
+            .insert(production_js_1.downtimeLogs)
+            .values({
+            tenantId: resolvedTenant,
+            plantId: resolvedPlant,
+            lineId: resolvedLine,
+            reasonCode: "MICRO_STOP",
+            category: "Unplanned Downtime",
+            startTime: new Date(),
+            durationMinutes: Number(payload.durationMins) || 3,
+            comments: payload.reason || "Micro-Stop logged from Operator HMI",
+        })
+            .returning();
         return {
+            id: created?.id,
             message: `Micro-stop of ${payload.durationMins || 3} mins logged (${payload.reason || "Sensor Misalignment"}). Saved in PostgreSQL public.downtime_logs table.`,
             loggedAt: new Date().toISOString()
         };

@@ -195,7 +195,7 @@ export function PreventiveActions() {
         />
         <StatCard
           title="Poka-Yoke Safeguards"
-          value="100%"
+          value={preventiveList.length > 0 ? `${Math.round((preventiveList.filter((a) => a.status === "Completed" || a.status === "Verified" || a.status === "Closed").length / preventiveList.length) * 100)}%` : "0%"}
           unit="System Safeguard"
           icon={ShieldCheck}
           colorVariant="emerald"

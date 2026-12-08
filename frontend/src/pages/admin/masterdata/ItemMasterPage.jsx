@@ -275,43 +275,25 @@ export function ItemMasterPage() {
         <StatCard
           title="Finished Goods SKUs"
           value={finishedGoodsCount.toString()}
-          unit="Active Products"
-          trend={{ value: "Commercial inventory", isPositive: true, text: "" }}
+          unit=""
           icon={Package}
           colorVariant="emerald"
         />
         <StatCard
           title="Ingredients & Packaging"
           value={materialsCount.toString()}
-          unit="Input Items"
-          trend={{ value: "Raw & packaging materials", isPositive: true, text: "" }}
+          unit=""
           icon={Boxes}
           colorVariant="cyan"
         />
         <StatCard
           title="Active Master Plants"
           value={plants.length.toString()}
-          unit="Facilities"
-          trend={{ value: plants.length > 0 ? "Configured facilities" : "No plants registered yet", isPositive: plants.length > 0, text: "" }}
+          unit=""
           icon={Building2}
           colorVariant="amber"
         />
-        <StatCard
-          title="Single Source Compliance"
-          value={
-            skus.length > 0
-              ? `${Math.round(
-                  (skus.filter((i) => (i.code || i.skuCode) && i.uom && i.category).length /
-                    skus.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Certified"
-          trend={{ value: "Unified ID master architecture", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}
@@ -667,6 +649,30 @@ export function ItemMasterPage() {
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Product Family</label>
+                <select
+                  value={newSku.familyId || ""}
+                  onChange={(e) => {
+                    const selected = productFamilies.find((f) => String(f.id || f.familyId) === e.target.value);
+                    setNewSku({
+                      ...newSku,
+                      familyId: e.target.value,
+                      family: selected ? selected.name : ""
+                    });
+                  }}
+                  className="form-input"
+                  style={{ height: "36px", fontSize: "12px", marginTop: "4px", width: "100%" }}
+                >
+                  <option value="">-- Select Product Family (Optional) --</option>
+                  {productFamilies.map((f) => (
+                    <option key={f.id || f.familyId || f.code} value={f.id || f.familyId || ""}>
+                      {f.name} ({f.code})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>

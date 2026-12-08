@@ -269,7 +269,7 @@ export function UsersPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Provision User
+            + Add User
           </Button>
         </div>
       </div>
@@ -295,24 +295,18 @@ export function UsersPage() {
         <StatCard
           title="System Administrators"
           value={users.filter((u) => u.role?.includes("Admin")).length.toString()}
-          unit="Superusers"
+          unit="Admins"
           icon={ShieldCheck}
           colorVariant="cyan"
         />
         <StatCard
-          title="Pending SSO Invites"
+          title="Pending Invites"
           value="0"
           unit="Cleared"
           icon={Clock}
           colorVariant="amber"
         />
-        <StatCard
-          title="MFA Enforced"
-          value="100%"
-          unit="Compliant"
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+
       </div>
 
       {/* Main Table Card */}

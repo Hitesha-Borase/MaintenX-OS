@@ -63,29 +63,9 @@ export function EscapeCause() {
   }, [currentInv]);
 
   const barriers = useMemo(() => {
-    return [
-      {
-        id: "B1",
-        name: "Automation SCADA Interlocks",
-        type: "System Control",
-        status: "Failed",
-        description: `PLC monitored temperature without predictive sensor feedback for ${currentInv?.assetName || "the equipment"}.`
-      },
-      {
-        id: "B2",
-        name: "Autonomous Operator Inspection",
-        type: "Visual Spot-Check",
-        status: "Failed",
-        description: "Pressure gauge was obstructed behind thermal lagging hood, preventing operator detection."
-      },
-      {
-        id: "B3",
-        name: "Routine PM & Metrology Standard",
-        type: "SOP Quality Gate",
-        status: "Root Escape Cause",
-        description: "Pre-shift checklist lacked mandatory differential calibration procedure prior to batch feed."
-      }
-    ];
+    if (Array.isArray(currentInv?.escapeBarriers)) return currentInv.escapeBarriers;
+    if (Array.isArray(currentInv?.eightD?.escapeBarriers)) return currentInv.eightD.escapeBarriers;
+    return [];
   }, [currentInv]);
 
   const handleConfirm = async (e) => {
@@ -259,11 +239,15 @@ export function EscapeCause() {
               Quality & Control Escape Barrier Breakdown ({activeCase})
             </h3>
           </div>
-          <Badge variant="rose">3 Barriers Evaluated</Badge>
+          <Badge variant="rose">{barriers.length} Barriers Evaluated</Badge>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {barriers.map((b) => (
+          {barriers.length === 0 ? (
+            <div style={{ padding: "16px", textAlign: "center", fontSize: "12px", color: "var(--text-muted)", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
+              No escape barriers recorded for this investigation yet. Document the escape point and preventive action below.
+            </div>
+          ) : barriers.map((b) => (
             <div
               key={b.id}
               style={{
