@@ -265,28 +265,28 @@ export function SanitationAllergensPage() {
         <StatCard
           title="Sanitation Classes"
           value={sanitationClasses.length.toString()}
-          unit="CIP Programs"
+          unit=""
           icon={FlaskConical}
           colorVariant="emerald"
         />
         <StatCard
           title="Monitored Allergens"
           value={allergenRules.length.toString()}
-          unit="Active Rules"
+          unit=""
           icon={ShieldAlert}
           colorVariant="rose"
         />
         <StatCard
           title="Thermal CIP Benchmark"
           value="85°C"
-          unit="Hot Caustic"
+          unit=""
           icon={Thermometer}
           colorVariant="amber"
         />
         <StatCard
           title="ATP Swab Threshold"
           value="< 10 RLU"
-          unit="Validated"
+          unit=""
           icon={ShieldCheck}
           colorVariant="emerald"
         />

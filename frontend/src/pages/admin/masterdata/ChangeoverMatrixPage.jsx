@@ -212,28 +212,28 @@ export function ChangeoverMatrixPage() {
         <StatCard
           title="Active Transition Rules"
           value={changeoverMatrix.length.toString()}
-          unit="Formulation Pairs"
+          unit=""
           icon={Shuffle}
           colorVariant="emerald"
         />
         <StatCard
           title="Average SMED Time"
           value={changeoverMatrix.length > 0 ? `${Math.round(changeoverMatrix.reduce((sum, c) => sum + (Number(c.changeoverDurationMin) || 0), 0) / changeoverMatrix.length)} mins` : "0 mins"}
-          unit="Standard Clean"
+          unit=""
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="Allergen Risk Rules"
           value={changeoverMatrix.filter((c) => c.allergenCleaningRequired).length.toString()}
-          unit="Deep CIP Locked"
+          unit=""
           icon={ShieldCheck}
           colorVariant="amber"
         />
         <StatCard
           title="Same-Family Optimization"
           value={changeoverMatrix.length > 0 ? `${changeoverMatrix.filter(c => (c.fromFamily && c.toFamily && c.fromFamily === c.toFamily) || Number(c.changeoverDurationMin) <= 15).length} Rules` : "0 Rules"}
-          unit="Paced"
+          unit=""
           icon={Zap}
           colorVariant="emerald"
         />
