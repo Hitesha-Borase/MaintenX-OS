@@ -313,7 +313,7 @@ export function Investigations() {
         />
         <StatCard
           title="Mean Time To Contain"
-          value={summaryData?.meanTimeToContain || "3.2 hrs"}
+          value={summaryData?.meanTimeToContain || "0 hrs"}
           unit="D3 Speed"
           icon={Clock}
           colorVariant="emerald"

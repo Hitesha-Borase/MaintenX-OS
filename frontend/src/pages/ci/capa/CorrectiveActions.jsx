@@ -213,7 +213,7 @@ export function CorrectiveActions() {
         />
         <StatCard
           title="Compliance Target"
-          value="100%"
+          value={correctiveList.length > 0 ? `${Math.round(((correctiveList.length - overdueCapaCount) / correctiveList.length) * 100)}%` : "0%"}
           unit="Audit Ready"
           icon={ShieldCheck}
           colorVariant="emerald"

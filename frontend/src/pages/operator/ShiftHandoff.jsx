@@ -9,29 +9,21 @@ import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 
 export function ShiftHandoff() {
-  const { addToast } = useApp();
+  const { addToast, user } = useApp();
+  const operatorDisplayName = user?.firstName
+    ? `${user.firstName} ${user.lastName || ""}`.trim()
+    : (user?.name || "Line Operator");
 
   const [shiftFrom, setShiftFrom] = useState("Shift A (Day)");
   const [shiftTo, setShiftTo] = useState("Shift B (Evening)");
-  const [incomingOp, setIncomingOp] = useState("Carlos Mendez");
+  const [incomingOp, setIncomingOp] = useState("");
   const [notes, setNotes] = useState("");
 
   const [isSignModalOpen, setIsSignModalOpen] = useState(false);
-  const [operatorPin, setOperatorPin] = useState("****");
+  const [operatorPin, setOperatorPin] = useState("");
   const [submittingHandoff, setSubmittingHandoff] = useState(false);
 
-  const [handoffLogs, setHandoffLogs] = useState([
-    {
-      id: "HO-991",
-      shiftFrom: "Shift C (Night)",
-      shiftTo: "Shift A (Day)",
-      handedOverBy: "Carlos Mendez",
-      receivedBy: "Sarah Jenkins",
-      notes: "Line 1 running at 580 BPM. Clean In Place (CIP) passed at 04:30. Filler head #7 seal replaced.",
-      status: "SIGNED OFF",
-      timestamp: "2026-08-31 05:55"
-    }
-  ]);
+  const [handoffLogs, setHandoffLogs] = useState([]);
 
   // Fetch shift handoffs on mount
   useEffect(() => {
@@ -72,7 +64,7 @@ export function ShiftHandoff() {
         id: res?.id || `HO-${Math.floor(100 + Math.random() * 900)}`,
         shiftFrom,
         shiftTo,
-        handedOverBy: "Sarah Jenkins",
+        handedOverBy: res?.handedOverBy || operatorDisplayName,
         receivedBy: incomingOp,
         notes,
         status: "SIGNED OFF",
@@ -80,25 +72,12 @@ export function ShiftHandoff() {
       };
 
       setHandoffLogs(prev => [newLog, ...prev]);
-      addToast(res?.message || `Operator shift handoff signed and locked with PIN verification. Session transferred to ${incomingOp}.`, "success");
+      addToast(res?.message || `Shift handoff signed off. Session transferred to ${incomingOp}.`, "success");
       setNotes("");
+      setOperatorPin("");
       setIsSignModalOpen(false);
     } catch (err) {
-      const newLog = {
-        id: `HO-${Math.floor(100 + Math.random() * 900)}`,
-        shiftFrom,
-        shiftTo,
-        handedOverBy: "Sarah Jenkins",
-        receivedBy: incomingOp,
-        notes,
-        status: "SIGNED OFF",
-        timestamp: new Date().toISOString().replace("T", " ").substring(0, 16)
-      };
-
-      setHandoffLogs(prev => [newLog, ...prev]);
-      addToast(`Operator shift handoff signed and locked with PIN verification. Session transferred to ${incomingOp}.`, "success");
-      setNotes("");
-      setIsSignModalOpen(false);
+      addToast(`Failed to submit shift handoff: ${err.message}`, "error");
     } finally {
       setSubmittingHandoff(false);
     }

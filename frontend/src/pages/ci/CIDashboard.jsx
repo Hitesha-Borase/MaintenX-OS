@@ -445,7 +445,7 @@ export function CIDashboard() {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px" }}>
               <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Loss Focus: Preform jams, bad capping torque & outer corrugate</span>
-              <button onClick={() => navigate("/ci/loss/scrap")} style={{ background: "transparent", border: "none", color: "#059669", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
+              <button onClick={() => navigate("/ci/loss/scrap")} style={{ background: "transparent", border: "none", color: "#059669", fontSize: "11px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
                 View Scrap Loss →
               </button>
             </div>

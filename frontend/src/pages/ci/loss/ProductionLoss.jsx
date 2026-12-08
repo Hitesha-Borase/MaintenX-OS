@@ -347,7 +347,7 @@ export function ProductionLoss() {
         >
           <div
             style={{
-              backgroundColor: "var(--bg-surface)",
+              backgroundColor: "#FFFFFF",
               borderRadius: "14px",
               padding: "24px",
               width: "100%",

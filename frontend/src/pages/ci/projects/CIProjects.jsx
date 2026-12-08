@@ -184,7 +184,7 @@ export function CIProjects() {
         />
         <StatCard
           title="Average ROI"
-          value="340%"
+          value={projectedSavingsTotal > 0 ? `${Math.round((realizedSavingsTotal / projectedSavingsTotal) * 100)}%` : "0%"}
           unit="Financial Multiple"
           icon={Target}
           colorVariant="emerald"

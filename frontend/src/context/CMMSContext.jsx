@@ -781,7 +781,9 @@ export function CMMSProvider({ children }) {
 
   const emitCmmsAssetSync = (nextAssets) => {
     if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent("maintenx:cmms_asset_updated", { detail: nextAssets }));
+      queueMicrotask(() => {
+        window.dispatchEvent(new CustomEvent("maintenx:cmms_asset_updated", { detail: nextAssets }));
+      });
     }
   };
 

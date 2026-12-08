@@ -11,10 +11,10 @@ export function MaterialRequest() {
   const { addToast } = useApp();
   const { skus = [] } = useMasterData();
 
-  const defaultMaterial = skus.find((s) => s.category !== "Finished Goods") || skus[0] || { skuCode: "ING-1001", name: "Liquid Cane Sugar 67°Bx" };
+  const defaultMaterial = skus.find((s) => s.category !== "Finished Goods") || skus[0] || { skuCode: "", name: "" };
 
-  const [sku, setSku] = useState(defaultMaterial.skuCode || "ING-1001");
-  const [qty, setQty] = useState(5000);
+  const [sku, setSku] = useState(defaultMaterial.skuCode || "");
+  const [qty, setQty] = useState(100);
   const [priority, setPriority] = useState("Standard");
 
   // Loading states
@@ -25,11 +25,17 @@ export function MaterialRequest() {
 
   const [requests, setRequests] = useState([]);
 
+  useEffect(() => {
+    if (!sku && defaultMaterial?.skuCode) {
+      setSku(`${defaultMaterial.skuCode} (${defaultMaterial.name})`);
+    }
+  }, [skus]);
+
   // Fetch active material requests on mount
   useEffect(() => {
     dashboardService.getOperatorMaterialRequests()
       .then(data => {
-        if (data && Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setRequests(data);
         }
       })
@@ -107,10 +113,7 @@ export function MaterialRequest() {
       );
       addToast(res?.message || `Confirmed receipt of materials for Request ${reqId}.`, "success");
     } catch (err) {
-      setRequests(prev =>
-        prev.map(r => r.id === reqId ? { ...r, status: "Delivered" } : r)
-      );
-      addToast(`Confirmed receipt of materials for Request ${reqId}.`, "success");
+      addToast(`Failed to confirm material receipt: ${err.message}`, "danger");
     } finally {
       setConfirmingId(null);
     }
@@ -124,9 +127,7 @@ export function MaterialRequest() {
       if (editingId === reqId) setEditingId(null);
       addToast(`Material request ${reqId} deleted successfully.`, "success");
     } catch (err) {
-      setRequests(prev => prev.filter(r => r.id !== reqId));
-      if (editingId === reqId) setEditingId(null);
-      addToast(`Material request ${reqId} deleted successfully.`, "success");
+      addToast(`Failed to delete material request: ${err.message}`, "danger");
     }
   };
 
@@ -137,7 +138,7 @@ export function MaterialRequest() {
       const res = await dashboardService.callWarehouseRunner({ lineId: "LINE-1" });
       addToast(res?.message || "Urgent notification & pager ping sent to Warehouse Staging Kitting Runner.", "warning");
     } catch (err) {
-      addToast("Urgent notification & pager ping sent to Warehouse Staging Kitting Runner.", "warning");
+      addToast(`Failed to ping Warehouse Runner: ${err.message}`, "danger");
     } finally {
       setCallingRunner(false);
     }
