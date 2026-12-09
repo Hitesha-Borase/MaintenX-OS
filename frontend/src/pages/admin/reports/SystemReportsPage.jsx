@@ -226,26 +226,6 @@ export function SystemReportsPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button
-            variant="secondary"
-            icon={RefreshCw}
-            disabled={isLoading}
-            onClick={fetchReports}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            {isLoading ? "Refreshing..." : "Refresh DB Metrics"}
-          </Button>
-
-          <Button
-            variant="secondary"
-            icon={Plus}
-            disabled={isLoading}
-            onClick={() => setIsAddModalOpen(true)}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            + Create Report Snapshot
-          </Button>
-
-          <Button
             variant="primary"
             icon={Download}
             disabled={isExporting}
@@ -271,32 +251,21 @@ export function SystemReportsPage() {
         <StatCard
           title="Platform Uptime (SLA)"
           value={reports.uptime}
-          unit={reports.uptimeStatus}
-          trend={{ value: reports.uptimeTarget, isPositive: true, text: "" }}
+          unit=""
           icon={Server}
           colorVariant="emerald"
         />
         <StatCard
           title="Database Storage"
           value={reports.dbStorage}
-          unit={`/ ${reports.dbStorageLimit}`}
-          trend={{ value: reports.dbStorageUtilization, isPositive: true, text: "" }}
+          unit=""
           icon={Database}
           colorVariant="amber"
         />
         <StatCard
-          title="API Gateway Latency"
-          value={`${reports.apiLatencyMs} ms`}
-          unit={`p99: ${reports.apiLatencyP99}`}
-          trend={{ value: "Sub-millisecond query speed", isPositive: true, text: "" }}
-          icon={Activity}
-          colorVariant="cyan"
-        />
-        <StatCard
           title="Seat License Usage"
           value={`${reports.seatLicensesUsed} / ${reports.seatLicensesTotal}`}
-          unit="Named Users"
-          trend={{ value: `${reports.seatLicensesAvailable} licenses available`, isPositive: true, text: "" }}
+          unit=""
           icon={Users}
           colorVariant="emerald"
         />

@@ -65,9 +65,8 @@ export function ConfigurationPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Global System Parameters & Configuration
+              System Settings
             </h1>
-            <Badge variant="cyan">PLANT OPERATING CONSTANTS</Badge>
           </div>
         </div>
 
@@ -96,34 +95,23 @@ export function ConfigurationPage() {
         }}
       >
         <StatCard
-          title="Platform Instance"
-          value="Enterprise"
-          unit={config.systemName?.includes("MaintenX") ? "MaintenX-OS" : "Custom"}
-          trend={{ value: "Dedicated cloud tenant", isPositive: true, text: "" }}
-          icon={Server}
-          colorVariant="emerald"
-        />
-        <StatCard
           title="Operating Shifts"
           value="3 Shifts"
-          unit="24/7 Model"
-          trend={{ value: "Shift A, B & C active", isPositive: true, text: "" }}
+          unit=""
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="Telemetry Polling"
           value={`${config.telemetryPollSeconds || 2}.0s`}
-          unit="Real-Time"
-          trend={{ value: "Edge gateway cadence", isPositive: true, text: "" }}
+          unit=""
           icon={Zap}
           colorVariant="amber"
         />
         <StatCard
           title="AI Edge Engine"
           value={config.enableEdgeAIPredictions ? "Active" : "Paused"}
-          unit="Predictive"
-          trend={{ value: "Deep learning models online", isPositive: config.enableEdgeAIPredictions, text: "" }}
+          unit=""
           icon={Cpu}
           colorVariant={config.enableEdgeAIPredictions ? "emerald" : "amber"}
         />

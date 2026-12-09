@@ -63,9 +63,8 @@ export function SecurityPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Enterprise Security & Authentication
+              Security & Login Settings
             </h1>
-            <Badge variant="emerald">SOC 2 TYPE II COMPLIANT</Badge>
           </div>
         </div>
 
@@ -94,34 +93,23 @@ export function SecurityPage() {
         }}
       >
         <StatCard
-          title="MFA Enforcement Rate"
-          value={securityConfig.enforceMFA ? "100%" : "Disabled"}
-          unit="Enforced"
-          trend={{ value: "All admin & operator accounts", isPositive: securityConfig.enforceMFA, text: "" }}
-          icon={Lock}
-          colorVariant={securityConfig.enforceMFA ? "emerald" : "amber"}
-        />
-        <StatCard
           title="Single Sign-On (SSO)"
           value={securityConfig.ssoEnabled ? "Active" : "Inactive"}
-          unit={securityConfig.ssoProvider || "Okta SAML 2.0"}
-          trend={{ value: "Seamless corporate login", isPositive: securityConfig.ssoEnabled, text: "" }}
+          unit=""
           icon={KeyRound}
           colorVariant={securityConfig.ssoEnabled ? "cyan" : "amber"}
         />
         <StatCard
           title="IP Protection"
           value="2 Subnets"
-          unit="Whitelisted"
-          trend={{ value: "Plant VLANs isolated", isPositive: true, text: "" }}
+          unit=""
           icon={Globe}
           colorVariant="amber"
         />
         <StatCard
           title="SOC 2 Type II"
           value="Certified"
-          unit="Audited"
-          trend={{ value: "Annual third-party audit pass", isPositive: true, text: "" }}
+          unit=""
           icon={ShieldCheck}
           colorVariant="emerald"
         />

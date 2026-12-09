@@ -117,39 +117,30 @@ export function ERPIntegrationPage() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Enterprise Resource Planning (ERP) Connector
+              Accounting & ERP Sync
             </h1>
-            <Badge variant="emerald" dot>
-              SAP S/4HANA {erpInfo.status?.toUpperCase() || "CONNECTED"}
-            </Badge>
           </div>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button variant="primary" icon={RotateCcw} onClick={handleSyncNow}>
-            Trigger Immediate ERP Sync
-          </Button>
         </div>
       </div>
 
       {/* KPI Tickers */}
       <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
         <StatCard
-          title="ERP Connector Health"
-          value={erpInfo.connectorHealth || "100%"}
+          title="Connection Status"
+          value={erpInfo.status || "Connected"}
           unit=""
           icon={Server}
           colorVariant="emerald"
         />
         <StatCard
-          title="Sync Frequency"
+          title="Auto-Sync Interval"
           value={erpInfo.syncFrequency || "15 Mins"}
           unit=""
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
-          title="Sync Error Queue"
+          title="Failed Syncs"
           value={erpInfo.errorQueue || "0 Errors"}
           unit=""
           icon={CheckCircle2}
@@ -161,7 +152,7 @@ export function ERPIntegrationPage() {
       <Card>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
           <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>
-            SAP S/4HANA Connection Parameters
+            ERP Connection Settings
           </h3>
           <Button
             variant="secondary"
