@@ -137,9 +137,6 @@ export function Investigations() {
               Active Quality Investigations
             </h1>
           </div>
-          <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            5-Why root cause analysis, fishbone investigations, and corrective action workflows
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -167,9 +164,6 @@ export function Investigations() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {totalInvs}
           </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Linked to deviations & excursions
-          </div>
         </Card>
 
         <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
@@ -181,9 +175,6 @@ export function Investigations() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {inProgress}
-          </div>
-          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            5-Why & telemetry assessment
           </div>
         </Card>
 
@@ -197,9 +188,6 @@ export function Investigations() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {withFindings}
           </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Ready for CAPA generation
-          </div>
         </Card>
 
         <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
@@ -211,9 +199,6 @@ export function Investigations() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {completed}
-          </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            CAPA verified effective
           </div>
         </Card>
       </div>

@@ -147,24 +147,9 @@ export function Changeovers() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              APS Changeover Matrix & SMED Standardization
+              Product Switch & Setup Times
             </h1>
-            <span style={{
-              fontSize: "11px",
-              fontWeight: 800,
-              letterSpacing: "0.05em",
-              background: "rgba(200, 149, 71, 0.18)",
-              color: "#2B1D11",
-              padding: "4px 10px",
-              borderRadius: "6px",
-              border: "1px solid rgba(200, 149, 71, 0.35)"
-            }}>
-              SMED OPTIMIZATION MATRIX
-            </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Standardize changeover sequence rules, wash protocols, and SMED changeover duration matrices.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -208,7 +193,7 @@ export function Changeovers() {
             }}
           >
             <Plus size={16} />
-            + Add Transition Rule
+            Add Setup Time
           </button>
         </div>
       </div>

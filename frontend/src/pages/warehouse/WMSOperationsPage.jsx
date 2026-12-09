@@ -356,11 +356,7 @@ export function WMSOperationsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Warehouse Management System (WMS Operations)
             </h1>
-            <Badge variant="cyan">7 CORE WAREHOUSE OPERATIONS</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            End-to-end execution flow: Receiving → Put Away → Stock Movement → Transfer → Picking → Staging → Dispatch.
-          </p>
         </div>
       </div>
 
@@ -376,34 +372,30 @@ export function WMSOperationsPage() {
         }}
       >
         <StatCard
-          title="Inbound Dock Queue"
+          title="Incoming Deliveries"
           value={receivingTasks.length.toString()}
-          unit="Active Inbounds"
-          trend={{ value: "All docks scheduled", isPositive: true, text: "" }}
+          unit="Waiting to Receive"
           icon={ArrowDownToLine}
           colorVariant="blue"
         />
         <StatCard
-          title="Put-Away Backlog"
+          title="Waiting to Store"
           value={putAwayTasks.length.toString()}
-          unit="Pending Lots"
-          trend={{ value: "Avg cycle: 14 mins", isPositive: true, text: "" }}
+          unit="Items to Store"
           icon={Box}
           colorVariant="amber"
         />
         <StatCard
-          title="Active Picking Orders"
+          title="Orders Being Picked"
           value={pickOrders.filter((p) => p.status.includes("Pick")).length.toString()}
-          unit="Waves Active"
-          trend={{ value: "Production prioritized", isPositive: true, text: "" }}
+          unit="Active Orders"
           icon={CheckSquare}
           colorVariant="cyan"
         />
         <StatCard
-          title="Ready For Dispatch"
+          title="Ready to Ship"
           value={dispatchOrders.filter((d) => d.status.includes("Loading") || d.status.includes("Complete")).length.toString()}
-          unit="Trailers Sealed"
-          trend={{ value: "OTIF on schedule", isPositive: true, text: "" }}
+          unit="Shipments Ready"
           icon={Send}
           colorVariant="emerald"
         />

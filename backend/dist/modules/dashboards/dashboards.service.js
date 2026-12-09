@@ -2083,46 +2083,92 @@ class DashboardsService {
     async getOperatorDashboard(tenantId) {
         const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
         try {
-            // 1. Query active/running production order from public.production_orders joined with public.skus
+            // 1. Query active/running production order from public.production_orders joined with public.skus and public.production_lines
             const poRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         SELECT po.id, po.order_number, po.target_quantity, po.produced_quantity, po.scrap_quantity, po.status, po.notes,
-               s.sku_code as product_code, s.name as product_name
+               po.line_id, po.uom as po_uom, s.sku_code as product_code, s.name as product_name, s.uom as sku_uom,
+               pl.name as line_name, pl.nominal_speed_bpm as target_speed_bpm
         FROM production_orders po
         LEFT JOIN skus s ON po.sku_id = s.id
+        LEFT JOIN production_lines pl ON po.line_id = pl.id
         WHERE po.tenant_id = ${validTenant}
-        ORDER BY CASE WHEN po.status = 'RUNNING' THEN 1 ELSE 2 END, po.updated_at DESC
+          AND UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+        ORDER BY CASE
+          WHEN UPPER(po.status) = 'RUNNING' THEN 1
+          WHEN UPPER(po.status) LIKE 'PAUSE%' THEN 2
+          WHEN UPPER(po.status) IN ('RELEASED', 'RELEASED_TO_WAREHOUSE', 'SCHEDULED', 'PLANNED', 'PENDING') THEN 3
+          ELSE 4
+        END, po.updated_at DESC
         LIMIT 1
       `);
             let activeOrder = {
-                id: "PO-2026-904",
-                orderNumber: "ORD-904-ASEPTIC-JUICE",
-                productCode: "SKU-AJ-500ML-ORG",
-                productName: "Organic Cold-Pressed Orange Juice 500ml",
-                status: "Running",
-                producedQuantity: 18950,
-                targetQuantity: 24000,
-                scrapQuantity: 120,
-                targetSpeedBPM: 600,
-                currentSpeedBPM: 580,
-                activeBatchId: "BAT-2026-0892",
-                unit: "Bottles",
-                qaSanitationStatus: "APPROVED & CLEARED"
+                id: "",
+                orderNumber: "No Active Order",
+                productCode: "—",
+                productName: "No Assigned Order",
+                status: "Idle",
+                producedQuantity: 0,
+                targetQuantity: 0,
+                scrapQuantity: 0,
+                targetSpeedBPM: 0,
+                currentSpeedBPM: 0,
+                activeBatchId: "—",
+                unit: "Units",
+                qaSanitationStatus: "PENDING",
+                lineAssets: []
             };
             const poRows = Array.isArray(poRes) ? poRes : (poRes?.rows || []);
             console.log("[getOperatorDashboard] poRows count:", poRows.length, poRows[0] ? poRows[0].order_number : "none");
             if (poRows.length > 0) {
                 const row = poRows[0];
                 const produced = Number(row.produced_quantity || 0);
-                const target = Number(row.target_quantity || 24000);
+                const target = Number(row.target_quantity || 0);
                 activeOrder.id = row.id;
-                activeOrder.orderNumber = row.order_number || "ORD-904-ASEPTIC-JUICE";
-                activeOrder.productCode = row.product_code || "SKU-AJ-500ML-ORG";
-                activeOrder.productName = row.product_name || "Organic Cold-Pressed Orange Juice 500ml";
+                activeOrder.orderNumber = row.order_number || "No Active Order";
+                activeOrder.productCode = row.product_code || "—";
+                activeOrder.productName = row.product_name || "—";
                 activeOrder.status = row.status === 'RUNNING' ? 'Running' : (row.status === 'COMPLETED' ? 'Completed' : (row.status === 'PAUSED' ? 'Paused' : row.status));
                 activeOrder.producedQuantity = produced;
                 activeOrder.targetQuantity = target;
                 activeOrder.scrapQuantity = Number(row.scrap_quantity || 0);
-                activeOrder.activeBatchId = `BAT-2026-${row.order_number.substring(row.order_number.length - 4) || '0892'}`;
+                activeOrder.unit = row.po_uom || row.sku_uom || "Units";
+                activeOrder.qaSanitationStatus = "APPROVED & CLEARED";
+                if (row.target_speed_bpm) {
+                    activeOrder.targetSpeedBPM = Number(row.target_speed_bpm);
+                    activeOrder.currentSpeedBPM = activeOrder.status === "Running" ? Number(row.target_speed_bpm) : 0;
+                }
+                try {
+                    const batchRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT batch_number FROM public.batches
+            WHERE production_order_id = ${row.id}::uuid
+            ORDER BY created_at DESC LIMIT 1
+          `);
+                    const batchRow = (batchRes?.rows || [])[0];
+                    activeOrder.activeBatchId = batchRow?.batch_number || "—";
+                }
+                catch {
+                    activeOrder.activeBatchId = "—";
+                }
+                try {
+                    const aRes = row.line_id
+                        ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+                SELECT id, asset_code as "assetCode", name FROM public.assets
+                WHERE tenant_id = ${validTenant}::uuid AND (line_id = ${row.line_id}::uuid OR line_id IS NULL)
+                ORDER BY name ASC
+              `)
+                        : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+                SELECT id, asset_code as "assetCode", name FROM public.assets
+                WHERE tenant_id = ${validTenant}::uuid
+                ORDER BY name ASC
+              `);
+                    activeOrder.lineAssets = (aRes?.rows || []).map((a) => ({
+                        id: a.id,
+                        label: a.assetCode ? `${a.assetCode} ${a.name}` : a.name,
+                    }));
+                }
+                catch {
+                    activeOrder.lineAssets = [];
+                }
             }
             // 2. Query HB Attainment from public.pm_hb_logs
             const hbRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
@@ -2133,90 +2179,160 @@ class DashboardsService {
         LIMIT 1
       `);
             let scadaTelemetry = {
-                hbTarget: 36000,
-                actualAttainment: 34800,
-                vibration: 2.1,
-                temperature: 62.4
+                hbTarget: 0,
+                actualAttainment: 0,
+                vibration: 0,
+                temperature: 0
             };
             const hbRows = Array.isArray(hbRes) ? hbRes : (hbRes?.rows || []);
             if (hbRows.length > 0) {
                 const hb = hbRows[0];
-                scadaTelemetry.hbTarget = Number(hb.target_units || 36000);
-                scadaTelemetry.actualAttainment = Number(hb.actual_units || 34800);
+                scadaTelemetry.hbTarget = Number(hb.target_units || 0);
+                scadaTelemetry.actualAttainment = Number(hb.actual_units || 0);
             }
             // 3. Batch formulation progress
             const progressPercent = activeOrder.targetQuantity > 0
                 ? Math.min(100, Math.round((activeOrder.producedQuantity / activeOrder.targetQuantity) * 100))
-                : 77;
+                : 0;
             const batchFormulation = {
                 batchId: activeOrder.activeBatchId,
-                currentStep: progressPercent >= 100 ? "Final Quality Release & Palletizing" : (progressPercent > 50 ? "In-line Sterilization & Bottle Filling" : "Raw Batch Preparation"),
+                currentStep: progressPercent >= 100 ? "Final Quality Release & Palletizing" : (progressPercent > 50 ? "In-Line Processing & Packaging" : "Raw Batch Preparation"),
                 progressPercent: progressPercent
             };
             // 4. Quality & Material Status from public.ccp_checks
             const ccpRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        SELECT ccp_name, actual_value, status 
+        SELECT ccp_name, actual_value, uom, status 
         FROM ccp_checks 
         WHERE tenant_id = ${validTenant} 
         ORDER BY checked_at DESC 
         LIMIT 2
       `);
             let qualityMaterial = {
-                brix: "11.9 °BX (PASS)",
-                ph: "3.72 pH (PASS)",
-                lotId: "LOT-ORG-442"
+                ccp1Label: "Quality Check 1",
+                brix: "No reading",
+                ccp2Label: "Quality Check 2",
+                ph: "No reading",
+                lotId: activeOrder.activeBatchId !== "—" ? activeOrder.activeBatchId : "—"
             };
             const ccpRows = Array.isArray(ccpRes) ? ccpRes : (ccpRes?.rows || []);
             if (ccpRows.length > 0) {
-                ccpRows.forEach((c) => {
-                    if (c.ccp_name?.toLowerCase().includes('brix')) {
-                        qualityMaterial.brix = `${c.actual_value} °BX (${c.status || 'PASS'})`;
-                    }
-                    if (c.ccp_name?.toLowerCase().includes('ph')) {
-                        qualityMaterial.ph = `${c.actual_value} pH (${c.status || 'PASS'})`;
-                    }
-                });
+                if (ccpRows[0]) {
+                    const c0 = ccpRows[0];
+                    qualityMaterial.ccp1Label = c0.ccp_name || "Quality Check 1";
+                    qualityMaterial.brix = `${c0.actual_value ?? "—"}${c0.uom ? " " + c0.uom : ""} (${c0.status || "PASS"})`;
+                }
+                if (ccpRows[1]) {
+                    const c1 = ccpRows[1];
+                    qualityMaterial.ccp2Label = c1.ccp_name || "Quality Check 2";
+                    qualityMaterial.ph = `${c1.actual_value ?? "—"}${c1.uom ? " " + c1.uom : ""} (${c1.status || "PASS"})`;
+                }
             }
+            // 5. Next Job in Queue, Today's Downtime, SOP & Material Reminders
+            let nextOrder = null;
+            let todayDowntimeMins = 0;
+            let sopAcknowledged = false;
+            let pendingMaterialCount = 0;
+            try {
+                const nextRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+          SELECT po.order_number as "orderNumber", s.name as "productName", po.target_quantity as "targetQuantity"
+          FROM production_orders po
+          LEFT JOIN skus s ON po.sku_id = s.id
+          WHERE po.tenant_id = ${validTenant}::uuid
+            AND po.order_number <> ${activeOrder.orderNumber}
+            AND UPPER(po.status) NOT IN ('COMPLETED', 'RUNNING')
+          ORDER BY po.created_at ASC
+          LIMIT 1
+        `);
+                const nextRows = nextRes?.rows || [];
+                if (nextRows.length > 0)
+                    nextOrder = nextRows[0];
+            }
+            catch { }
+            try {
+                const dtRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+          SELECT COALESCE(SUM(duration_minutes), 0)::int as total_mins
+          FROM downtime_logs
+          WHERE tenant_id = ${validTenant}::uuid
+            AND start_time >= CURRENT_DATE
+        `);
+                todayDowntimeMins = Number((dtRes?.rows || [])[0]?.total_mins || 0);
+            }
+            catch { }
+            try {
+                const sopRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+          SELECT id FROM digital_signatures
+          WHERE tenant_id = ${validTenant}::uuid
+            AND entity_type = 'WORK_INSTRUCTION_SOP'
+            AND (comments ILIKE ${'%' + activeOrder.orderNumber + '%'} OR entity_id = ${activeOrder.orderNumber})
+          LIMIT 1
+        `);
+                sopAcknowledged = (sopRes?.rows || []).length > 0;
+            }
+            catch { }
+            try {
+                const matRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+          SELECT COUNT(*)::int as cnt FROM digital_signatures
+          WHERE tenant_id = ${validTenant}::uuid
+            AND entity_type = 'MATERIAL_REQUISITION'
+            AND meaning <> 'Delivered'
+        `);
+                pendingMaterialCount = Number((matRes?.rows || [])[0]?.cnt || 0);
+            }
+            catch { }
             return {
                 activeOrder,
                 batchFormulation,
                 scadaTelemetry,
-                qualityMaterial
+                qualityMaterial,
+                operatorSummary: {
+                    nextOrder,
+                    todayDowntimeMins,
+                    sopAcknowledged,
+                    pendingMaterialCount
+                }
             };
         }
         catch (e) {
             console.warn("getOperatorDashboard DB error:", e.message);
             return {
                 activeOrder: {
-                    id: "ORD-904",
-                    orderNumber: "ORD-904-ASEPTIC-JUICE",
-                    productCode: "SKU-AJ-500ML-ORG",
-                    productName: "Organic Cold-Pressed Orange Juice 500ml",
-                    status: "Running",
-                    producedQuantity: 18950,
-                    targetQuantity: 24000,
-                    scrapQuantity: 120,
-                    targetSpeedBPM: 600,
-                    currentSpeedBPM: 580,
-                    activeBatchId: "BAT-2026-0892",
-                    unit: "Bottles",
-                    qaSanitationStatus: "APPROVED & CLEARED"
+                    id: "",
+                    orderNumber: "No Active Order",
+                    productCode: "—",
+                    productName: "No Assigned Order",
+                    status: "Idle",
+                    producedQuantity: 0,
+                    targetQuantity: 0,
+                    scrapQuantity: 0,
+                    targetSpeedBPM: 0,
+                    currentSpeedBPM: 0,
+                    activeBatchId: "—",
+                    unit: "Units",
+                    qaSanitationStatus: "PENDING"
                 },
                 batchFormulation: {
-                    batchId: "BAT-2026-0892",
-                    currentStep: "In-line Sterilization & Bottle Filling",
-                    progressPercent: 77
+                    batchId: "—",
+                    currentStep: "No active batch",
+                    progressPercent: 0
                 },
                 scadaTelemetry: {
-                    hbTarget: 36000,
-                    actualAttainment: 34800,
-                    vibration: 2.1,
-                    temperature: 62.4
+                    hbTarget: 0,
+                    actualAttainment: 0,
+                    vibration: 0,
+                    temperature: 0
                 },
                 qualityMaterial: {
-                    brix: "11.9 °BX (PASS)",
-                    ph: "3.72 pH (PASS)",
-                    lotId: "LOT-ORG-442"
+                    ccp1Label: "Quality Check 1",
+                    brix: "No reading",
+                    ccp2Label: "Quality Check 2",
+                    ph: "No reading",
+                    lotId: "—"
+                },
+                operatorSummary: {
+                    nextOrder: null,
+                    todayDowntimeMins: 0,
+                    sopAcknowledged: false,
+                    pendingMaterialCount: 0
                 }
             };
         }
@@ -2262,8 +2378,10 @@ class DashboardsService {
                 dbStatus = 'COMPLETED';
             await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         UPDATE production_orders 
-        SET status = ${dbStatus}, updated_at = NOW() 
-        WHERE (id::text = ${jobId} OR order_number = ${jobId}) AND tenant_id = ${validTenant}
+        SET status = ${dbStatus},
+            actual_end = CASE WHEN ${dbStatus} = 'COMPLETED' THEN NOW() ELSE actual_end END,
+            updated_at = NOW() 
+        WHERE (id::text = ${jobId} OR order_number = ${jobId}) AND tenant_id = ${validTenant}::uuid
       `);
         }
         catch (e) {
@@ -2277,53 +2395,132 @@ class DashboardsService {
     }
     // ─── Operator My Jobs Queue ────────────────────────────────────────────────
     async getOperatorJobs(tenantId) {
+        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
         try {
-            const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        SELECT 
-          po.id, 
-          po.order_number as "orderNumber", 
-          po.status, 
-          po.produced_quantity as "producedQuantity", 
-          po.target_quantity as "targetQuantity",
-          po.scrap_quantity as "scrapQuantity",
-          s.sku_code as "productCode", 
-          s.name as "productName",
-          pl.name as "lineName"
-        FROM production_orders po
-        LEFT JOIN skus s ON po.sku_id = s.id
-        LEFT JOIN production_lines pl ON po.line_id = pl.id
-        ORDER BY CASE 
-          WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 
-          WHEN po.status LIKE 'PAUSE%' OR po.status LIKE 'Pause%' THEN 2 
-          WHEN po.status = 'PENDING' OR po.status = 'Scheduled' OR po.status = 'SCHEDULED' THEN 3 
-          ELSE 4 
-        END, po.created_at DESC
-      `);
+            const res = validTenant
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT 
+              po.id, 
+              po.order_number as "orderNumber", 
+              po.status, 
+              po.uom as "poUom",
+              po.produced_quantity as "producedQuantity", 
+              po.target_quantity as "targetQuantity",
+              po.scrap_quantity as "scrapQuantity",
+              po.line_id as "lineId",
+              s.sku_code as "productCode", 
+              s.name as "productName",
+              s.uom as "skuUom",
+              pl.name as "lineName",
+              pl.nominal_speed_bpm as "targetSpeedBPM",
+              b.batch_number as "batchCode",
+              dl.reason_code as "pauseReason"
+            FROM production_orders po
+            LEFT JOIN skus s ON po.sku_id = s.id
+            LEFT JOIN production_lines pl ON po.line_id = pl.id
+            LEFT JOIN LATERAL (
+              SELECT batch_number FROM batches
+              WHERE production_order_id = po.id
+              ORDER BY created_at DESC LIMIT 1
+            ) b ON true
+            LEFT JOIN LATERAL (
+              SELECT reason_code FROM downtime_logs
+              WHERE order_id = po.id
+              ORDER BY created_at DESC LIMIT 1
+            ) dl ON true
+            WHERE po.tenant_id = ${validTenant}::uuid
+            ORDER BY CASE 
+              WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 
+              WHEN po.status LIKE 'PAUSE%' OR po.status LIKE 'Pause%' THEN 2 
+              WHEN po.status = 'PENDING' OR po.status = 'Scheduled' OR po.status = 'SCHEDULED' THEN 3 
+              ELSE 4 
+            END, po.created_at DESC
+          `)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT 
+              po.id, 
+              po.order_number as "orderNumber", 
+              po.status, 
+              po.uom as "poUom",
+              po.produced_quantity as "producedQuantity", 
+              po.target_quantity as "targetQuantity",
+              po.scrap_quantity as "scrapQuantity",
+              po.line_id as "lineId",
+              s.sku_code as "productCode", 
+              s.name as "productName",
+              s.uom as "skuUom",
+              pl.name as "lineName",
+              pl.nominal_speed_bpm as "targetSpeedBPM",
+              b.batch_number as "batchCode",
+              dl.reason_code as "pauseReason"
+            FROM production_orders po
+            LEFT JOIN skus s ON po.sku_id = s.id
+            LEFT JOIN production_lines pl ON po.line_id = pl.id
+            LEFT JOIN LATERAL (
+              SELECT batch_number FROM batches
+              WHERE production_order_id = po.id
+              ORDER BY created_at DESC LIMIT 1
+            ) b ON true
+            LEFT JOIN LATERAL (
+              SELECT reason_code FROM downtime_logs
+              WHERE order_id = po.id
+              ORDER BY created_at DESC LIMIT 1
+            ) dl ON true
+            ORDER BY CASE 
+              WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 
+              WHEN po.status LIKE 'PAUSE%' OR po.status LIKE 'Pause%' THEN 2 
+              WHEN po.status = 'PENDING' OR po.status = 'Scheduled' OR po.status = 'SCHEDULED' THEN 3 
+              ELSE 4 
+            END, po.created_at DESC
+          `);
+            const assetsRes = validTenant
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, asset_code as "assetCode", name, line_id as "lineId"
+            FROM assets
+            WHERE tenant_id = ${validTenant}::uuid
+            ORDER BY name ASC
+          `)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, asset_code as "assetCode", name, line_id as "lineId"
+            FROM assets
+            ORDER BY name ASC
+          `);
+            const allAssets = Array.isArray(assetsRes) ? assetsRes : (assetsRes?.rows || []);
             const rows = Array.isArray(res) ? res : (res?.rows || []);
             return rows.map((r) => {
-                let displayStatus = r.status || "Scheduled";
+                let displayStatus = r.status || "PLANNED";
                 if (r.status === 'RUNNING' || r.status === 'Running')
                     displayStatus = "Running";
-                if (r.status === 'COMPLETED' || r.status === 'Completed')
+                else if (r.status === 'COMPLETED' || r.status === 'Completed')
                     displayStatus = "Completed";
-                if (r.status === 'PAUSED' || r.status === 'Paused')
-                    displayStatus = "Paused - Equipment Breakdown";
+                else if (r.status === 'PAUSED' || r.status === 'Paused') {
+                    displayStatus = r.pauseReason ? `Paused - ${r.pauseReason}` : "Paused";
+                }
+                const unit = r.poUom || r.skuUom || "Units";
+                const targetSpeed = Number(r.targetSpeedBPM || 0);
+                const lineAssets = allAssets
+                    .filter((a) => !r.lineId || !a.lineId || a.lineId === r.lineId)
+                    .map((a) => ({
+                    id: a.id,
+                    label: a.assetCode ? `${a.assetCode} ${a.name}` : a.name,
+                }));
                 return {
                     id: r.id,
-                    orderNumber: r.orderNumber || "PO-ORD",
-                    productName: r.productName || "Standard SKU Product",
-                    productCode: r.productCode || "SKU-PROD",
+                    orderNumber: r.orderNumber || "—",
+                    productName: r.productName || "—",
+                    productCode: r.productCode || "",
                     status: displayStatus,
-                    line: r.lineName || "Line 1 (Aseptic Bottling)",
-                    lineName: r.lineName || "Line 1 (Aseptic Bottling)",
-                    activeBatchId: `BAT-2026-${r.orderNumber ? String(r.orderNumber).substring(String(r.orderNumber).length - 4) : '0892'}`,
-                    batchCode: `BAT-2026-${r.orderNumber ? String(r.orderNumber).substring(String(r.orderNumber).length - 4) : '0892'}`,
+                    line: r.lineName || "—",
+                    lineName: r.lineName || "—",
+                    activeBatchId: r.batchCode || "—",
+                    batchCode: r.batchCode || "—",
                     producedQuantity: Number(r.producedQuantity || 0),
-                    targetQuantity: Number(r.targetQuantity || 24000),
-                    unit: "Bottles",
-                    unitName: "Bottles",
-                    currentSpeedBPM: displayStatus === "Running" ? 580 : 0,
-                    targetSpeedBPM: 600
+                    targetQuantity: Number(r.targetQuantity || 0),
+                    unit,
+                    unitName: unit,
+                    currentSpeedBPM: displayStatus === "Running" ? targetSpeed : 0,
+                    targetSpeedBPM: targetSpeed,
+                    lineAssets,
                 };
             });
         }
@@ -2333,19 +2530,90 @@ class DashboardsService {
         }
     }
     async startOperatorJob(tenantId, jobId, payload) {
+        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : null;
+        if (!payload?.operatorPin || String(payload.operatorPin).trim().length < 4) {
+            const err = new Error("Operator PIN (at least 4 characters) is required to start a job.");
+            err.statusCode = 400;
+            throw err;
+        }
+        let orderNumber = jobId;
         try {
+            const targetRes = validTenant
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, order_number, line_id, status, actual_start
+            FROM production_orders
+            WHERE tenant_id = ${validTenant}::uuid
+              AND (id::text = ${jobId} OR order_number = ${jobId})
+            LIMIT 1
+          `)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, order_number, line_id, status, actual_start
+            FROM production_orders
+            WHERE (id::text = ${jobId} OR order_number = ${jobId})
+            LIMIT 1
+          `);
+            const targetRow = (targetRes?.rows || [])[0];
+            if (!targetRow) {
+                const err = new Error(`Job ${jobId} not found.`);
+                err.statusCode = 404;
+                throw err;
+            }
+            orderNumber = targetRow.order_number || jobId;
+            // Require SOP acknowledgment only when starting a job for the first time (not when resuming a PAUSED job)
+            const isResumingPaused = String(targetRow.status || "").toUpperCase().startsWith("PAUSE") || Boolean(targetRow.actual_start);
+            if (!isResumingPaused) {
+                const sopRes = validTenant
+                    ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+              SELECT id FROM public.digital_signatures
+              WHERE tenant_id = ${validTenant}::uuid
+                AND entity_type = 'WORK_INSTRUCTION_SOP'
+                AND (comments ILIKE ${'%' + orderNumber + '%'} OR entity_id = ${orderNumber})
+              LIMIT 1
+            `)
+                    : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+              SELECT id FROM public.digital_signatures
+              WHERE entity_type = 'WORK_INSTRUCTION_SOP'
+                AND (comments ILIKE ${'%' + orderNumber + '%'} OR entity_id = ${orderNumber})
+              LIMIT 1
+            `);
+                if (((sopRes?.rows || [])).length === 0) {
+                    const err = new Error(`Please acknowledge the SOP in Work Instructions for order ${orderNumber} before starting.`);
+                    err.statusCode = 400;
+                    throw err;
+                }
+            }
+            // Pause any other currently RUNNING job on the same line so two jobs don't run simultaneously on one line
+            if (targetRow.line_id) {
+                await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+          UPDATE production_orders
+          SET status = 'PAUSED', updated_at = NOW()
+          WHERE line_id = ${targetRow.line_id}::uuid
+            AND id <> ${targetRow.id}::uuid
+            AND UPPER(status) = 'RUNNING'
+        `);
+            }
+            const assetNote = payload.assetId ? `Active asset: ${payload.assetId}` : null;
             await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         UPDATE production_orders 
-        SET status = 'RUNNING', actual_start = NOW(), updated_at = NOW() 
-        WHERE (id::text = ${jobId} OR order_number = ${jobId})
+        SET status = 'RUNNING',
+            actual_start = COALESCE(actual_start, NOW()),
+            notes = CASE
+              WHEN ${assetNote}::text IS NULL THEN notes
+              WHEN notes IS NULL OR notes = '' THEN ${assetNote}
+              ELSE notes || ' | ' || ${assetNote}
+            END,
+            updated_at = NOW() 
+        WHERE id = ${targetRow.id}::uuid
       `);
         }
         catch (e) {
             console.warn("startOperatorJob DB error:", e.message);
+            throw e;
         }
         return {
-            message: `Job ${jobId} initiated on asset ${payload.assetId || "FM-001 High-Speed Filler"}. Line status set to RUNNING in PostgreSQL database.`,
+            message: `Job ${orderNumber} started${payload.assetId ? ` on ${payload.assetId}` : ""}. Line status set to RUNNING.`,
             jobId,
+            orderNumber,
             status: "Running"
         };
     }
@@ -2475,24 +2743,37 @@ class DashboardsService {
             }
             if (stepsList.length === 0) {
                 stepsList = [
-                    { title: `1. Pre-Start Sanitation Guard (${lineName})`, text: `Verify that sanitation release tag has been signed by Quality QA for line ${lineName}. Perform visual sanitisation inspection of the aseptic filler nozzles.` },
-                    { title: `2. Raw Material Readiness (${productCode})`, text: `Validate Nitrogen flush pressure is at 2.4 Bar. Confirm cap chute and raw bottle feed are fully stocked with ${productName} (${productCode}) raw materials.` },
-                    { title: `3. Inline HMI Controls (${activeOrderNumber})`, text: `Initialize speed dials for production order ${activeOrderNumber} on ${lineName}. Line standard speed is 580 BPM. Do not exceed 600 BPM limit without supervisor authorization.` },
-                    { title: `4. Quality CCP Logging (${productName})`, text: `Log Brix sugar levels and pH measurements every 30 minutes in the Quality Checks tab for product ${productCode} (${productName}). Burst limit: 200 kPa.` },
-                    { title: `5. Shift Change & Lot Handoff (${activeOrderNumber})`, text: `Before shift change, complete production quantities for job ${activeOrderNumber}, log active downtime reasons on ${lineName}, and clean the line conveyor.` }
+                    { title: `1. Pre-Start Sanitation & Line Clearance (${lineName})`, text: `Verify that QA pre-op sanitation clearance is approved for ${lineName}. Inspect equipment contact surfaces before starting order ${activeOrderNumber || "—"}.` },
+                    { title: `2. Material & Formulation Verification (${productCode})`, text: `Confirm required raw materials and lot tags for ${productName} (${productCode}) are staged and verified at ${lineName}.` },
+                    { title: `3. Machine Setup & Operating Controls (${activeOrderNumber || "Active Order"})`, text: `Verify machine parameters, safety guards, and target operating settings for order ${activeOrderNumber || "—"} on ${lineName}.` },
+                    { title: `4. In-Process Quality Checks (${productName})`, text: `Perform scheduled quality and CCP checks in the Quality Checks tab for ${productName} (${productCode}) as per plant QA frequency.` },
+                    { title: `5. Shift Change & Lot Handoff (${activeOrderNumber || "Active Order"})`, text: `Log produced and scrap quantities in Production Entry, record any downtime reasons, and complete shift handoff for ${activeOrderNumber || "—"}.` }
                 ];
             }
             // 3. Check SOP clearance acknowledgment status from public.digital_signatures
-            const sigRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        SELECT id, created_at 
-        FROM public.digital_signatures 
-        WHERE entity_type = 'WORK_INSTRUCTION_SOP' AND (comments ILIKE ${'%' + activeOrderNumber + '%'} OR entity_id = ${workInstructions} OR entity_id = ${activeOrderNumber})
-        ORDER BY created_at DESC 
-        LIMIT 1
-      `);
-            const sigRows = sigRes?.rows || (Array.isArray(sigRes) ? sigRes : []);
-            if (sigRows.length > 0) {
-                acknowledged = true;
+            if (activeOrderNumber) {
+                const sigRes = validTenant
+                    ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+              SELECT id, signed_at 
+              FROM public.digital_signatures 
+              WHERE tenant_id = ${validTenant}::uuid
+                AND entity_type = 'WORK_INSTRUCTION_SOP'
+                AND (comments ILIKE ${'%' + activeOrderNumber + '%'} OR entity_id = ${workInstructions} OR entity_id = ${activeOrderNumber})
+              ORDER BY signed_at DESC 
+              LIMIT 1
+            `)
+                    : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+              SELECT id, signed_at 
+              FROM public.digital_signatures 
+              WHERE entity_type = 'WORK_INSTRUCTION_SOP'
+                AND (comments ILIKE ${'%' + activeOrderNumber + '%'} OR entity_id = ${workInstructions} OR entity_id = ${activeOrderNumber})
+              ORDER BY signed_at DESC 
+              LIMIT 1
+            `);
+                const sigRows = sigRes?.rows || (Array.isArray(sigRes) ? sigRes : []);
+                if (sigRows.length > 0) {
+                    acknowledged = true;
+                }
             }
         }
         catch (e) {
@@ -2510,26 +2791,44 @@ class DashboardsService {
         };
     }
     async acknowledgeWorkInstructions(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        let signedByName = "Line Operator";
+        let resolvedUserId = payload.userId && (0, tenantContext_js_1.isValidUuid)(payload.userId) ? payload.userId : null;
         try {
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.digital_signatures (tenant_id, plant_id, entity_type, entity_id, signature_type, signed_by, comments, created_at)
-        VALUES (${validTenant}, 'bead41e2-b735-41b8-bd00-bdba1682fb6a', 'WORK_INSTRUCTION_SOP', ${payload.sopId || 'SOP-PKG-042'}, 'SOP_CLEARANCE', 'Marcus Chen (Line Operator)', ${'SOP safety, PPE requirements, and CCP operational controls acknowledged for order ' + (payload.orderNumber || 'ACTIVE')}, NOW())
-      `);
-            await createLiveNotification({
-                tenantId: validTenant,
-                title: "SOP Clearance Signed",
-                message: `SOP safety & CCP operational controls acknowledged for order ${payload.orderNumber || 'ACTIVE'}`,
-                category: "sop",
-                severity: "INFO",
-                linkUrl: "/operator/work-instructions"
-            });
+            const uRes = resolvedUserId
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, first_name, last_name FROM public.users WHERE id = ${resolvedUserId}::uuid LIMIT 1
+          `)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT id, first_name, last_name FROM public.users WHERE tenant_id = ${validTenant}::uuid LIMIT 1
+          `);
+            const uRow = (uRes?.rows || [])[0];
+            if (uRow) {
+                resolvedUserId = uRow.id;
+                signedByName = `${uRow.first_name || ""} ${uRow.last_name || ""}`.trim() || signedByName;
+            }
         }
         catch (e) {
-            console.warn("acknowledgeWorkInstructions DB error:", e.message);
+            console.warn("acknowledgeWorkInstructions user lookup warning:", e.message);
         }
+        if (!resolvedUserId) {
+            throw new Error("Could not resolve operator user ID for digital signature.");
+        }
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
+      VALUES (${validTenant}::uuid, ${validPlant}::uuid, ${resolvedUserId}::uuid, 'WORK_INSTRUCTION_SOP', ${payload.sopId || payload.orderNumber || 'SOP-CLEARANCE'}, 'SOP_CLEARANCE', ${'SOP safety, PPE requirements, and operational controls acknowledged by ' + signedByName + ' for order ' + (payload.orderNumber || 'ACTIVE')}, NOW())
+    `);
+        await createLiveNotification({
+            tenantId: validTenant,
+            title: "SOP Clearance Signed",
+            message: `${signedByName} acknowledged SOP safety & operational controls for order ${payload.orderNumber || 'ACTIVE'}`,
+            category: "sop",
+            severity: "INFO",
+            linkUrl: "/operator/work-instructions"
+        });
         return {
-            message: "SOP safety, PPE requirements, and CCP operational controls acknowledged. Recorded in PostgreSQL public.digital_signatures table.",
+            message: `SOP clearance acknowledged by ${signedByName} and saved to PostgreSQL.`,
+            signedBy: signedByName,
             acknowledgedAt: new Date().toISOString()
         };
     }
@@ -2575,8 +2874,8 @@ class DashboardsService {
         `);
             }
             let rows = activeRes?.rows || (Array.isArray(activeRes) ? activeRes : []);
-            if (!rows || rows.length === 0) {
-                // Fallback to active running order in DB
+            if ((!rows || rows.length === 0) && !targetOrderNumber) {
+                // Fallback to active/non-completed order in DB
                 const fallbackRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
           SELECT 
             po.id, 
@@ -2593,70 +2892,76 @@ class DashboardsService {
           FROM public.production_orders po
           LEFT JOIN public.skus s ON po.sku_id = s.id
           LEFT JOIN public.production_lines pl ON po.line_id = pl.id
-          ${validTenant ? (0, drizzle_orm_1.sql) `WHERE po.tenant_id = ${validTenant}::uuid` : (0, drizzle_orm_1.sql) ``}
-          ORDER BY CASE WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 ELSE 2 END, po.created_at DESC
+          WHERE ${validTenant ? (0, drizzle_orm_1.sql) `po.tenant_id = ${validTenant}::uuid AND` : (0, drizzle_orm_1.sql) ``} UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+          ORDER BY CASE
+            WHEN UPPER(po.status) = 'RUNNING' THEN 1
+            WHEN UPPER(po.status) LIKE 'PAUSE%' THEN 2
+            WHEN UPPER(po.status) IN ('RELEASED', 'RELEASED_TO_WAREHOUSE', 'SCHEDULED', 'PLANNED', 'PENDING') THEN 3
+            ELSE 4
+          END, po.updated_at DESC
           LIMIT 1
         `);
-                const fallbackRows = fallbackRes?.rows || (Array.isArray(fallbackRes) ? fallbackRes : []);
-                if (fallbackRows.length > 0) {
-                    rows = fallbackRows;
-                }
-                else {
-                    // If no order with tenant, fetch any active order in the system
-                    const anyOrderRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-            SELECT 
-              po.id, 
-              po.order_number as "orderNumber", 
-              po.target_quantity as "targetQuantity",
-              po.produced_quantity as "producedQuantity",
-              po.scrap_quantity as "scrapQuantity",
-              po.status,
-              s.id as "skuId",
-              s.sku_code as "productCode", 
-              s.name as "productName", 
-              s.uom as "unit",
-              pl.name as "lineName"
-            FROM public.production_orders po
-            LEFT JOIN public.skus s ON po.sku_id = s.id
-            LEFT JOIN public.production_lines pl ON po.line_id = pl.id
-            ORDER BY CASE WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 ELSE 2 END, po.created_at DESC
-            LIMIT 1
-          `);
-                    rows = anyOrderRes?.rows || (Array.isArray(anyOrderRes) ? anyOrderRes : []);
-                }
+                rows = fallbackRes?.rows || (Array.isArray(fallbackRes) ? fallbackRes : []);
             }
             if (rows && rows.length > 0) {
                 const row = rows[0];
                 orderId = row.id;
                 skuId = row.skuId;
                 activeOrderNumber = row.orderNumber || "";
-                productName = row.productName || "Meat Production SKU";
-                productCode = row.productCode || "SKU-PROD";
-                lineName = row.lineName || "Line 4: Variovac Vacuum Packaging & Metal Detector";
+                productName = row.productName || "—";
+                productCode = row.productCode || "—";
+                lineName = row.lineName || "—";
                 targetQuantity = Number(row.targetQuantity) || 0;
                 producedQuantity = Number(row.producedQuantity) || 0;
                 scrapQuantity = Number(row.scrapQuantity) || 0;
-                status = row.status || "RUNNING";
-                unit = row.unit || "lbs";
+                status = row.status || "IDLE";
+                unit = row.unit || "Units";
             }
-            // Fetch all real production orders from the DB for dropdown
-            const allOrdersRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        SELECT 
-          po.id, 
-          po.order_number as "orderNumber", 
-          s.name as "productName",
-          s.sku_code as "skuCode",
-          pl.name as "lineName",
-          po.status,
-          po.target_quantity as "targetQuantity",
-          po.produced_quantity as "producedQuantity",
-          po.scrap_quantity as "scrapQuantity",
-          s.uom as "unit"
-        FROM public.production_orders po
-        LEFT JOIN public.skus s ON po.sku_id = s.id
-        LEFT JOIN public.production_lines pl ON po.line_id = pl.id
-        ORDER BY po.created_at DESC
-      `);
+            else {
+                activeOrderNumber = "No Active Order";
+                productName = "No Assigned Order";
+                lineName = "—";
+                status = "IDLE";
+            }
+            // Fetch active/non-completed production orders from the DB for dropdown
+            const allOrdersRes = validTenant
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT 
+              po.id, 
+              po.order_number as "orderNumber", 
+              s.name as "productName",
+              s.sku_code as "skuCode",
+              pl.name as "lineName",
+              po.status,
+              po.target_quantity as "targetQuantity",
+              po.produced_quantity as "producedQuantity",
+              po.scrap_quantity as "scrapQuantity",
+              s.uom as "unit"
+            FROM public.production_orders po
+            LEFT JOIN public.skus s ON po.sku_id = s.id
+            LEFT JOIN public.production_lines pl ON po.line_id = pl.id
+            WHERE po.tenant_id = ${validTenant}::uuid
+              AND UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY po.created_at DESC
+          `)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+            SELECT 
+              po.id, 
+              po.order_number as "orderNumber", 
+              s.name as "productName",
+              s.sku_code as "skuCode",
+              pl.name as "lineName",
+              po.status,
+              po.target_quantity as "targetQuantity",
+              po.produced_quantity as "producedQuantity",
+              po.scrap_quantity as "scrapQuantity",
+              s.uom as "unit"
+            FROM public.production_orders po
+            LEFT JOIN public.skus s ON po.sku_id = s.id
+            LEFT JOIN public.production_lines pl ON po.line_id = pl.id
+            WHERE UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY po.created_at DESC
+          `);
             const allOrders = allOrdersRes?.rows || (Array.isArray(allOrdersRes) ? allOrdersRes : []);
             // Fetch batch data linked to this order
             let batchData = null;
@@ -2682,31 +2987,9 @@ class DashboardsService {
                 if (bRows.length > 0)
                     batchData = bRows[0];
             }
-            // If no batch directly linked, fetch any active batch from DB
-            if (!batchData) {
-                const anyBatchRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-          SELECT 
-            b.id,
-            b.batch_number as "batchNumber",
-            b.recipe_version as "recipeVersion",
-            b.tank_number as "tankNumber",
-            b.target_volume as "targetVolume",
-            b.actual_volume as "actualVolume",
-            b.uom,
-            b.current_step as "currentStep",
-            b.progress_percent as "progressPercent",
-            b.status
-          FROM public.batches b
-          ORDER BY b.created_at DESC
-          LIMIT 1
-        `);
-                const anyBRows = anyBatchRes?.rows || (Array.isArray(anyBatchRes) ? anyBatchRes : []);
-                if (anyBRows.length > 0)
-                    batchData = anyBRows[0];
-            }
             // Fetch BOM raw ingredients
             let ingredients = [];
-            let recipeName = "Formula #82B Smoked Bacon Brine & Cure Recipe";
+            let recipeName = "";
             if (skuId) {
                 const bomRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
           SELECT 
@@ -2955,243 +3238,235 @@ class DashboardsService {
     }
     // ─── Operator Downtime & Loss ───────────────────────────────────────────────
     async getOperatorDowntime(tenantId) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
+        const { validTenant } = await resolveValidTenantAndPlant(tenantId);
         try {
             const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         SELECT 
           dl.id, 
-          dl.asset_id as "assetId", 
-          COALESCE(a.name, 'Rotary Filling Machine 48-Valve') as "assetName", 
-          COALESCE(dl.category, dl.reason_code, 'MECHANICAL FAILURE') as "failureCategory", 
+          COALESCE(a.asset_code, dl.asset_id::text, 'LINE') as "assetId", 
+          COALESCE(a.name, dl.reason_code, 'Line Stoppage') as "assetName", 
+          COALESCE(dl.category, dl.reason_code, 'UNPLANNED_STOPPAGE') as "failureCategory", 
           dl.start_time as "startTime"
         FROM public.downtime_logs dl
         LEFT JOIN public.assets a ON dl.asset_id = a.id
-        WHERE dl.end_time IS NULL
+        WHERE dl.tenant_id = ${validTenant}::uuid
+          AND dl.end_time IS NULL
         ORDER BY dl.created_at DESC
         LIMIT 10
       `);
             const rows = res?.rows || (Array.isArray(res) ? res : []);
-            if (rows.length > 0) {
-                return rows.map((r) => ({
-                    id: `BD-${(r.id || '').substring(0, 8).toUpperCase()}`,
-                    assetId: r.assetId || "FM-001",
-                    assetName: r.assetName,
-                    failureCategory: (r.failureCategory || 'MECHANICAL').toUpperCase(),
-                    startTime: r.startTime ? new Date(r.startTime).toISOString().replace('T', ' ').substring(0, 16) : new Date().toISOString().replace('T', ' ').substring(0, 16)
-                }));
-            }
+            return rows.map((r) => ({
+                id: r.id,
+                assetId: r.assetId || "LINE",
+                assetName: r.assetName || "Line Stoppage",
+                failureCategory: (r.failureCategory || "UNPLANNED_STOPPAGE").toUpperCase(),
+                startTime: r.startTime ? new Date(r.startTime).toISOString().replace("T", " ").substring(0, 16) : ""
+            }));
         }
         catch (e) {
             console.warn("getOperatorDowntime DB error:", e.message);
+            return [];
         }
-        return [
-            { id: "BD-2026-081", assetId: "FM-001", assetName: "Rotary Filling Machine 48-Valve", failureCategory: "ELECTRICAL / SENSOR FAULT", startTime: "2026-09-15 11:18" },
-            { id: "BD-2026-080", assetId: "FM-002", assetName: "XYZ Capper Station", failureCategory: "MECHANICAL FAILURE", startTime: "2026-09-15 16:46" }
-        ];
     }
     async logOperatorDowntimeEvent(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
         const durationMins = Number(payload.duration || 30);
-        try {
-            let realAssetId = "e6807d29-37e2-4d5f-a331-734bc8aae1ba";
-            if (payload.assetId && (0, tenantContext_js_1.isValidUuid)(payload.assetId)) {
-                realAssetId = payload.assetId;
-            }
-            else {
-                const aRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-          SELECT id FROM public.assets 
-          WHERE asset_code = ${payload.assetId} OR id::text = ${payload.assetId} OR name ILIKE ${'%' + (payload.assetId || '') + '%'} 
-          LIMIT 1
-        `);
-                const aRows = aRes?.rows || (Array.isArray(aRes) ? aRes : []);
-                if (aRows.length > 0 && aRows[0]?.id) {
-                    realAssetId = aRows[0].id;
-                }
-            }
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.downtime_logs (
-          tenant_id, plant_id, line_id, asset_id, category, reason_code, duration_minutes, comments, start_time, created_at
-        ) VALUES (
-          ${validTenant}, 
-          'bead41e2-b735-41b8-bd00-bdba1682fb6a', 
-          'f6700749-b839-4730-9bcb-4ff22decfd6c', 
-          ${realAssetId}, 
-          ${payload.category || 'Mechanical Failure'}, 
-          ${payload.category || 'Mechanical Failure'}, 
-          ${durationMins}, 
-          ${payload.symptom || 'Operator reported downtime via terminal console'}, 
-          NOW(), 
-          NOW()
-        )
+        let realAssetId = null;
+        if (payload.assetId && (0, tenantContext_js_1.isValidUuid)(payload.assetId)) {
+            realAssetId = payload.assetId;
+        }
+        else if (payload.assetId) {
+            const aRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+        SELECT id FROM public.assets 
+        WHERE tenant_id = ${validTenant}::uuid
+          AND (asset_code = ${payload.assetId} OR id::text = ${payload.assetId} OR name ILIKE ${'%' + payload.assetId + '%'})
+        LIMIT 1
       `);
+            const aRows = aRes?.rows || (Array.isArray(aRes) ? aRes : []);
+            if (aRows.length > 0 && aRows[0]?.id) {
+                realAssetId = aRows[0].id;
+            }
         }
-        catch (e) {
-            console.warn("logOperatorDowntimeEvent DB error:", e.message);
+        const lineRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      SELECT id FROM public.production_lines
+      WHERE tenant_id = ${validTenant}::uuid
+      LIMIT 1
+    `);
+        const realLineId = (lineRes?.rows || [])[0]?.id;
+        if (!realLineId) {
+            throw new Error("No production line configured for this tenant.");
         }
-        const id = `BD-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+        const insRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.downtime_logs (
+        tenant_id, plant_id, line_id, asset_id, category, reason_code, duration_minutes, comments, start_time, created_at
+      ) VALUES (
+        ${validTenant}::uuid,
+        ${validPlant}::uuid,
+        ${realLineId}::uuid,
+        ${realAssetId ? (0, drizzle_orm_1.sql) `${realAssetId}::uuid` : (0, drizzle_orm_1.sql) `NULL`},
+        ${payload.category || 'Mechanical Failure'},
+        ${payload.category || 'Mechanical Failure'},
+        ${durationMins},
+        ${payload.symptom || 'Operator reported downtime via console'},
+        NOW(),
+        NOW()
+      )
+      RETURNING id
+    `);
+        const insertedId = (insRes?.rows || [])[0]?.id;
         return {
-            id,
+            id: insertedId,
             assetId: payload.assetId,
             category: payload.category,
             duration: durationMins,
-            message: `Successfully reported downtime for machine #${payload.assetId || "FM-001"}. Logged into PostgreSQL public.downtime_logs table.`
+            message: `Downtime reported (${durationMins} mins) and saved to PostgreSQL.`
         };
     }
     async logOperatorDowntimeMicroStop(tenantId, payload) {
-        return {
-            message: `Micro-stop (${payload.microMins || 2} mins) logged: "${payload.microReason || "Conveyor Jam"}". Added to shift loss logs.`,
-            loggedAt: new Date().toISOString()
-        };
+        return this.logOperatorMicroStop(tenantId, {
+            durationMins: Number(payload.microMins || 2),
+            reason: payload.microReason || "Minor Line Stoppage",
+        });
     }
     // ─── Operator Quality & CCP Checks ──────────────────────────────────────────
     async getOperatorQualityChecks(tenantId) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
+        const { validTenant } = await resolveValidTenantAndPlant(tenantId);
         try {
             const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         SELECT 
           to_char(checked_at, 'HH24:MI') as time,
-          MAX(CASE WHEN ccp_code = 'CCP-1' OR ccp_name ILIKE '%Brix%' THEN actual_value::text || ' °Bx' END) as brix,
-          MAX(CASE WHEN ccp_code = 'CCP-2' OR ccp_name ILIKE '%pH%' THEN actual_value::text || ' pH' END) as ph,
-          MAX(CASE WHEN ccp_code = 'CCP-3' OR ccp_name ILIKE '%Torque%' THEN actual_value::text || ' in-lbs' END) as torque,
+          MAX(CASE WHEN ccp_code = 'CCP-1' THEN actual_value::text || ' ' || COALESCE(uom, '°C') END) as brix,
+          MAX(CASE WHEN ccp_code = 'CCP-2' THEN actual_value::text || ' ' || COALESCE(uom, '°C') END) as ph,
+          MAX(CASE WHEN ccp_code = 'CCP-3' THEN actual_value::text || ' ' || COALESCE(uom, 'mbar') END) as torque,
           CASE WHEN bool_and(status = 'PASS') THEN 'PASS' ELSE 'FAIL' END as seal
         FROM public.ccp_checks
-        WHERE tenant_id = ${validTenant}
+        WHERE tenant_id = ${validTenant}::uuid
         GROUP BY checked_at, to_char(checked_at, 'HH24:MI')
         ORDER BY checked_at DESC
         LIMIT 10
       `);
             const rows = res?.rows || (Array.isArray(res) ? res : []);
-            if (rows && rows.length > 0) {
-                return rows.map((r) => ({
-                    time: r.time || "12:00",
-                    brix: r.brix || "11.8 °Bx",
-                    ph: r.ph || "3.72 pH",
-                    torque: r.torque || "15 in-lbs",
-                    seal: r.seal || "PASS"
-                }));
-            }
+            return rows.map((r) => ({
+                time: r.time || "—",
+                brix: r.brix || "—",
+                ph: r.ph || "—",
+                torque: r.torque || "—",
+                seal: r.seal || "PASS"
+            }));
         }
         catch (err) {
             console.warn("[getOperatorQualityChecks] Error reading ccp_checks:", err.message);
+            return [];
         }
-        return [
-            { time: "14:00", brix: "11.7 °Bx", ph: "3.71 pH", torque: "14 in-lbs", seal: "PASS" },
-            { time: "13:30", brix: "11.8 °Bx", ph: "3.75 pH", torque: "15 in-lbs", seal: "PASS" },
-            { time: "13:00", brix: "11.9 °Bx", ph: "3.72 pH", torque: "16 in-lbs", seal: "PASS" }
-        ];
     }
     async submitQualityChecklist(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
-        const plantId = "bead41e2-b735-41b8-bd00-bdba1682fb6a";
-        const lineId = "f6700749-b839-4730-9bcb-4ff22decfd6c";
-        const operatorId = "cf3c7dac-b8a0-4751-927c-1793206d2001";
-        let batchId = "21c12b2c-36b8-4ffe-b021-3716e5734791";
-        try {
-            const bRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.batches LIMIT 1`);
-            const bRows = bRes?.rows || (Array.isArray(bRes) ? bRes : []);
-            if (bRows.length > 0 && bRows[0].id) {
-                batchId = bRows[0].id;
-            }
-        }
-        catch (e) { }
-        const brixVal = parseFloat(payload.brix) || 11.8;
-        const phVal = parseFloat(payload.ph) || 3.72;
-        const torqueVal = parseFloat(payload.torque) || 15;
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        const lineRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.production_lines WHERE tenant_id = ${validTenant}::uuid LIMIT 1`);
+        const lineId = (lineRes?.rows || [])[0]?.id;
+        if (!lineId)
+            throw new Error("No production line configured for this tenant.");
+        const opRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid ORDER BY CASE WHEN email LIKE '%operator%' THEN 1 ELSE 2 END LIMIT 1`);
+        const operatorId = (opRes?.rows || [])[0]?.id;
+        if (!operatorId)
+            throw new Error("No operator user found for this tenant.");
+        const bRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.batches WHERE tenant_id = ${validTenant}::uuid ORDER BY created_at DESC LIMIT 1`);
+        const batchId = (bRes?.rows || [])[0]?.id || null;
+        const coreTempVal = parseFloat(payload.brix);
+        const chillTempVal = parseFloat(payload.ph);
+        const vacuumVal = parseFloat(payload.torque);
         const sealOk = payload.sealPassed !== false;
-        const isBrixValid = brixVal >= 11.5 && brixVal <= 12.1;
-        const isPhValid = phVal >= 3.6 && phVal <= 3.8;
-        const isTorqueValid = torqueVal >= 12 && torqueVal <= 18;
+        if (Number.isNaN(coreTempVal) || Number.isNaN(chillTempVal) || Number.isNaN(vacuumVal)) {
+            const err = new Error("Please enter valid numeric readings for all quality parameters.");
+            err.statusCode = 400;
+            throw err;
+        }
+        const isCoreValid = coreTempVal >= 71.1 && coreTempVal <= 76.0;
+        const isChillValid = chillTempVal >= 0.0 && chillTempVal <= 4.0;
+        const isVacuumValid = vacuumVal >= 10 && vacuumVal <= 20;
         const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         const nowTs = new Date();
-        try {
-            // 1. Brix check
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.ccp_checks (
-          tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
-          target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${lineId}, ${batchId}, 'CCP-1', 'Brix Sugar (°Bx)',
-          11.8, ${brixVal}, 11.5, 12.1, '°Bx', ${isBrixValid ? 'PASS' : 'FAIL'}, ${operatorId}, ${nowTs}
-        )
-      `);
-            // 2. pH check
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.ccp_checks (
-          tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
-          target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${lineId}, ${batchId}, 'CCP-2', 'pH Acidity',
-          3.70, ${phVal}, 3.60, 3.80, 'pH', ${isPhValid ? 'PASS' : 'FAIL'}, ${operatorId}, ${nowTs}
-        )
-      `);
-            // 3. Torque check
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.ccp_checks (
-          tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
-          target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${lineId}, ${batchId}, 'CCP-3', 'Cap Torque',
-          15.0, ${torqueVal}, 12.0, 18.0, 'in-lbs', ${isTorqueValid ? 'PASS' : 'FAIL'}, ${operatorId}, ${nowTs}
-        )
-      `);
-            // 4. Seal check
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.ccp_checks (
-          tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
-          target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${lineId}, ${batchId}, 'CCP-4', 'Induction Seal Inspection',
-          1.0, ${sealOk ? 1.0 : 0.0}, 1.0, 1.0, 'binary', ${sealOk ? 'PASS' : 'FAIL'}, ${operatorId}, ${nowTs}
-        )
-      `);
-        }
-        catch (err) {
-            console.warn("[submitQualityChecklist] Failed to insert ccp_checks:", err.message);
-        }
-        const isOverallPass = isBrixValid && isPhValid && isTorqueValid && sealOk;
+        // 1. Core Temp CCP check
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.ccp_checks (
+        tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
+        target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${lineId}::uuid, ${batchId ? (0, drizzle_orm_1.sql) `${batchId}::uuid` : (0, drizzle_orm_1.sql) `NULL`}, 'CCP-1', 'Core Temp (°C)',
+        72.5, ${coreTempVal}, 71.1, 76.0, '°C', ${isCoreValid ? 'PASS' : 'FAIL'}, ${operatorId}::uuid, ${nowTs}
+      )
+    `);
+        // 2. Chill Temp CCP check
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.ccp_checks (
+        tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
+        target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${lineId}::uuid, ${batchId ? (0, drizzle_orm_1.sql) `${batchId}::uuid` : (0, drizzle_orm_1.sql) `NULL`}, 'CCP-2', 'Chill Temp (°C)',
+        2.0, ${chillTempVal}, 0.0, 4.0, '°C', ${isChillValid ? 'PASS' : 'FAIL'}, ${operatorId}::uuid, ${nowTs}
+      )
+    `);
+        // 3. Vacuum Seal Pressure check
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.ccp_checks (
+        tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
+        target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${lineId}::uuid, ${batchId ? (0, drizzle_orm_1.sql) `${batchId}::uuid` : (0, drizzle_orm_1.sql) `NULL`}, 'CCP-3', 'Vacuum Seal (mbar)',
+        15.0, ${vacuumVal}, 10.0, 20.0, 'mbar', ${isVacuumValid ? 'PASS' : 'FAIL'}, ${operatorId}::uuid, ${nowTs}
+      )
+    `);
+        // 4. Metal Detector / Visual Seal check
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.ccp_checks (
+        tenant_id, plant_id, line_id, batch_id, ccp_code, ccp_name,
+        target_value, actual_value, critical_limit_min, critical_limit_max, uom, status, operator_id, checked_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${lineId}::uuid, ${batchId ? (0, drizzle_orm_1.sql) `${batchId}::uuid` : (0, drizzle_orm_1.sql) `NULL`}, 'CCP-4', 'Metal & Seal Check',
+        1.0, ${sealOk ? 1.0 : 0.0}, 1.0, 1.0, 'binary', ${sealOk ? 'PASS' : 'FAIL'}, ${operatorId}::uuid, ${nowTs}
+      )
+    `);
+        const isOverallPass = isCoreValid && isChillValid && isVacuumValid && sealOk;
         return {
             time: timeString,
             result: isOverallPass ? "PASS" : "FAIL",
             message: isOverallPass
-                ? "Hourly quality parameter checklist submitted successfully."
-                : "Quality check failed limits! CCP Deviation Incident logged."
+                ? "Hourly quality parameter checklist saved to PostgreSQL."
+                : "Quality check failed limits! CCP Deviation logged in PostgreSQL."
         };
     }
     async triggerQualityHold(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
-        const plantId = "bead41e2-b735-41b8-bd00-bdba1682fb6a";
-        const operatorId = "cf3c7dac-b8a0-4751-927c-1793206d2001";
-        const lotNum = `LOT-${Math.floor(1000 + Math.random() * 9000)}`;
-        try {
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.quality_holds (
-          tenant_id, plant_id, lot_number, reason, severity, status, hold_by, hold_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${lotNum}, ${payload.ccpParameter + ": " + payload.holdReason}, 'HIGH', 'ACTIVE_HOLD', ${operatorId}, NOW()
-        )
-      `);
-            await createLiveNotification({
-                tenantId: validTenant,
-                plantId,
-                title: `Quality Hold: ${payload.ccpParameter || 'CCP Deviation'}`,
-                message: `${payload.holdReason || 'CCP Limit exceeded'} — Lot ${lotNum} Locked`,
-                category: "pm",
-                severity: "HIGH",
-                linkUrl: "/operator/quality-checks"
-            });
-        }
-        catch (err) {
-            console.warn("[triggerQualityHold] Failed to insert quality_holds:", err.message);
-        }
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        const opRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid ORDER BY CASE WHEN email LIKE '%operator%' THEN 1 ELSE 2 END LIMIT 1`);
+        const operatorId = (opRes?.rows || [])[0]?.id;
+        if (!operatorId)
+            throw new Error("No operator user found for this tenant.");
+        const bRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT batch_number FROM public.batches WHERE tenant_id = ${validTenant}::uuid ORDER BY created_at DESC LIMIT 1`);
+        const lotNum = (bRes?.rows || [])[0]?.batch_number || `HOLD-${Date.now().toString().slice(-6)}`;
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.quality_holds (
+        tenant_id, plant_id, lot_number, reason, severity, status, hold_by, hold_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${lotNum}, ${payload.ccpParameter + ": " + payload.holdReason}, 'HIGH', 'ACTIVE_HOLD', ${operatorId}::uuid, NOW()
+      )
+    `);
+        await createLiveNotification({
+            tenantId: validTenant,
+            plantId: validPlant,
+            title: `Quality Hold: ${payload.ccpParameter || 'CCP Deviation'}`,
+            message: `${payload.holdReason || 'CCP Limit exceeded'} — Lot ${lotNum} Locked`,
+            category: "pm",
+            severity: "HIGH",
+            linkUrl: "/operator/quality-checks"
+        });
         return {
             lotNumber: lotNum,
             ccpParameter: payload.ccpParameter,
-            message: `CCP Deviation triggered: "${payload.ccpParameter || "General Deviation"}". Quality Hold Ticket raised. Batch LOCKED.`
+            message: `Quality Hold raised for Lot ${lotNum} and saved to PostgreSQL.`
         };
     }
     // ─── Operator Material Requisition ─────────────────────────────────────────
     async getOperatorMaterialRequests(tenantId) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
+        const { validTenant } = await resolveValidTenantAndPlant(tenantId);
         try {
             const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         SELECT 
@@ -3200,100 +3475,98 @@ class DashboardsService {
           comments,
           to_char(signed_at, 'HH24:MI') as time
         FROM public.digital_signatures
-        WHERE tenant_id = ${validTenant} AND entity_type = 'MATERIAL_REQUISITION'
+        WHERE tenant_id = ${validTenant}::uuid AND entity_type = 'MATERIAL_REQUISITION'
         ORDER BY signed_at DESC
         LIMIT 20
       `);
             const rows = res?.rows || (Array.isArray(res) ? res : []);
-            if (rows && rows.length > 0) {
-                return rows.map((r) => {
-                    let parsed = {};
-                    try {
-                        parsed = JSON.parse(r.comments || "{}");
-                    }
-                    catch (e) { }
-                    return {
-                        id: r.id || `REQ-${Math.floor(100 + Math.random() * 900)}`,
-                        sku: parsed.sku || "ING-1001 (Liquid Cane Sugar)",
-                        qty: parsed.qty || 5000,
-                        priority: parsed.priority || "Standard",
-                        status: parsed.status || r.status || "In Transit",
-                        time: r.time || "12:00"
-                    };
-                });
-            }
+            return rows.map((r) => {
+                let parsed = {};
+                try {
+                    parsed = JSON.parse(r.comments || "{}");
+                }
+                catch (e) { }
+                return {
+                    id: r.id,
+                    sku: parsed.sku || "Material SKU",
+                    qty: Number(parsed.qty || 0),
+                    priority: parsed.priority || "Standard",
+                    status: parsed.status || r.status || "Pending Dispatch",
+                    time: r.time || "—"
+                };
+            });
         }
         catch (err) {
             console.warn("[getOperatorMaterialRequests] Error reading DB:", err.message);
+            return [];
         }
-        return [
-            { id: "REQ-402", sku: "ING-1001 (Liquid Cane Sugar 67°Bx)", qty: 8500, priority: "Standard", status: "Delivered", time: "10:30" },
-            { id: "REQ-403", sku: "PKG-2001 (28mm Tamper-Evident Closures)", qty: 15000, priority: "Urgent", status: "In Transit", time: "12:15" }
-        ];
     }
     async callWarehouseRunner(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
-        const plantId = "bead41e2-b735-41b8-bd00-bdba1682fb6a";
-        const userId = "cf3c7dac-b8a0-4751-927c-1793206d2001";
-        try {
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
-        VALUES (${validTenant}, ${plantId}, ${userId}, 'WAREHOUSE_RUNNER_CALL', 'LINE-1', 'RUNNER_PAGER_PING', 'Urgent notification & pager ping sent to Warehouse Staging Runner for Line 1', NOW())
-      `);
-        }
-        catch (err) { }
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        const opRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid ORDER BY CASE WHEN email LIKE '%operator%' THEN 1 ELSE 2 END LIMIT 1`);
+        const userId = (opRes?.rows || [])[0]?.id;
+        if (!userId)
+            throw new Error("No operator user found for this tenant.");
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
+      VALUES (${validTenant}::uuid, ${validPlant}::uuid, ${userId}::uuid, 'WAREHOUSE_RUNNER_CALL', ${payload.lineId || 'LINE-1'}, 'RUNNER_PAGER_PING', 'Urgent notification sent to Warehouse Staging Runner', NOW())
+    `);
+        await createLiveNotification({
+            tenantId: validTenant,
+            plantId: validPlant,
+            title: "Warehouse Runner Requested",
+            message: `Urgent material staging runner requested for ${payload.lineId || "Line 1"}`,
+            category: "system",
+            severity: "HIGH",
+            linkUrl: "/operator/material-request"
+        });
         return {
-            message: "Urgent notification & pager ping sent to Warehouse Staging Kitting Runner.",
+            message: "Urgent notification sent to Warehouse Staging Runner.",
             calledAt: new Date().toISOString()
         };
     }
     async submitMaterialRequisition(tenantId, payload) {
-        const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "aa3183d2-709b-42a8-add1-b2e4b2d873b0";
-        const plantId = "bead41e2-b735-41b8-bd00-bdba1682fb6a";
-        const userId = "cf3c7dac-b8a0-4751-927c-1793206d2001";
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        const opRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid ORDER BY CASE WHEN email LIKE '%operator%' THEN 1 ELSE 2 END LIMIT 1`);
+        const userId = (opRes?.rows || [])[0]?.id;
+        if (!userId)
+            throw new Error("No operator user found for this tenant.");
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        // 1. Check if an active (non-delivered) request for this SKU already exists in DB
-        try {
-            const activeRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        SELECT entity_id as id, comments 
-        FROM public.digital_signatures 
-        WHERE tenant_id = ${validTenant} 
-          AND entity_type = 'MATERIAL_REQUISITION' 
-          AND meaning != 'Delivered'
-          AND (comments ILIKE ${'%' + payload.sku + '%'} OR entity_id = ${payload.id || ''})
-        ORDER BY signed_at DESC 
-        LIMIT 1
+        const activeRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      SELECT entity_id as id, comments 
+      FROM public.digital_signatures 
+      WHERE tenant_id = ${validTenant}::uuid 
+        AND entity_type = 'MATERIAL_REQUISITION' 
+        AND meaning != 'Delivered'
+        AND (comments ILIKE ${'%' + payload.sku + '%'} OR entity_id = ${payload.id || ''})
+      ORDER BY signed_at DESC 
+      LIMIT 1
+    `);
+        const activeRows = activeRes?.rows || (Array.isArray(activeRes) ? activeRes : []);
+        if (activeRows.length > 0 && activeRows[0].id) {
+            const existingId = activeRows[0].id;
+            const commentsJson = JSON.stringify({
+                sku: payload.sku,
+                qty: payload.qty,
+                priority: payload.priority,
+                status: "Pending Dispatch"
+            });
+            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+        UPDATE public.digital_signatures
+        SET comments = ${commentsJson}, meaning = 'Pending Dispatch', signed_at = NOW()
+        WHERE tenant_id = ${validTenant}::uuid AND entity_type = 'MATERIAL_REQUISITION' AND entity_id = ${existingId}
       `);
-            const activeRows = activeRes?.rows || (Array.isArray(activeRes) ? activeRes : []);
-            if (activeRows.length > 0 && activeRows[0].id) {
-                const existingId = activeRows[0].id;
-                const commentsJson = JSON.stringify({
-                    sku: payload.sku,
-                    qty: payload.qty,
-                    priority: payload.priority,
-                    status: "Pending Dispatch"
-                });
-                await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-          UPDATE public.digital_signatures
-          SET comments = ${commentsJson}, meaning = 'Pending Dispatch', signed_at = NOW()
-          WHERE tenant_id = ${validTenant} AND entity_type = 'MATERIAL_REQUISITION' AND entity_id = ${existingId}
-        `);
-                return {
-                    id: existingId,
-                    sku: payload.sku,
-                    qty: payload.qty,
-                    priority: payload.priority,
-                    status: "Pending Dispatch",
-                    time,
-                    isUpdate: true,
-                    message: `Updated material request ${existingId} for ${payload.sku} (Qty: ${payload.qty}, Priority: ${payload.priority}).`
-                };
-            }
+            return {
+                id: existingId,
+                sku: payload.sku,
+                qty: payload.qty,
+                priority: payload.priority,
+                status: "Pending Dispatch",
+                time,
+                isUpdate: true,
+                message: `Updated material request ${existingId} for ${payload.sku} (Qty: ${payload.qty}, Priority: ${payload.priority}).`
+            };
         }
-        catch (err) {
-            console.warn("[submitMaterialRequisition] Search active error:", err.message);
-        }
-        // 2. Otherwise CREATE new request
         const id = payload.id || `REQ-${Math.floor(100 + Math.random() * 900)}`;
         const commentsJson = JSON.stringify({
             sku: payload.sku,
@@ -3301,27 +3574,22 @@ class DashboardsService {
             priority: payload.priority,
             status: "Pending Dispatch"
         });
-        try {
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.digital_signatures (
-          tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at
-        ) VALUES (
-          ${validTenant}, ${plantId}, ${userId}, 'MATERIAL_REQUISITION', ${id}, 'Pending Dispatch', ${commentsJson}, NOW()
-        )
-      `);
-            await createLiveNotification({
-                tenantId: validTenant,
-                plantId,
-                title: "Material Requisition Sent",
-                message: `Request for ${payload.qty} units of ${payload.sku} dispatched to WMS queue`,
-                category: "system",
-                severity: "INFO",
-                linkUrl: "/operator/material-request"
-            });
-        }
-        catch (err) {
-            console.warn("[submitMaterialRequisition] DB insert error:", err.message);
-        }
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.digital_signatures (
+        tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at
+      ) VALUES (
+        ${validTenant}::uuid, ${validPlant}::uuid, ${userId}::uuid, 'MATERIAL_REQUISITION', ${id}, 'Pending Dispatch', ${commentsJson}, NOW()
+      )
+    `);
+        await createLiveNotification({
+            tenantId: validTenant,
+            plantId: validPlant,
+            title: "Material Requisition Sent",
+            message: `Request for ${payload.qty} units of ${payload.sku} dispatched to Warehouse queue`,
+            category: "system",
+            severity: "INFO",
+            linkUrl: "/operator/material-request"
+        });
         return {
             id,
             sku: payload.sku,
@@ -3330,7 +3598,7 @@ class DashboardsService {
             status: "Pending Dispatch",
             time,
             isUpdate: false,
-            message: `Material request ${id} for ${payload.qty} units of ${payload.sku} dispatched to WMS warehouse queue.`
+            message: `Material request ${id} for ${payload.qty} units of ${payload.sku} saved to PostgreSQL.`
         };
     }
     async confirmMaterialReceipt(tenantId, id) {
@@ -3723,73 +3991,70 @@ class DashboardsService {
         return [];
     }
     async submitShiftHandoff(tenantId, payload) {
+        if (!payload?.pin || String(payload.pin).trim().length < 4) {
+            const err = new Error("Operator PIN (at least 4 characters) is required to sign off shift handoff.");
+            err.statusCode = 400;
+            throw err;
+        }
         const handoffId = `HO-${Math.floor(100 + Math.random() * 900)}`;
         const timestamp = new Date().toISOString().replace("T", " ").substring(0, 16);
-        let validTenant = "5bce8458-909a-4dd2-b221-614c32ac7c89";
-        let validPlant = "83c90534-4761-495c-b2bf-6a61de2260c4";
-        let validUser = "a3b5fb9c-3d44-47e9-ad80-c6e630d6bde6";
+        const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+        let validUser = payload.userId && (0, tenantContext_js_1.isValidUuid)(payload.userId) ? payload.userId : null;
+        let handedOverByName = "Line Operator";
         try {
-            if ((0, tenantContext_js_1.isValidUuid)(tenantId)) {
-                const checkT = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.tenants WHERE id = ${tenantId} LIMIT 1`);
-                const rows = checkT.rows || checkT;
-                if (rows?.[0]?.id)
-                    validTenant = rows[0].id;
-            }
-            const pRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.plants WHERE tenant_id = ${validTenant} LIMIT 1`);
-            const pRows = pRes.rows || pRes;
-            if (pRows?.[0]?.id)
-                validPlant = pRows[0].id;
-            const uRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.users LIMIT 1`);
+            const uRes = validUser
+                ? await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id, first_name, last_name FROM public.users WHERE id = ${validUser}::uuid LIMIT 1`)
+                : await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id, first_name, last_name FROM public.users WHERE tenant_id = ${validTenant}::uuid ORDER BY CASE WHEN email LIKE '%operator%' THEN 1 ELSE 2 END LIMIT 1`);
             const uRows = uRes.rows || uRes;
-            if (uRows?.[0]?.id)
+            if (uRows?.[0]?.id) {
                 validUser = uRows[0].id;
-            // 1. Insert into public.pm_shift_handoffs
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.pm_shift_handoffs (id, tenant_id, plant_id, shift_from, shift_to, handed_over_by, received_by, units_produced, scrap_units, notes, signature_status, created_at)
-        VALUES (
-          ${handoffId},
-          ${validTenant},
-          ${validPlant},
-          ${payload.shiftFrom || 'Shift A (Day)'},
-          ${payload.shiftTo || 'Shift B (Evening)'},
-          'Sarah Jenkins',
-          ${payload.receivedBy || 'Incoming Operator'},
-          0,
-          0,
-          ${payload.notes || 'No handoff notes provided'},
-          'SIGNED OFF',
-          NOW()
-        )
-      `);
-            // 2. Audit signature in public.digital_signatures
-            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-        INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
-        VALUES (
-          ${validTenant},
-          ${validPlant},
-          ${validUser},
-          'SHIFT_HANDOFF',
-          ${handoffId},
-          'OPERATOR_SHIFT_HANDOVER_SIGNATURE',
-          ${payload.notes || 'Shift Handoff Signed Off'},
-          NOW()
-        )
-      `);
-            console.log(`[submitShiftHandoff] Successfully saved handoff ${handoffId} into DB!`);
+                handedOverByName = `${uRows[0].first_name || ""} ${uRows[0].last_name || ""}`.trim() || handedOverByName;
+            }
         }
-        catch (err) {
-            console.error("[submitShiftHandoff] DB insert error:", err.message);
+        catch { }
+        if (!validUser) {
+            throw new Error("Could not resolve operator user for shift handoff signature.");
         }
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.pm_shift_handoffs (id, tenant_id, plant_id, shift_from, shift_to, handed_over_by, received_by, units_produced, scrap_units, notes, signature_status, created_at)
+      VALUES (
+        ${handoffId},
+        ${validTenant}::uuid,
+        ${validPlant}::uuid,
+        ${payload.shiftFrom || 'Shift A (Day)'},
+        ${payload.shiftTo || 'Shift B (Evening)'},
+        ${handedOverByName},
+        ${payload.receivedBy || 'Incoming Operator'},
+        0,
+        0,
+        ${payload.notes || 'No handoff notes provided'},
+        'SIGNED OFF',
+        NOW()
+      )
+    `);
+        await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+      INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
+      VALUES (
+        ${validTenant}::uuid,
+        ${validPlant}::uuid,
+        ${validUser}::uuid,
+        'SHIFT_HANDOFF',
+        ${handoffId},
+        'OPERATOR_SHIFT_HANDOVER_SIGNATURE',
+        ${payload.notes || 'Shift Handoff Signed Off'},
+        NOW()
+      )
+    `);
         return {
             id: handoffId,
             shiftFrom: payload.shiftFrom,
             shiftTo: payload.shiftTo,
-            handedOverBy: "Sarah Jenkins",
+            handedOverBy: handedOverByName,
             receivedBy: payload.receivedBy,
             notes: payload.notes,
             status: "SIGNED OFF",
             timestamp,
-            message: `Operator shift handoff signed and locked with PIN verification. Session transferred to ${payload.receivedBy}.`
+            message: `Shift handoff signed off by ${handedOverByName} and saved to PostgreSQL.`
         };
     }
     // ─── Operator Notifications ─────────────────────────────────────────────────
@@ -7315,14 +7580,19 @@ class DashboardsService {
         try {
             const stepNo = Number(payload.stepNumber || 1);
             const stepTitle = payload.stepName || `Step ${stepNo}`;
-            const batchIdent = payload.batchNumber || payload.batchId || "BAT-MEAT-2026-01";
+            const batchIdent = payload.batchNumber || payload.batchId;
+            if (!batchIdent) {
+                const err = new Error("No active batch linked to this order.");
+                err.statusCode = 400;
+                throw err;
+            }
             const progress = Math.min(100, Math.round((stepNo / 4) * 100));
             const status = stepNo >= 4 ? "Completed" : "In Process";
             await database_js_1.db.execute((0, drizzle_orm_1.sql) `
         UPDATE public.batches 
         SET current_step = ${stepNo}, progress_percent = ${progress}, status = ${status}, updated_at = NOW()
         WHERE batch_number = ${batchIdent} OR id::text = ${batchIdent}
-      `).catch((e) => console.warn("advanceProcessingRecipeStep batch update:", e.message));
+      `);
             return {
                 success: true,
                 batchNumber: batchIdent,
@@ -7332,7 +7602,7 @@ class DashboardsService {
                 progressPercent: progress,
                 parameters: payload.parameters || {},
                 completedAt: new Date().toISOString(),
-                message: `eBR Recipe Step ${stepNo} (${stepTitle}) marked as active in PostgreSQL batch ledger.`
+                message: `Batch Step ${stepNo} (${stepTitle}) updated in PostgreSQL.`
             };
         }
         catch (err) {
@@ -7384,34 +7654,33 @@ class DashboardsService {
     }
     async signoffCcp(tenantId, payload) {
         try {
-            const validTenant = (0, tenantContext_js_1.isValidUuid)(tenantId) ? tenantId : "0f63be8b-52aa-4e6b-ab83-1d5477328262";
-            const ccpCode = payload.ccpCode || "CCP-1 (Core Lethality ≥ 71.1°C)";
-            const actualVal = payload.actualValue || "71.8°C";
-            try {
-                const uRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-          SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid AND email LIKE '%operator%' LIMIT 1
-        `);
-                const uRows = uRes?.rows || (Array.isArray(uRes) ? uRes : []);
-                const userId = uRows[0]?.id;
-                const pRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT id FROM public.plants WHERE tenant_id = ${validTenant}::uuid LIMIT 1`);
-                const plantId = pRes?.rows?.[0]?.id;
-                if (userId && plantId) {
-                    await database_js_1.db.execute((0, drizzle_orm_1.sql) `
-            INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
-            VALUES (${validTenant}::uuid, ${plantId}::uuid, ${userId}::uuid, 'CCP_KILL_STEP', ${ccpCode}, 'CRITICAL_CONTROL_POINT_PASS', ${'Signed off CCP: ' + ccpCode + ' - Actual: ' + actualVal}, NOW())
-          `);
-                }
+            const { validTenant, validPlant } = await resolveValidTenantAndPlant(tenantId);
+            if (!payload?.digitalPin || String(payload.digitalPin).trim().length < 4) {
+                const err = new Error("Operator PIN (at least 4 characters) is required to sign off CCP.");
+                err.statusCode = 400;
+                throw err;
             }
-            catch (sigErr) {
-                console.warn("[signoffCcp] DB signature insert warning:", sigErr.message);
+            const ccpCode = payload.ccpCode || "CCP Safety Check";
+            const actualVal = payload.actualValue || "Verified";
+            const uRes = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+        SELECT id FROM public.users WHERE tenant_id = ${validTenant}::uuid AND email LIKE '%operator%' LIMIT 1
+      `);
+            const uRows = uRes?.rows || (Array.isArray(uRes) ? uRes : []);
+            const userId = uRows[0]?.id;
+            if (!userId) {
+                throw new Error("Could not resolve operator user for CCP digital signature.");
             }
+            await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+        INSERT INTO public.digital_signatures (tenant_id, plant_id, user_id, entity_type, entity_id, meaning, comments, signed_at)
+        VALUES (${validTenant}::uuid, ${validPlant}::uuid, ${userId}::uuid, 'CCP_KILL_STEP', ${ccpCode}, 'CRITICAL_CONTROL_POINT_PASS', ${'Signed off CCP: ' + ccpCode + ' - Actual: ' + actualVal}, NOW())
+      `);
             return {
                 success: true,
                 ccpCode,
                 actualValue: actualVal,
                 status: "PASS_VERIFIED",
                 operatorSignedOffAt: new Date().toISOString(),
-                message: `CCP Critical Lethality Step (${ccpCode}) verified & signed off with Digital Operator PIN verification.`
+                message: `Safety Check (${ccpCode}) verified & signed off in PostgreSQL.`
             };
         }
         catch (err) {

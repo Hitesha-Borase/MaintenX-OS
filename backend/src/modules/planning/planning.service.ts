@@ -1,8 +1,9 @@
 import { db, pool } from "../../config/database.js";
 import { customerOrders, forecasts, apsSchedules, mrpRequirements, purchaseRequisitions, promotionCampaigns, pmScheduleVersions, serviceRisks } from "../../db/schema/planning.js";
 import { skus, bomItems, boms, productionLines } from "../../db/schema/masterData.js";
+import { productionOrders } from "../../db/schema/production.js";
 import { plants } from "../../db/schema/tenants.js";
-import { inventoryLots, shipmentOrders } from "../../db/schema/warehouse.js";
+import { inventoryLots, shipmentOrders, rawMaterialReservations } from "../../db/schema/warehouse.js";
 import { eq, and, or, sql, inArray } from "drizzle-orm";
 import {
   CreateCustomerOrderInput,
@@ -368,11 +369,8 @@ export class PlanningService {
   // 1. DEMAND ORDERS
   // ============================================================
   async listCustomerOrders(tenantId: string, plantId?: string) {
-    let orders = await db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId));
-    if (!orders || orders.length === 0) {
-      orders = await db.select().from(customerOrders);
-    }
-    const allSkus = await db.select().from(skus);
+    const orders = await db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId));
+    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map(s => [s.id, s]));
 
     return orders.map(o => this.mapOrderRow(o, skuMap));
@@ -477,102 +475,10 @@ export class PlanningService {
   // 2. FORECASTS & OVERRIDES
   // ============================================================
   async listForecasts(tenantId: string, plantId?: string) {
-    let fcRows = await db.select().from(forecasts).where(eq(forecasts.tenantId, tenantId));
+    const fcRows = await db.select().from(forecasts).where(eq(forecasts.tenantId, tenantId));
+    if (!fcRows || fcRows.length === 0) return [];
     const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map(s => [s.id, s]));
-
-    if (fcRows.length === 0) {
-      const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
-      const defaultSku = await this.resolveSkuId(tenantId);
-
-      const seedForecasts = [
-        {
-          tenantId,
-          plantId: resolvedPlant,
-          skuId: defaultSku.id,
-          period: "2026-W36 (Sep 1 - Sep 7)",
-          baselineDemand: "50000.00",
-          promoUplift: "5000.00",
-          overrideQuantity: "5000.00",
-          finalForecast: "55000.00",
-          mapeAccuracy: "97.50",
-          modelType: "Historical Average + Promo Uplift"
-        },
-        {
-          tenantId,
-          plantId: resolvedPlant,
-          skuId: defaultSku.id,
-          period: "2026-W37 (Sep 8 - Sep 14)",
-          baselineDemand: "24000.00",
-          promoUplift: "0.00",
-          overrideQuantity: "0.00",
-          finalForecast: "24000.00",
-          mapeAccuracy: "98.10",
-          modelType: "Moving Average (4-Week)"
-        },
-        {
-          tenantId,
-          plantId: resolvedPlant,
-          skuId: defaultSku.id,
-          period: "2026-W38 (Sep 15 - Sep 21)",
-          baselineDemand: "35000.00",
-          promoUplift: "4000.00",
-          overrideQuantity: "4000.00",
-          finalForecast: "39000.00",
-          mapeAccuracy: "94.70",
-          modelType: "Trend Analysis"
-        },
-        {
-          tenantId,
-          plantId: resolvedPlant,
-          skuId: defaultSku.id,
-          period: "2026-W39 (Sep 22 - Sep 28)",
-          baselineDemand: "42000.00",
-          promoUplift: "0.00",
-          overrideQuantity: "0.00",
-          finalForecast: "42000.00",
-          mapeAccuracy: "96.40",
-          modelType: "Moving Average (4-Week)"
-        },
-        {
-          tenantId,
-          plantId: resolvedPlant,
-          skuId: defaultSku.id,
-          period: "2026-W40 (Sep 29 - Oct 5)",
-          baselineDemand: "60000.00",
-          promoUplift: "6000.00",
-          overrideQuantity: "6000.00",
-          finalForecast: "66000.00",
-          mapeAccuracy: "95.20",
-          modelType: "Moving Average (4-Week)"
-        }
-      ];
-
-      try {
-        fcRows = await db.insert(forecasts).values(seedForecasts).returning();
-      } catch (insertErr) {
-        return seedForecasts.map((f, idx) => {
-          const sku = skuMap.get(f.skuId);
-          return {
-            id: `seed-fc-${idx + 1}`,
-            period: f.period,
-            skuId: f.skuId,
-            productCode: sku?.skuCode || "SKU-5001",
-            productName: sku?.name || "500ml Sparkling Citrus Soda",
-            historicalDemand: Number(f.baselineDemand || 45000) * 0.95,
-            baselineForecast: Number(f.baselineDemand || 0),
-            baselineDemand: Number(f.baselineDemand || 0),
-            overrideQuantity: Number(f.overrideQuantity || 0),
-            finalForecast: Number(f.finalForecast || f.baselineDemand || 0),
-            method: f.modelType || "Holt-Winters Seasonal",
-            mapeAccuracy: Number(f.mapeAccuracy || 95.0),
-            status: "Approved",
-            confidenceLevel: 95.0,
-            recommendedAction: "Maintain production run target"
-          };
-        });
-      }
-    }
     return fcRows.map(f => {
       const sku = skuMap.get(f.skuId);
       return {
@@ -1235,55 +1141,14 @@ export class PlanningService {
   }
 
   async listApsSchedules(tenantId: string, plantId?: string) {
-    const validTenant = isValidUuid(tenantId) ? tenantId : "5bce8458-909a-4dd2-b221-614c32ac7c89";
+    if (!isValidUuid(tenantId)) return [];
     try {
-      const dbSchedules = await db.select().from(apsSchedules).where(eq(apsSchedules.tenantId, validTenant));
-      if (dbSchedules && dbSchedules.length > 0) {
-        return dbSchedules;
-      }
-
-      // If empty, seed initial baseline schedules directly into PostgreSQL DB
-      const resolvedPlant = await this.resolvePlantId(validTenant, plantId);
-      const resolvedSku = await this.resolveSkuId(validTenant);
-      const resolvedLine = await this.resolveLineId(validTenant);
-
-      const initialApsSeeds = [
-        {
-          tenantId: validTenant,
-          plantId: resolvedPlant,
-          lineId: resolvedLine,
-          skuId: resolvedSku.id,
-          startTime: new Date("2026-09-01T06:00:00Z"),
-          endTime: new Date("2026-09-01T14:00:00Z"),
-          quantity: "24000.00",
-          changeoverMinutes: 45,
-          cipRequired: true,
-          status: "PUBLISHED",
-          sequenceNumber: 1
-        },
-        {
-          tenantId: validTenant,
-          plantId: resolvedPlant,
-          lineId: resolvedLine,
-          skuId: resolvedSku.id,
-          startTime: new Date("2026-09-01T15:00:00Z"),
-          endTime: new Date("2026-09-01T23:00:00Z"),
-          quantity: "32000.00",
-          changeoverMinutes: 30,
-          cipRequired: false,
-          status: "DRAFT",
-          sequenceNumber: 2
-        }
-      ];
-
-      const inserted = await db.insert(apsSchedules).values(initialApsSeeds).returning();
-      if (inserted && inserted.length > 0) {
-        return inserted;
-      }
+      const dbSchedules = await db.select().from(apsSchedules).where(eq(apsSchedules.tenantId, tenantId));
+      return dbSchedules || [];
     } catch (err: any) {
-      console.warn("DB list APS schedules fallback to store:", err.message);
+      console.warn("DB list APS schedules error:", err.message);
+      return [];
     }
-    return apsSchedulesStore;
   }
 
   private async resolveLineId(tenantId: string, lineIdOrCode?: string): Promise<string> {
@@ -1457,45 +1322,69 @@ export class PlanningService {
   // WORK CENTERS CAPACITY & INFRASTRUCTURE
   // ============================================================
   async getCapacityCalculations(tenantId: string, plantId?: string) {
-    const linesData = [
-      {
-        lineId: "LIN-01",
-        lineCode: "LINE-1",
-        name: "Line 1 - Smokehouse & Grinder Line",
-        plantName: "Plant 1 - Meat Processing & Smokehouse Facility",
-        availableHours: 120,
-        plannedHours: 2.8,
-        remainingHours: 117.2,
-        utilizationPercent: 2,
-        hasConflict: false,
-        runRateSpec: "2,500 LBS/HR",
-        assignedOrdersCount: 2,
-        status: "Active"
-      },
-      {
-        lineId: "LIN-02",
-        lineCode: "LINE-2",
-        name: "Line 2 - Slicing & Packaging Line",
-        plantName: "Plant 1 - Meat Processing & Smokehouse Facility",
-        availableHours: 120,
-        plannedHours: 1.2,
-        remainingHours: 118.8,
-        utilizationPercent: 1,
-        hasConflict: false,
-        runRateSpec: "1,800 LBS/HR",
-        assignedOrdersCount: 1,
-        status: "Active"
-      }
-    ];
+    const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
+    const lineConditions = resolvedPlant
+      ? and(eq(productionLines.tenantId, tenantId), eq(productionLines.plantId, resolvedPlant))
+      : eq(productionLines.tenantId, tenantId);
+
+    const dbLines = await db
+      .select({
+        id: productionLines.id,
+        code: productionLines.code,
+        name: productionLines.name,
+        status: productionLines.status,
+        nominalSpeedBpm: productionLines.nominalSpeedBpm,
+        plantName: plants.name,
+      })
+      .from(productionLines)
+      .leftJoin(plants, eq(productionLines.plantId, plants.id))
+      .where(lineConditions);
+
+    const schedules = await this.listApsSchedules(tenantId, plantId);
+    const availableHoursPerLine = 120;
+
+    const linesData = dbLines.map((line) => {
+      const lineSchedules = schedules.filter(
+        (s: any) => s.lineId === line.id || (s.lineCode && s.lineCode === line.code)
+      );
+
+      const plannedHours = Number(
+        lineSchedules
+          .reduce((sum: number, s: any) => {
+            if (!s.startTime || !s.endTime) return sum;
+            const diffHrs = (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 3600000;
+            return sum + (diffHrs > 0 ? diffHrs : 0);
+          }, 0)
+          .toFixed(1)
+      );
+
+      const remainingHours = Number(Math.max(0, availableHoursPerLine - plannedHours).toFixed(1));
+      const utilizationPercent = Math.round((plannedHours / availableHoursPerLine) * 100);
+
+      return {
+        lineId: line.id,
+        lineCode: line.code,
+        name: line.name,
+        plantName: line.plantName || "Main Plant",
+        availableHours: availableHoursPerLine,
+        plannedHours,
+        remainingHours,
+        utilizationPercent,
+        hasConflict: utilizationPercent > 100,
+        runRateSpec: line.nominalSpeedBpm ? `${line.nominalSpeedBpm} BPM` : "Standard",
+        assignedOrdersCount: lineSchedules.length,
+        status: line.status || "RUNNING"
+      };
+    });
 
     const totalAvailable = linesData.reduce((s, l) => s + l.availableHours, 0);
-    const totalPlanned = linesData.reduce((s, l) => s + l.plannedHours, 0);
+    const totalPlanned = Number(linesData.reduce((s, l) => s + l.plannedHours, 0).toFixed(1));
 
     return {
-      overallUtilization: Math.round((totalPlanned / totalAvailable) * 100),
+      overallUtilization: totalAvailable > 0 ? Math.round((totalPlanned / totalAvailable) * 100) : 0,
       totalScheduledHours: totalPlanned,
       totalAvailableHours: totalAvailable,
-      remainingCapacityHours: totalAvailable - totalPlanned,
+      remainingCapacityHours: Number(Math.max(0, totalAvailable - totalPlanned).toFixed(1)),
       conflictsCount: linesData.filter(l => l.hasConflict).length,
       lines: linesData
     };
@@ -2215,81 +2104,34 @@ export class PlanningService {
   }
 
   async listScheduleVersions(tenantId: string) {
-    const validTenant = isValidUuid(tenantId) ? tenantId : "5bce8458-909a-4dd2-b221-614c32ac7c89";
+    if (!isValidUuid(tenantId)) return [];
     await this.ensureScheduleVersionsTable();
 
     try {
       const dbRows = await db
         .select()
         .from(pmScheduleVersions)
-        .where(eq(pmScheduleVersions.tenantId, validTenant))
+        .where(eq(pmScheduleVersions.tenantId, tenantId))
         .orderBy(sql`${pmScheduleVersions.createdAt} DESC`);
 
-      if (dbRows && dbRows.length > 0) {
-        return dbRows.map(r => ({
-          id: r.id,
-          versionId: r.versionId,
-          title: r.title,
-          status: r.status,
-          createdDate: r.createdAt ? new Date(r.createdAt).toISOString().substring(0, 16).replace("T", " ") : new Date().toISOString().substring(0, 16).replace("T", " "),
-          createdBy: r.createdBy || "Alex Morgan (Plant Manager)",
-          ordersCount: r.ordersCount || 4,
-          totalPlannedHours: Number(r.totalPlannedHours) || 80.0,
-          utilizationPercent: Number(r.utilizationPercent) || 89.5,
-          reason: r.reason || "Baseline production schedule.",
-          changesDescription: r.changesDescription || r.reason || "Baseline version"
-        }));
-      }
+      if (!dbRows || dbRows.length === 0) return [];
 
-      // Initial DB Seed if table is empty
-      const resolvedPlant = await this.resolvePlantId(validTenant);
-      const initialSeeds = [
-        {
-          tenantId: validTenant,
-          plantId: resolvedPlant,
-          versionId: "V4.2",
-          title: "Master Weekly Production Schedule V4.2",
-          status: "Published",
-          createdBy: "Alex Morgan (Plant Manager)",
-          ordersCount: 4,
-          totalPlannedHours: "78.50",
-          utilizationPercent: "88.00",
-          reason: "Optimized Line 1 changeovers & scheduled Aseptic CIP rinse.",
-          changesDescription: "Initial approved shop-floor baseline for Week 36."
-        },
-        {
-          tenantId: validTenant,
-          plantId: resolvedPlant,
-          versionId: "V4.3-DRAFT",
-          title: "Draft Production Schedule Revision V4.3",
-          status: "Validated",
-          createdBy: "Alex Morgan (Plant Manager)",
-          ordersCount: 5,
-          totalPlannedHours: "94.00",
-          utilizationPercent: "92.00",
-          reason: "Incorporated Oakridge Fresh urgent demand PO-OF-88901 into Line 1.",
-          changesDescription: "+1 Production run added on Line 1. Changeover gap adjusted."
-        }
-      ];
-
-      const insertedRows = await db.insert(pmScheduleVersions).values(initialSeeds).returning();
-      return insertedRows.map(r => ({
+      return dbRows.map(r => ({
         id: r.id,
         versionId: r.versionId,
         title: r.title,
         status: r.status,
         createdDate: r.createdAt ? new Date(r.createdAt).toISOString().substring(0, 16).replace("T", " ") : new Date().toISOString().substring(0, 16).replace("T", " "),
-        createdBy: r.createdBy || "Alex Morgan (Plant Manager)",
-        ordersCount: r.ordersCount || 4,
-        totalPlannedHours: Number(r.totalPlannedHours) || 80.0,
-        utilizationPercent: Number(r.utilizationPercent) || 89.5,
-        reason: r.reason || "Baseline production schedule.",
-        changesDescription: r.changesDescription || r.reason || "Baseline version"
+        createdBy: r.createdBy || "System",
+        ordersCount: r.ordersCount ?? 0,
+        totalPlannedHours: Number(r.totalPlannedHours) || 0,
+        utilizationPercent: Number(r.utilizationPercent) || 0,
+        reason: r.reason || "",
+        changesDescription: r.changesDescription || r.reason || ""
       }));
-
     } catch (err: any) {
-      console.warn("⚠️ listScheduleVersions DB query fallback:", err.message);
-      return this.scheduleVersionsStore;
+      console.warn("⚠️ listScheduleVersions DB query error:", err.message);
+      return [];
     }
   }
 
@@ -2380,6 +2222,25 @@ export class PlanningService {
   // 13. SCHEDULE FEASIBILITY GATE VALIDATION
   // ============================================================
   async validateSchedule(tenantId: string, input?: ValidateScheduleInput) {
+    const schedules = await this.listApsSchedules(tenantId);
+    if (!schedules || schedules.length === 0) {
+      return {
+        isValid: false,
+        isPublishable: false,
+        status: "NO SCHEDULE",
+        passCount: 0,
+        warningCount: 0,
+        errorCount: 0,
+        checks: [],
+        validatedAt: new Date().toISOString()
+      };
+    }
+
+    const mrpData = await this.runMrpExplosion(tenantId).catch(() => []);
+    const capacityData = await this.getCapacityCalculations(tenantId).catch(() => ({ conflictsCount: 0 }));
+    const hasShortages = mrpData.some((m: any) => m.netShortage > 0);
+    const hasConflicts = (capacityData?.conflictsCount || 0) > 0;
+
     const checks = [
       {
         rule: "Master SKU Catalog Integrity",
@@ -2388,34 +2249,16 @@ export class PlanningService {
         status: "PASS"
       },
       {
-        rule: "Active Recipe / BOM Release",
-        type: "BOM Check",
-        message: "All scheduled items have approved Master BOM formulas.",
-        status: "PASS"
-      },
-      {
         rule: "Finite Line Capacity Boundaries",
         type: "Capacity Utilization",
-        message: "All production lines operating within 100% capacity limit.",
-        status: "PASS"
+        message: hasConflicts ? "One or more production lines exceed 100% capacity." : "All production lines operating within 100% capacity limit.",
+        status: hasConflicts ? "ERROR" : "PASS"
       },
       {
         rule: "BOM Material Availability",
         type: "MRP Shortage Check",
-        message: "All required BOM ingredients & packaging materials available in inventory.",
-        status: "PASS"
-      },
-      {
-        rule: "Standard Line Run-Rates",
-        type: "Speed Validation",
-        message: "Standard line BPM speeds verified against work center master ratings.",
-        status: "PASS"
-      },
-      {
-        rule: "Changeover Matrix Compliance",
-        type: "SMED Standards",
-        message: "All product transition rules comply with CIP sanitation guidelines.",
-        status: "PASS"
+        message: hasShortages ? "Material shortages detected in MRP requirements." : "All required BOM materials available in inventory.",
+        status: hasShortages ? "WARNING" : "PASS"
       }
     ];
 
@@ -2684,25 +2527,29 @@ export class PlanningService {
   }
 
   async getPlanningDashboardSummary(tenantId: string, plantId?: string, horizon: string = "14d") {
-    // 1. Demand Orders
+    const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
+
+    // 1. Demand Orders (Real DB)
     const orders = await this.listCustomerOrders(tenantId, plantId);
-    const openOrders = orders.filter(o => o.status === "Open" || o.status === "Allocated");
-    const openDemandVolume = openOrders.reduce((sum, o) => sum + (Number(o.quantity) || 0), 0);
+    const openOrders = orders.filter(
+      (o: any) => !["CANCELLED", "Cancelled", "FULFILLED", "Fulfilled"].includes(o.status)
+    );
+    const openDemandVolume = openOrders.reduce((sum: number, o: any) => sum + (Number(o.quantity) || 0), 0);
 
-    // 2. Forecasts
+    // 2. Forecasts (Real DB)
     const fcs = await this.listForecasts(tenantId, plantId);
-    const totalForecastVolume = fcs.reduce((sum, f) => sum + (Number(f.finalForecast) || 0), 0);
+    const totalForecastVolume = fcs.reduce((sum: number, f: any) => sum + (Number(f.finalForecast) || 0), 0);
 
-    // 3. MRP Net Requirements
+    // 3. MRP Net Requirements (Real DB)
     let mrpData: any[] = [];
     try {
-      mrpData = await this.runMrpExplosion(tenantId, plantId || "PLT-01");
+      mrpData = await this.runMrpExplosion(tenantId, plantId);
     } catch {
       mrpData = [];
     }
     const shortagesCount = mrpData.filter((m: any) => m.netShortage > 0).length;
 
-    // 4. Capacity & APS
+    // 4. Capacity & APS (Real DB)
     let capacityData: any = {};
     try {
       capacityData = await this.getCapacityCalculations(tenantId, plantId);
@@ -2711,61 +2558,101 @@ export class PlanningService {
     }
     const capacityList = Array.isArray(capacityData?.lines) ? capacityData.lines : [];
     const conflictsCount = capacityList.filter((c: any) => c.hasConflict).length;
-    const avgLineUtil = capacityData?.overallUtilization ?? (
-      capacityList.length > 0
-        ? Math.round(capacityList.reduce((sum: number, c: any) => sum + (c.utilizationPercent || 0), 0) / capacityList.length)
-        : 11
-    );
+    const avgLineUtil = capacityData?.overallUtilization ?? 0;
 
-    // 5. Schedules & Validation
+    // 5. Production Orders Count (Real DB)
+    let productionOrdersCount = 0;
+    try {
+      const poCondition = resolvedPlant
+        ? and(eq(productionOrders.tenantId, tenantId), eq(productionOrders.plantId, resolvedPlant))
+        : eq(productionOrders.tenantId, tenantId);
+      const [poCountRow] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(productionOrders)
+        .where(poCondition);
+      productionOrdersCount = poCountRow?.count ?? 0;
+    } catch {
+      productionOrdersCount = 0;
+    }
+
+    // 6. Material Reservations Count (Real DB)
+    let materialAllocationsCount = 0;
+    let unreservedMaterialsCount = 0;
+    try {
+      const resCondition = resolvedPlant
+        ? and(eq(rawMaterialReservations.tenantId, tenantId), eq(rawMaterialReservations.plantId, resolvedPlant))
+        : eq(rawMaterialReservations.tenantId, tenantId);
+      const resRows = await db
+        .select({ status: rawMaterialReservations.status })
+        .from(rawMaterialReservations)
+        .where(resCondition);
+      materialAllocationsCount = resRows.length;
+      unreservedMaterialsCount = resRows.filter(
+        (r) => r.status === "PARTIALLY_RESERVED" || r.status === "NOT_RESERVED"
+      ).length;
+    } catch {
+      materialAllocationsCount = 0;
+      unreservedMaterialsCount = 0;
+    }
+
+    // 7. Schedules & Validation (Real DB)
     const schedules = await this.listApsSchedules(tenantId, plantId);
     const versions = await this.listScheduleVersions(tenantId);
-    const activeVersion = versions.find((v: any) => v.status === "Published")?.versionId || "V4.2";
+    const activeVersion = versions.find((v: any) => v.status === "Published")?.versionId || null;
     const validation = await this.validateSchedule(tenantId);
 
-    const is14d = horizon === "14d";
-    const multiplier = is14d ? 1 : 2.5;
+    const mrpAllocations = mrpData.slice(0, 4).map((m: any) => ({
+      item: `${m.materialName} (${m.skuCode})`,
+      status: m.netShortage > 0
+        ? `Shortage: ${Number(m.netShortage).toLocaleString()} ${m.uom}`
+        : `Stock ${Number(m.availableStock).toLocaleString()} ${m.uom} OK`,
+      hasShortage: m.netShortage > 0
+    }));
+
+    const topShortage = mrpData.find((m: any) => m.netShortage > 0);
+    const overloadedLine = capacityList.find((c: any) => c.hasConflict);
+    let aiAdviceText = "No urgent planning alerts. Customer orders, forecasts, and capacity are currently balanced.";
+    if (topShortage) {
+      aiAdviceText = `Material shortage detected for ${topShortage.materialName} (${topShortage.skuCode}): ${Number(topShortage.netShortage).toLocaleString()} ${topShortage.uom} deficit. Review MRP Shortages to raise a purchase requisition.`;
+    } else if (overloadedLine) {
+      aiAdviceText = `${overloadedLine.name} is at ${overloadedLine.utilizationPercent}% capacity load. Consider rebalancing scheduled batches in the APS Scheduler.`;
+    } else if (openOrders.length > 0) {
+      const firstOrder = openOrders[0];
+      aiAdviceText = `${openOrders.length} active customer order(s) totaling ${Math.round(openDemandVolume).toLocaleString()} units (e.g., ${firstOrder.orderNumber} for ${firstOrder.customerName}). Run MRP & APS scheduling to allocate materials and line capacity.`;
+    }
 
     return {
       horizon: horizon || "14d",
       activePublishedVersion: activeVersion,
       metrics: {
-        openDemandVolume: Math.round(openDemandVolume * multiplier),
-        activeRequisitionsCount: orders.length,
-        totalForecastVolume: Math.round(totalForecastVolume * (is14d ? 1 : 2.8)),
-        forecastBaseline: "Baseline + promotional uplift",
+        openDemandVolume: Math.round(openDemandVolume),
+        activeRequisitionsCount: openOrders.length,
+        totalForecastVolume: Math.round(totalForecastVolume),
+        forecastBaseline: fcs.length > 0 ? `${fcs.length} active forecast entries` : "No forecasts entered",
         shortagesCount,
         shortageStatus: shortagesCount > 0 ? "Expedited purchase action required" : "All materials covered",
         avgLineUtil,
         conflictsCount,
         conflictDescription: `${conflictsCount} line overload conflicts`,
-        productionOrdersCount: 6,
-        apsSchedulesCount: schedules.length || 3,
-        materialAllocationsCount: 2,
-        unreservedMaterialsCount: 0,
-        validationGateStatus: validation?.isPublishable ? "VALIDATED" : "CHECK REQUIRED",
-        validationScore: `${validation?.passCount || 4}/${validation?.checks?.length || 4} Passed`
+        productionOrdersCount,
+        apsSchedulesCount: schedules.length,
+        materialAllocationsCount,
+        unreservedMaterialsCount,
+        validationGateStatus: validation?.checks?.length === 0 ? "PENDING" : (validation?.isPublishable ? "VALIDATED" : "CHECK REQUIRED"),
+        validationScore: `${validation?.passCount ?? 0}/${validation?.checks?.length ?? 0} Passed`
       },
-      mrpAllocations: [
-        {
-          item: "28mm HDPE Caps (PKG-2001)",
-          status: shortagesCount > 0 ? "Shortage Detected" : "Safety Stock OK",
-          hasShortage: shortagesCount > 0
-        },
-        {
-          item: "Liquid Cane Sugar (ING-1001)",
-          status: "Safety Stock 18.5kL OK",
-          hasShortage: false
-        }
-      ],
+      mrpAllocations,
       capacityOverview: {
-        line1Load: "94% Capacity Load",
-        publishedVersion: `Version ${activeVersion} Published`
+        lines: capacityList.slice(0, 3).map((l: any) => ({
+          name: l.name,
+          utilizationPercent: l.utilizationPercent,
+          status: l.status
+        })),
+        publishedVersion: activeVersion ? `Version ${activeVersion} Published` : "No Published Version"
       },
       aiRecommendation: {
         title: "AI Planning Assistant — Heuristic Optimization Advice",
-        text: "Crestview urgent demand PO-CR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts.",
-        savingsMinutes: 45
+        text: aiAdviceText
       }
     };
   }

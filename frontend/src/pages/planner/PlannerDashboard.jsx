@@ -36,15 +36,14 @@ export function PlannerDashboard() {
   const productionContext = useProduction();
   const masterDataContext = useMasterData();
 
-  const [horizon, setHorizon] = useState("14d");
   const [loading, setLoading] = useState(false);
   const [apiData, setApiData] = useState(null);
 
   // Live Backend Data Fetching
-  const fetchDashboardData = async (selectedHorizon = horizon) => {
+  const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      const res = await planningService.getDashboardSummary({ horizon: selectedHorizon });
+      const res = await planningService.getDashboardSummary();
       if (res && res.metrics) {
         setApiData(res);
       }
@@ -56,8 +55,8 @@ export function PlannerDashboard() {
   };
 
   useEffect(() => {
-    fetchDashboardData(horizon);
-  }, [horizon]);
+    fetchDashboardData();
+  }, []);
 
   // Context Fallbacks if API data is loading or initializing
   const demandOrders = planningContext?.demandOrders || [];
@@ -70,36 +69,45 @@ export function PlannerDashboard() {
   const validateActiveSchedule = planningContext?.validateActiveSchedule || { isPublishable: true, passCount: 4, checks: [1, 2, 3, 4] };
   const productionOrders = productionContext?.productionOrders || [];
 
-  // Computed / API Values
+  // Computed / API Values (Strictly real backend/context data, zero hardcoded mock numbers)
   const openDemandVolume = apiData?.metrics?.openDemandVolume ?? (
     demandOrders
-      .filter((d) => d.status === "Open" || d.status === "Allocated")
-      .reduce((sum, d) => sum + (Number(d.quantity) || 0), 0) * (horizon === "14d" ? 1 : 2.5)
+      .filter((d) => !["CANCELLED", "Cancelled", "FULFILLED", "Fulfilled"].includes(d.status))
+      .reduce((sum, d) => sum + (Number(d.quantity) || 0), 0)
   );
 
-  const activeRequisitionsCount = apiData?.metrics?.activeRequisitionsCount ?? (demandOrders.length || 5);
+  const activeRequisitionsCount = apiData?.metrics?.activeRequisitionsCount ?? demandOrders.length;
 
   const totalForecastVolume = apiData?.metrics?.totalForecastVolume ?? (
-    forecasts.reduce((sum, f) => sum + (Number(f.finalForecast) || 0), 0) * (horizon === "14d" ? 1 : 2.8) || (horizon === "14d" ? 118000 : 330400)
+    forecasts.reduce((sum, f) => sum + (Number(f.finalForecast) || 0), 0)
+  );
+
+  const forecastDescription = apiData?.metrics?.forecastBaseline ?? (
+    forecasts.length > 0 ? `${forecasts.length} active forecast entries` : "No forecasts entered"
   );
 
   const shortagesCount = apiData?.metrics?.shortagesCount ?? mrpCalculations.filter((m) => m.shortage > 0).length;
   const conflictsCount = apiData?.metrics?.conflictsCount ?? capacityCalculations.filter((c) => c.hasConflict).length;
-  
+
   const avgLineUtil = apiData?.metrics?.avgLineUtil ?? (
-    capacityCalculations.length > 0 
+    capacityCalculations.length > 0
       ? Math.round(capacityCalculations.reduce((sum, c) => sum + (c.utilizationPercent || 0), 0) / capacityCalculations.length)
-      : 11
+      : 0
   );
 
-  const prodOrdersCount = apiData?.metrics?.productionOrdersCount ?? (productionOrders.length || 6);
-  const schedulesCount = apiData?.metrics?.apsSchedulesCount ?? (schedules.length || 3);
-  const materialAllocationsCount = apiData?.metrics?.materialAllocationsCount ?? (materialReservations.length || 2);
+  const prodOrdersCount = apiData?.metrics?.productionOrdersCount ?? productionOrders.length;
+  const schedulesCount = apiData?.metrics?.apsSchedulesCount ?? schedules.length;
+  const materialAllocationsCount = apiData?.metrics?.materialAllocationsCount ?? materialReservations.length;
   const unreservedMaterialsCount = apiData?.metrics?.unreservedMaterialsCount ?? materialReservations.filter((r) => r.status === "Partially Reserved" || r.status === "Unreserved").length;
 
-  const activePublishedVer = apiData?.activePublishedVersion || scheduleVersions.find((v) => v.status === "Published")?.versionId || "V4.2";
-  const validationStatus = apiData?.metrics?.validationGateStatus || (validateActiveSchedule?.isPublishable ? "VALIDATED" : "CHECK REQUIRED");
-  const validationScore = apiData?.metrics?.validationScore || `${validateActiveSchedule?.passCount || 4}/${validateActiveSchedule?.checks?.length || 4} Passed`;
+  const activePublishedVer = apiData?.activePublishedVersion ?? scheduleVersions.find((v) => v.status === "Published")?.versionId ?? null;
+  const validationStatus = apiData?.metrics?.validationGateStatus ?? (validateActiveSchedule?.isPublishable ? "VALIDATED" : "CHECK REQUIRED");
+  const validationScore = apiData?.metrics?.validationScore ?? `${validateActiveSchedule?.passCount ?? 0}/${validateActiveSchedule?.checks?.length ?? 0} Passed`;
+
+  const mrpAllocations = Array.isArray(apiData?.mrpAllocations) ? apiData.mrpAllocations : [];
+  const capacityLines = Array.isArray(apiData?.capacityOverview?.lines) ? apiData.capacityOverview.lines : [];
+  const publishedVersionLabel = apiData?.capacityOverview?.publishedVersion ?? (activePublishedVer ? `Version ${activePublishedVer} Published` : "No Published Version");
+  const aiAdviceText = apiData?.aiRecommendation?.text || "No urgent planning alerts. Enter customer orders, forecasts, or MRP runs to generate live recommendations.";
 
   const handleApplyAiAdvice = async () => {
     try {
@@ -129,58 +137,18 @@ export function PlannerDashboard() {
               borderRadius: "6px",
               border: "1px solid rgba(200, 149, 71, 0.35)"
             }}>
-              MASTER SCHEDULE {activePublishedVer} ACTIVE
+              MASTER SCHEDULE {activePublishedVer ? `${activePublishedVer} ACTIVE` : "DRAFT MODE"}
             </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Live enterprise demand, MRP BOM explosion, finite capacity scheduling, and AI heuristic advisory.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", gap: "4px", backgroundColor: "#FAF8F5", padding: "4px", borderRadius: "10px", border: "1px solid #E8DDCF" }}>
-            <button
-              onClick={() => setHorizon("14d")}
-              style={{
-                padding: "8px 16px",
-                borderRadius: "8px",
-                fontSize: "13px",
-                fontWeight: 700,
-                backgroundColor: horizon === "14d" ? "linear-gradient(135deg, #E2B670 0%, #C89547 50%, #B27E33 100%)" : "transparent",
-                background: horizon === "14d" ? "linear-gradient(135deg, #E2B670 0%, #C89547 50%, #B27E33 100%)" : "transparent",
-                color: horizon === "14d" ? "#261603" : "var(--text-secondary)",
-                border: "none",
-                cursor: "pointer",
-                transition: "all 0.2s"
-              }}
-            >
-              14-Day Detailed Run Horizon
-            </button>
-            <button
-              onClick={() => setHorizon("90d")}
-              style={{
-                padding: "8px 16px",
-                borderRadius: "8px",
-                fontSize: "13px",
-                fontWeight: 700,
-                backgroundColor: horizon === "90d" ? "linear-gradient(135deg, #E2B670 0%, #C89547 50%, #B27E33 100%)" : "transparent",
-                background: horizon === "90d" ? "linear-gradient(135deg, #E2B670 0%, #C89547 50%, #B27E33 100%)" : "transparent",
-                color: horizon === "90d" ? "#261603" : "var(--text-secondary)",
-                border: "none",
-                cursor: "pointer",
-                transition: "all 0.2s"
-              }}
-            >
-              90-Day S&OP Projection
-            </button>
-          </div>
-
           <Button 
             variant="outline" 
             size="sm" 
             icon={RefreshCw} 
             onClick={() => {
-              fetchDashboardData(horizon);
+              fetchDashboardData();
               addToast("Planning Command Center refreshed from live backend API", "success");
             }} 
             loading={loading}
@@ -203,9 +171,9 @@ export function PlannerDashboard() {
       >
         <div onClick={() => navigate("/planner/demand/customer-orders")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="FIRM CUSTOMER DEMAND"
+            title="CUSTOMER ORDERS"
             value={`${Math.round(openDemandVolume).toLocaleString()} Units`}
-            description={`${activeRequisitionsCount} active customer requisitions`}
+            description={`${activeRequisitionsCount} active orders`}
             icon={ShoppingBag}
             colorVariant="cyan"
           />
@@ -213,9 +181,9 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/forecast/overrides")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="STATISTICAL FORECAST"
+            title="DEMAND FORECAST"
             value={`${Math.round(totalForecastVolume).toLocaleString()} Units`}
-            description="Baseline + promotional uplift"
+            description={forecastDescription}
             icon={LineChart}
             colorVariant="emerald"
           />
@@ -223,9 +191,9 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/mrp/shortages")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="BOM MATERIAL SHORTAGES"
-            value={`${shortagesCount} SKU Alerts`}
-            description={shortagesCount > 0 ? "Expedited purchase action required" : "All materials covered"}
+            title="MATERIAL SHORTAGES"
+            value={`${shortagesCount} Low Items`}
+            description={shortagesCount > 0 ? "Purchase order needed" : "All materials in stock"}
             icon={AlertTriangle}
             colorVariant={shortagesCount > 0 ? "rose" : "emerald"}
           />
@@ -233,9 +201,9 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/aps/capacity")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="WORK CENTER CAPACITY LOAD"
-            value={`${avgLineUtil}% Load`}
-            description={`${conflictsCount} line overload conflicts`}
+            title="LINE CAPACITY USED"
+            value={`${avgLineUtil}% Used`}
+            description={`${conflictsCount} overloaded lines`}
             icon={CalendarRange}
             colorVariant={conflictsCount > 0 ? "rose" : "amber"}
           />
@@ -264,7 +232,7 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/aps/scheduler")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="APS FINITE SCHEDULES"
+            title="PRODUCTION SCHEDULE"
             value={schedulesCount.toString()}
             unit="Scheduled Batches"
             icon={Clock}
@@ -274,7 +242,7 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/material-reservation")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="MATERIAL ALLOCATIONS"
+            title="RESERVED MATERIALS"
             value={materialAllocationsCount.toString()}
             unit={`${unreservedMaterialsCount} Partial Holds`}
             icon={Boxes}
@@ -284,7 +252,7 @@ export function PlannerDashboard() {
 
         <div onClick={() => navigate("/planner/aps/validation")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="SCHEDULE GATE STATUS"
+            title="SCHEDULE READINESS"
             value={validationStatus}
             unit={validationScore}
             icon={CheckCircle2}
@@ -301,32 +269,28 @@ export function PlannerDashboard() {
             <Layers size={20} color="#8B6914" strokeWidth={2} /> MRP Net Material Allocation
           </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "13px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px" }}>
-              <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>28mm HDPE Caps (PKG-2001):</span>
-              <span style={{
-                fontSize: "11px",
-                fontWeight: 700,
-                padding: "2px 8px",
-                borderRadius: "6px",
-                background: shortagesCount > 0 ? "rgba(220, 38, 38, 0.12)" : "rgba(200, 149, 71, 0.15)",
-                color: shortagesCount > 0 ? "#DC2626" : "#8B6914"
-              }}>
-                {shortagesCount > 0 ? "Shortage Detected" : "Safety Stock OK"}
-              </span>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px" }}>
-              <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>Liquid Cane Sugar (ING-1001):</span>
-              <span style={{
-                fontSize: "11px",
-                fontWeight: 700,
-                padding: "2px 8px",
-                borderRadius: "6px",
-                background: "rgba(200, 149, 71, 0.15)",
-                color: "#8B6914"
-              }}>
-                Safety Stock 18.5kL OK
-              </span>
-            </div>
+            {mrpAllocations.length > 0 ? (
+              mrpAllocations.map((item, idx) => (
+                <div key={idx} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px", gap: "8px", alignItems: "center" }}>
+                  <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>{item.item}:</span>
+                  <span style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    padding: "2px 8px",
+                    borderRadius: "6px",
+                    background: item.hasShortage ? "rgba(220, 38, 38, 0.12)" : "rgba(200, 149, 71, 0.15)",
+                    color: item.hasShortage ? "#DC2626" : "#8B6914",
+                    whiteSpace: "nowrap"
+                  }}>
+                    {item.status}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: "13px", padding: "8px 0" }}>
+                No MRP material requirements calculated yet.
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", marginTop: "auto", gap: "8px", flexWrap: "wrap", paddingTop: "8px" }}>
             <Button variant="secondary" onClick={() => navigate("/planner/mrp/shortages")} style={{ flex: 1, fontSize: "12px" }}>
@@ -341,13 +305,23 @@ export function PlannerDashboard() {
         {/* Capacity & APS Scheduling Card */}
         <Card style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px", borderRadius: "16px", background: "white", border: "1px solid #E8DDCF" }}>
           <h3 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-            <CalendarRange size={20} color="#8B6914" strokeWidth={2} /> Capacity & APS Scheduling
+            <CalendarRange size={20} color="#8B6914" strokeWidth={2} /> Line Capacity & Scheduling
           </h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "12px", fontSize: "13px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px" }}>
-              <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>Bottling Line 1 Scheduled Load:</span>
-              <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>94% Capacity Load</span>
-            </div>
+            {capacityLines.length > 0 ? (
+              capacityLines.map((line, idx) => (
+                <div key={idx} style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px", gap: "8px" }}>
+                  <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>{line.name}:</span>
+                  <span style={{ fontWeight: 700, color: line.utilizationPercent > 100 ? "#DC2626" : "var(--text-primary)", whiteSpace: "nowrap" }}>
+                    {line.utilizationPercent}% Capacity Load
+                  </span>
+                </div>
+              ))
+            ) : (
+              <div style={{ color: "var(--text-muted)", fontSize: "13px", padding: "8px 0" }}>
+                No production lines configured yet.
+              </div>
+            )}
             <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #E8DDCF", paddingBottom: "10px" }}>
               <span style={{ color: "var(--text-secondary)", fontWeight: 500 }}>Active Shop Floor Version:</span>
               <span style={{
@@ -358,7 +332,7 @@ export function PlannerDashboard() {
                 background: "rgba(200, 149, 71, 0.15)",
                 color: "#8B6914"
               }}>
-                Version {activePublishedVer} Published
+                {publishedVersionLabel}
               </span>
             </div>
           </div>
@@ -394,7 +368,7 @@ export function PlannerDashboard() {
             </h3>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "8px", lineHeight: "1.5" }}>
-            "Crestview urgent demand PO-CR-99321 requires 24,000 bottles of 1L Tonic Water on Line 1. Recommend sequencing directly after 500ml Citrus Soda to merge sanitation CIP-04 washouts."
+            {aiAdviceText}
           </p>
         </div>
 

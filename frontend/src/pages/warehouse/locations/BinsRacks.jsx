@@ -144,14 +144,6 @@ export function BinsRacks() {
       {/* Header & Quick Action */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-            <span style={{ fontSize: "11px", fontWeight: 800, color: "#B27E33", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-              Warehouse • Slotting & Location Management
-            </span>
-            <span style={{ fontSize: "11px", fontWeight: 750, color: "#059669", background: "rgba(5, 150, 105, 0.1)", padding: "2px 8px", borderRadius: "12px" }}>
-              PostgreSQL Connected
-            </span>
-          </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
             Bins & Storage Racks Put-Away
           </h1>
@@ -211,7 +203,6 @@ export function BinsRacks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalSlots}</div>
-          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>{emptySlotsCount} Bins Available</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -222,7 +213,6 @@ export function BinsRacks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{globalOccupancy}</div>
-          <div style={{ fontSize: "11px", color: "#059669", fontWeight: 700, marginTop: "4px" }}>Active Warehouse Capacity</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -233,7 +223,6 @@ export function BinsRacks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{stagedLots.length} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Lots Staged</span></div>
-          <div style={{ fontSize: "11px", color: "#d97706", fontWeight: 700, marginTop: "4px" }}>Awaiting Forklift Rack Stacking</div>
         </div>
 
         <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
@@ -244,7 +233,6 @@ export function BinsRacks() {
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{coldTempSla}</div>
-          <div style={{ fontSize: "11px", color: "#0284c7", fontWeight: 700, marginTop: "4px" }}>Target ≤ 4.0°C (Meat & Poultry)</div>
         </div>
       </div>
 

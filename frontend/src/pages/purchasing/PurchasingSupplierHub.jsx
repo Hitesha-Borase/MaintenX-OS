@@ -891,28 +891,28 @@ export function PurchasingSupplierHub() {
           {/* Purchasing Specific KPI Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", width: "100%" }}>
             <StatCard
-              title="Active Procurement Spend"
+              title="Total Order Value"
               value={`$${totalPoSpend.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
               unit="CAD/USD"
               icon={DollarSign}
               colorVariant="emerald"
             />
             <StatCard
-              title="Inbound Shipments In Flight"
+              title="Incoming Shipments"
               value={purchaseOrders.filter((p) => p.status.includes("Transit") || p.status.includes("Submitted")).length.toString()}
-              unit="En Route"
+              unit="On the Way"
               icon={Truck}
               colorVariant="blue"
             />
             <StatCard
-              title="Expedited / Priority Freight"
+              title="Urgent Orders"
               value={purchaseOrders.filter((p) => p.priority === "Emergency" || p.priority === "Expedited").length.toString()}
-              unit="Emergency"
+              unit="Priority"
               icon={AlertTriangle}
               colorVariant="rose"
             />
             <StatCard
-              title="Received & Staged"
+              title="Orders Received"
               value={purchaseOrders.filter((p) => p.status === "Received").length.toString()}
               unit="Completed"
               icon={CheckCircle2}

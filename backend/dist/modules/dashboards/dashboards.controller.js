@@ -330,7 +330,10 @@ class DashboardsController {
     }
     async acknowledgeWorkInstructions(request, reply) {
         const body = request.body || {};
-        const data = await dashboards_service_js_1.dashboardsService.acknowledgeWorkInstructions(request.user.tenantId, body);
+        const data = await dashboards_service_js_1.dashboardsService.acknowledgeWorkInstructions(request.user.tenantId, {
+            ...body,
+            userId: request.user.userId,
+        });
         return reply.send((0, responseFormatter_js_1.formatSuccess)(data, data.message));
     }
     // ─── Operator Production Entry ─────────────────────────────────────────────
@@ -446,7 +449,10 @@ class DashboardsController {
     async submitShiftHandoff(request, reply) {
         const body = request.body || {};
         const tenantId = request.user?.tenantId || request.user?.tenant_id || "";
-        const data = await dashboards_service_js_1.dashboardsService.submitShiftHandoff(tenantId, body);
+        const data = await dashboards_service_js_1.dashboardsService.submitShiftHandoff(tenantId, {
+            ...body,
+            userId: request.user?.userId,
+        });
         return reply.code(201).send((0, responseFormatter_js_1.formatSuccess)(data, data.message));
     }
     // ─── Operator Notifications ─────────────────────────────────────────────────

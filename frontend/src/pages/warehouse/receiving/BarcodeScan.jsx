@@ -33,6 +33,7 @@ import {
   Flame,
   X
 } from "lucide-react";
+import { Html5Qrcode } from "html5-qrcode";
 import { Card } from "../../../components/common/Card";
 import { Button } from "../../../components/common/Button";
 import { Badge } from "../../../components/common/Badge";
@@ -48,7 +49,8 @@ export function BarcodeScan() {
 
   // Scanner State
   const [scanning, setScanning] = useState(false);
-  const [cameraActive, setCameraActive] = useState(true);
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState(null);
   const [torchOn, setTorchOn] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [continuousMode, setContinuousMode] = useState(false);
@@ -59,6 +61,81 @@ export function BarcodeScan() {
   const [symbologyFilter, setSymbologyFilter] = useState("ALL");
 
   const inputRef = useRef(null);
+  const scannerRef = useRef(null);
+  const lastScannedRef = useRef("");
+
+  const stopCamera = async () => {
+    const instance = scannerRef.current;
+    scannerRef.current = null;
+    if (instance) {
+      try {
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        await instance.clear();
+      } catch (err) {
+        console.warn("[BarcodeScan] Error stopping camera:", err?.message || err);
+      }
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (!cameraActive) return;
+
+    let cancelled = false;
+    const startScanner = async () => {
+      setCameraError(null);
+      try {
+        const html5QrCode = new Html5Qrcode("wms-qr-reader");
+        scannerRef.current = html5QrCode;
+
+        const config = { fps: 10, qrbox: { width: 220, height: 160 } };
+        const onScanSuccess = async (decodedText) => {
+          if (cancelled || !decodedText || decodedText === lastScannedRef.current) return;
+          lastScannedRef.current = decodedText;
+          setTimeout(() => {
+            lastScannedRef.current = "";
+          }, 2500);
+
+          if (!continuousMode) {
+            await stopCamera();
+          }
+          await processScannedBarcode(decodedText);
+        };
+
+        try {
+          await html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess, () => {});
+        } catch {
+          const cameras = await Html5Qrcode.getCameras();
+          if (!cameras || cameras.length === 0) {
+            throw new Error("No camera device found on this system.");
+          }
+          await html5QrCode.start(cameras[0].id, config, onScanSuccess, () => {});
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const msg = err?.message || "Camera access denied or unavailable.";
+          setCameraError(msg);
+          setCameraActive(false);
+          addToast(`Camera error: ${msg}`, "error");
+        }
+      }
+    };
+
+    startScanner();
+
+    return () => {
+      cancelled = true;
+      if (scannerRef.current) {
+        const inst = scannerRef.current;
+        scannerRef.current = null;
+        if (inst.isScanning) {
+          inst.stop().then(() => inst.clear()).catch(() => {});
+        }
+      }
+    };
+  }, [cameraActive, continuousMode]);
 
   useEffect(() => {
     warehouseService.getScannerStats().catch(() => null);
@@ -133,45 +210,51 @@ export function BarcodeScan() {
   };
 
   // Handle Manual Barcode Submit (Handheld scanner gun or manual keyboard input)
-  const handleManualSubmit = (e) => {
-    e.preventDefault();
-    if (!manualInput.trim()) return;
+  const processScannedBarcode = async (rawCode) => {
+    const code = String(rawCode || "").trim();
+    if (!code) return;
 
-    // Search existing preset or construct custom
     const match = presetSamples.find(
       (p) =>
-        p.lotCode.toLowerCase().includes(manualInput.toLowerCase()) ||
-        p.rawBarcode.toLowerCase().includes(manualInput.toLowerCase()) ||
-        p.poNumber.toLowerCase().includes(manualInput.toLowerCase())
+        p.lotCode.toLowerCase().includes(code.toLowerCase()) ||
+        p.rawBarcode.toLowerCase().includes(code.toLowerCase()) ||
+        p.poNumber.toLowerCase().includes(code.toLowerCase())
     );
 
     if (match) {
-      triggerScan(match);
-    } else {
-      const customItem = {
-        id: `CUSTOM-${Date.now()}`,
-        name: `Custom Inbound Item (${manualInput})`,
-        symbology: manualInput.startsWith("(00)") ? "SSCC-18" : manualInput.startsWith("(01)") ? "GS1-128" : "Code 128",
-        rawBarcode: manualInput,
-        gtin: "00890281949999",
-        lotCode: manualInput.startsWith("LOT-") ? manualInput : `LOT-INB-${manualInput.slice(0, 8)}`,
-        serialNo: `SN-${Math.floor(100000 + Math.random() * 900000)}`,
-        materialName: "Direct Gate Inbound Material Lot",
-        category: "Raw Material",
-        supplier: "Vendor Direct Logistics",
-        poNumber: "PO-SUP-2026-AUTO",
-        quantity: "1,000 units",
-        qtyNum: 1000,
-        unit: "units",
-        dockBay: "Dock Bay 01",
-        tempCheck: "Ambient Inspected",
-        targetBin: "Ambient Bay 1 - Bin A-02",
-        expiryDate: "2027-12-31",
-        qaStatus: "CoA Verified - PASSED",
-        confidence: "99.5%"
-      };
-      triggerScan(customItem);
+      await triggerScan(match);
+      return;
     }
+
+    const customItem = {
+      id: `CUSTOM-${Date.now()}`,
+      name: `Scanned Inbound Item (${code})`,
+      symbology: code.startsWith("(00)") ? "SSCC-18" : code.startsWith("(01)") ? "GS1-128" : "Code 128",
+      rawBarcode: code,
+      gtin: "00890281949999",
+      lotCode: code.startsWith("LOT-") ? code : `LOT-INB-${code.slice(0, 8)}`,
+      serialNo: `SN-${Math.floor(100000 + Math.random() * 900000)}`,
+      materialName: "Scanned Inbound Material Lot",
+      category: "Raw Material",
+      supplier: "Vendor Direct Logistics",
+      poNumber: "PO-SUP-2026-AUTO",
+      quantity: "1,000 units",
+      qtyNum: 1000,
+      unit: "units",
+      dockBay: "Dock Bay 01",
+      tempCheck: "Ambient Inspected",
+      targetBin: "Ambient Bay 1 - Bin A-02",
+      expiryDate: "2027-12-31",
+      qaStatus: "CoA Verified - PASSED",
+      confidence: "99.5%"
+    };
+    await triggerScan(customItem);
+  };
+
+  const handleManualSubmit = (e) => {
+    e.preventDefault();
+    if (!manualInput.trim()) return;
+    processScannedBarcode(manualInput);
     setManualInput("");
   };
 
@@ -400,7 +483,7 @@ export function BarcodeScan() {
                 🔦 Flash {torchOn ? "ON" : "OFF"}
               </button>
               <button
-                onClick={() => setCameraActive(!cameraActive)}
+                onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
                 style={{
                   padding: "4px 8px",
                   borderRadius: "6px",
@@ -412,7 +495,7 @@ export function BarcodeScan() {
                   cursor: "pointer"
                 }}
               >
-                {cameraActive ? "Live Feed" : "Paused"}
+                {cameraActive ? "Live Camera ON" : "Camera OFF"}
               </button>
             </div>
           </div>
@@ -456,97 +539,97 @@ export function BarcodeScan() {
               />
             )}
 
-            {/* Viewfinder Target Brackets / Reticle */}
+            {/* Live Camera Container (mounted when cameraActive) */}
             <div
-              className="scanner-hud-reticle"
+              id="wms-qr-reader"
               style={{
-                position: "relative",
-                width: "72%",
-                height: "65%",
-                border: "2px dashed rgba(200, 149, 71, 0.4)",
-                borderRadius: "12px",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center"
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                display: cameraActive ? "block" : "none",
+                zIndex: 1
               }}
-            >
-              {/* Corner 1: Top-Left */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: "-3px",
-                  left: "-3px",
-                  width: "24px",
-                  height: "24px",
-                  borderTop: "4px solid #C89547",
-                  borderLeft: "4px solid #C89547",
-                  borderTopLeftRadius: "6px"
-                }}
-              />
-              {/* Corner 2: Top-Right */}
-              <div
-                style={{
-                  position: "absolute",
-                  top: "-3px",
-                  right: "-3px",
-                  width: "24px",
-                  height: "24px",
-                  borderTop: "4px solid #C89547",
-                  borderRight: "4px solid #C89547",
-                  borderTopRightRadius: "6px"
-                }}
-              />
-              {/* Corner 3: Bottom-Left */}
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "-3px",
-                  left: "-3px",
-                  width: "24px",
-                  height: "24px",
-                  borderBottom: "4px solid #C89547",
-                  borderLeft: "4px solid #C89547",
-                  borderBottomLeftRadius: "6px"
-                }}
-              />
-              {/* Corner 4: Bottom-Right */}
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "-3px",
-                  right: "-3px",
-                  width: "24px",
-                  height: "24px",
-                  borderBottom: "4px solid #C89547",
-                  borderRight: "4px solid #C89547",
-                  borderBottomRightRadius: "6px"
-                }}
-              />
+            />
 
-              {/* Animated Laser Scanning Line */}
-              {cameraActive && (
+            {/* Viewfinder Target Brackets / Reticle (shown when camera is off) */}
+            {!cameraActive && (
+              <div
+                className="scanner-hud-reticle"
+                style={{
+                  position: "relative",
+                  width: "72%",
+                  height: "65%",
+                  border: "2px dashed rgba(200, 149, 71, 0.4)",
+                  borderRadius: "12px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center"
+                }}
+              >
+                {/* Corner 1: Top-Left */}
                 <div
                   style={{
                     position: "absolute",
-                    left: "2%",
-                    right: "2%",
-                    height: "3px",
-                    backgroundColor: "#EF4444",
-                    boxShadow: "0 0 14px #EF4444, 0 0 24px rgba(239, 68, 68, 0.8)",
-                    animation: "laserMove 2.2s infinite ease-in-out, laserGlow 1.8s infinite alternate"
+                    top: "-3px",
+                    left: "-3px",
+                    width: "24px",
+                    height: "24px",
+                    borderTop: "4px solid #C89547",
+                    borderLeft: "4px solid #C89547",
+                    borderTopLeftRadius: "6px"
                   }}
                 />
-              )}
+                {/* Corner 2: Top-Right */}
+                <div
+                  style={{
+                    position: "absolute",
+                    top: "-3px",
+                    right: "-3px",
+                    width: "24px",
+                    height: "24px",
+                    borderTop: "4px solid #C89547",
+                    borderRight: "4px solid #C89547",
+                    borderTopRightRadius: "6px"
+                  }}
+                />
+                {/* Corner 3: Bottom-Left */}
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: "-3px",
+                    left: "-3px",
+                    width: "24px",
+                    height: "24px",
+                    borderBottom: "4px solid #C89547",
+                    borderLeft: "4px solid #C89547",
+                    borderBottomLeftRadius: "6px"
+                  }}
+                />
+                {/* Corner 4: Bottom-Right */}
+                <div
+                  style={{
+                    position: "absolute",
+                    bottom: "-3px",
+                    right: "-3px",
+                    width: "24px",
+                    height: "24px",
+                    borderBottom: "4px solid #C89547",
+                    borderRight: "4px solid #C89547",
+                    borderBottomRightRadius: "6px"
+                  }}
+                />
 
-              {/* Barcode Graphic Inside Reticle */}
-              <div style={{ opacity: 0.6, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                <Barcode size={64} color="#C89547" strokeWidth={1.5} />
-                <span style={{ fontSize: "11px", color: "#94A3B8", letterSpacing: "1px", fontWeight: 700, textTransform: "uppercase" }}>
-                  Align Barcode / 2D Matrix
-                </span>
+                {/* Barcode Graphic Inside Reticle */}
+                <div style={{ opacity: 0.75, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px", textAlign: "center" }}>
+                  <Barcode size={56} color="#C89547" strokeWidth={1.5} />
+                  <span style={{ fontSize: "11px", color: cameraError ? "#FCA5A5" : "#94A3B8", letterSpacing: "0.5px", fontWeight: 700 }}>
+                    {cameraError ? cameraError : "Click 'Start Camera Scan' to open camera"}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Viewfinder Overlay HUD Info */}
             <div
@@ -583,30 +666,14 @@ export function BarcodeScan() {
           {/* Trigger Scan Button */}
           <div style={{ display: "flex", gap: "10px" }}>
             <Button
-              variant="primary"
+              variant={cameraActive ? "danger" : "primary"}
               size="lg"
-              icon={scanning ? Sparkles : Scan}
-              onClick={() => triggerScan()}
+              icon={scanning ? Sparkles : Camera}
+              onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
               disabled={scanning}
               style={{ flex: 1, padding: "12px", fontSize: "14px", fontWeight: 700 }}
             >
-              {scanning ? "Decoding Symbology..." : "Capture & Decode Frame"}
-            </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              icon={RefreshCw}
-              onClick={() => {
-                if (presetSamples.length === 0) {
-                  addToast("No barcode presets available. Enter a code manually.", "info");
-                  return;
-                }
-                const nextSample = presetSamples[(presetSamples.findIndex(p => p.id === scannedData?.id) + 1) % presetSamples.length] || presetSamples[0];
-                triggerScan(nextSample);
-              }}
-              title="Cycle Next Sample"
-            >
-              Next Tag
+              {scanning ? "Decoding..." : cameraActive ? "Stop Camera" : "Start Camera Scan"}
             </Button>
           </div>
 
@@ -908,10 +975,16 @@ export function BarcodeScan() {
             >
               <Smartphone size={44} color="#0284C7" />
               <span style={{ fontSize: "14px", color: "var(--text-secondary)" }}>
-                Awaiting camera alignment or handheld scanner input.
+                {cameraActive
+                  ? "Camera is active — point a barcode or QR code at the viewfinder."
+                  : "Awaiting camera alignment or handheld scanner input."}
               </span>
-              <Button variant="primary" icon={Scan} onClick={() => triggerScan()}>
-                Start Camera Scan
+              <Button
+                variant={cameraActive ? "secondary" : "primary"}
+                icon={cameraActive ? X : Scan}
+                onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
+              >
+                {cameraActive ? "Stop Camera" : "Start Camera Scan"}
               </Button>
             </div>
           )}

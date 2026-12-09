@@ -269,7 +269,6 @@ export function ReliabilityAnalytics() {
           title="Plant MTBF"
           value={`${plantOverall.mtbfHours || 0}h`}
           unit=""
-          trend={{ value: "Target: 420h", isPositive: (plantOverall.mtbfHours || 0) >= 420, text: `${((plantOverall.mtbfHours || 0) - 420).toFixed(1)}h variance` }}
           icon={Activity}
           colorVariant="cyan"
         />
@@ -277,7 +276,6 @@ export function ReliabilityAnalytics() {
           title="Plant MTTR"
           value={`${plantOverall.mttrHours || 0}h`}
           unit=""
-          trend={{ value: "Target: 1.2h", isPositive: (plantOverall.mttrHours || 0) <= 1.2, text: "MTTR" }}
           icon={Clock}
           colorVariant="amber"
         />
@@ -285,11 +283,6 @@ export function ReliabilityAnalytics() {
           title="Asset Availability"
           value={`${plantOverall.overallAvailability ?? 0}%`}
           unit=""
-          trend={{
-            value: assetRankingList.length > 0 ? "Target: 95.0%" : "No assets in fleet",
-            isPositive: assetRankingList.length === 0 || (plantOverall.overallAvailability ?? 0) >= 95,
-            text: assetRankingList.length > 0 ? "uptime" : ""
-          }}
           icon={Gauge}
           colorVariant="blue"
         />
@@ -297,7 +290,6 @@ export function ReliabilityAnalytics() {
           title="Repeat Breakdown Rate"
           value={`${plantOverall.repeatFailureRate || 0}%`}
           unit=""
-          trend={{ value: `${chronicRepeatFailures.length} Chronic Modes`, isPositive: chronicRepeatFailures.length === 0, text: chronicRepeatFailures.length === 0 ? "optimal" : "action required" }}
           icon={RotateCcw}
           colorVariant="rose"
         />
@@ -305,7 +297,6 @@ export function ReliabilityAnalytics() {
           title="Unplanned Downtime (Mo)"
           value={`${plantOverall.unplannedDowntimeHoursMonth || 0}h`}
           unit=""
-          trend={{ value: "Goal < 40h", isPositive: (plantOverall.unplannedDowntimeHoursMonth || 0) < 40, text: "across fleet" }}
           icon={AlertTriangle}
           colorVariant="amber"
         />

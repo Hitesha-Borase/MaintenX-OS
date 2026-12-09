@@ -2599,12 +2599,20 @@ class MasterDataService {
     // ==========================================
     async listSkus(tenantId) {
         try {
-            const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `SELECT * FROM public.skus ORDER BY created_at DESC`);
+            const res = await database_js_1.db.execute((0, drizzle_orm_1.sql) `
+        SELECT s.*, pf.name AS family_name, pf.code AS family_code
+        FROM public.skus s
+        LEFT JOIN public.product_families pf ON pf.id = s.family_id
+        ORDER BY s.created_at DESC
+      `);
             const rows = res?.rows || (Array.isArray(res) ? res : []);
             if (rows) {
                 return rows.map((s) => ({
                     id: s.id,
                     skuId: s.id,
+                    familyId: s.family_id || "",
+                    family: s.family_name || "",
+                    familyCode: s.family_code || "",
                     skuCode: s.sku_code || s.code || `SKU-${s.id.substring(0, 4)}`,
                     code: s.sku_code || s.code,
                     name: s.name || "Product SKU",
@@ -2638,8 +2646,8 @@ class MasterDataService {
             name: input.name,
             category: input.category || "Finished Goods",
             itemType: input.itemType || "Finished Good",
-            familyId: input.familyId || "PF-01",
-            family: input.family || "Carbonated Soft Drinks",
+            familyId: input.familyId || "",
+            family: input.family || "",
             uom: input.uom || "Bottles",
             plantId: input.plantId || "PLT-01",
             stdCost: Number(input.stdCost || input.standardCost) || 0.50,
@@ -2674,6 +2682,7 @@ class MasterDataService {
                 uom: newSku.uom,
                 standardCost: isNaN(Number(costRaw)) ? "0" : costRaw,
                 shelfLifeDays: newSku.shelfLifeDays,
+                familyId: isUuidValue(input.familyId) ? input.familyId : null,
                 isActive: newSku.status !== "Inactive",
             }).returning();
             if (insertedSku) {
@@ -2704,6 +2713,8 @@ class MasterDataService {
                 updates.category = cat;
             if (input.uom)
                 updates.uom = input.uom;
+            if (input.familyId !== undefined)
+                updates.familyId = isUuidValue(input.familyId) ? input.familyId : null;
             if (input.plantId && input.plantId.includes("-") && input.plantId.length > 20)
                 updates.plantId = input.plantId;
             if (input.description !== undefined)

@@ -127,28 +127,28 @@ export function SafetyStock() {
         }}
       >
         <StatCard
-          title="Monitored Raw SKUs"
+          title="Tracked Materials"
           value={activeList.length.toString()}
-          unit="Active Materials"
+          unit="Total Materials"
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
-          title="Protected Above Buffer"
+          title="Healthy Stock"
           value={activeList.filter((m) => (m.availableInventory ?? m.availableStock ?? 0) >= (m.safetyStock ?? m.safetyBuffer ?? 0)).length.toString()}
-          unit="Safe Buffers"
+          unit="Above Minimum"
           icon={ShieldCheck}
           colorVariant="emerald"
         />
         <StatCard
-          title="Buffer Violations"
+          title="Low Stock Alerts"
           value={activeList.filter((m) => (m.availableInventory ?? m.availableStock ?? 0) < (m.safetyStock ?? m.safetyBuffer ?? 0)).length.toString()}
-          unit="Below Min Threshold"
+          unit="Below Minimum"
           icon={AlertTriangle}
           colorVariant="rose"
         />
         <StatCard
-          title="Target Service Level"
+          title="Stock Health Rate"
           value={
             activeList.length > 0
               ? `${(
@@ -158,7 +158,7 @@ export function SafetyStock() {
                 ).toFixed(1)}%`
               : "0.0%"
           }
-          unit="Stockout Probability: 1%"
+          unit="Materials in Stock"
           icon={CheckCircle2}
           colorVariant="emerald"
         />

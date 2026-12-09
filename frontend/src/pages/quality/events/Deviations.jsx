@@ -196,9 +196,6 @@ export function Deviations() {
               Quality Deviations
             </h1>
           </div>
-          <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            Real-time critical excursions, process limit triggers, and root cause investigational workflows
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -225,9 +222,6 @@ export function Deviations() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {totalDevs}
-          </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
-            <Activity size={13} /> Active tracking across all lines
           </div>
         </Card>
 
