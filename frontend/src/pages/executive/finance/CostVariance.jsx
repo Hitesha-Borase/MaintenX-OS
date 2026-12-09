@@ -237,8 +237,8 @@ export function CostVariance() {
       <Modal
         isOpen={isValidateModalOpen}
         onClose={() => setIsValidateModalOpen(false)}
-        title="Validate Manufacturing Variance Targets"
-        subtitle="Configure audit thresholds, review cost centers, and execute executive compliance check."
+        title="Approve Budget Check"
+        subtitle="Review cost differences and approve this month's budget check."
         maxWidth="620px"
         footer={
           <>

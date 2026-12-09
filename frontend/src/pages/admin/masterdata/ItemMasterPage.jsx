@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Package,
   Plus,
@@ -42,6 +43,9 @@ export function ItemMasterPage() {
     auditLogs = []
   } = useMasterData();
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Trigger live GET /api/v1/master-data/skus on mount
   const fetchSkus = React.useCallback(async () => {
@@ -114,7 +118,7 @@ export function ItemMasterPage() {
     name: "",
     category: "Finished Goods",
     family: "",
-    uom: "Bottles",
+    uom: "lbs",
     plantId: plants?.[0]?.id || "PLT-01",
     status: "Active",
     stdCost: "",
@@ -127,7 +131,7 @@ export function ItemMasterPage() {
       name: "",
       category: dynamicCategories[0] || "Finished Goods",
       family: "",
-      uom: "Bottles",
+      uom: "lbs",
       plantId: plants?.[0]?.id || "PLT-01",
       status: "Active",
       stdCost: "",
@@ -138,7 +142,11 @@ export function ItemMasterPage() {
 
   const filteredSkus = useMemo(() => {
     return skus.filter((sku) => {
-      const matchesCategory = categoryFilter === "ALL" || sku.category === categoryFilter;
+      const matchesCategory =
+        categoryFilter === "ALL" ||
+        (categoryFilter === "MATERIALS"
+          ? !sku.category?.includes("Finished")
+          : sku.category === categoryFilter);
       const matchesStatus = statusFilter === "ALL" || sku.status === statusFilter;
       const matchesPlant = plantFilter === "ALL" || sku.plantId === plantFilter;
       const q = searchQuery.toLowerCase().trim();
@@ -176,7 +184,7 @@ export function ItemMasterPage() {
     const skuToCreate = { ...newSku, plantId: validPlantId };
     try {
       await masterDataService.createSku(skuToCreate);
-      addToast(`SKU ${skuToCreate.skuCode || skuToCreate.name} created successfully!`, "success");
+      addToast(`Item ${skuToCreate.skuCode || skuToCreate.name} added successfully!`, "success");
       await fetchSkus();
       setIsAddModalOpen(false);
       setNewSku({
@@ -192,7 +200,7 @@ export function ItemMasterPage() {
       });
     } catch (err) {
       console.error("Add SKU error:", err);
-      addToast(`Failed to save SKU to database: ${err.message || "Unknown error"}`, "error");
+      addToast(`Failed to save item: ${err.message || "Unknown error"}`, "error");
     }
   };
 
@@ -211,14 +219,12 @@ export function ItemMasterPage() {
 
     try {
       await masterDataService.updateSku(targetId, skuToUpdate);
-      addToast(`SKU ${skuToUpdate.skuCode || skuToUpdate.name} updated successfully!`, "success");
+      addToast(`Item ${skuToUpdate.skuCode || skuToUpdate.name} updated successfully!`, "success");
       await fetchSkus();
+      setEditingSku(null);
     } catch (err) {
-      console.warn("Update SKU error:", err);
-      updateSKU(targetId, skuToUpdate);
-      addToast(`SKU ${skuToUpdate.skuCode || skuToUpdate.name} updated!`, "success");
+      addToast(`Failed to update item: ${err.message}`, "error");
     }
-    setEditingSku(null);
   };
 
   const handleConfirmDelete = async () => {
@@ -247,15 +253,15 @@ export function ItemMasterPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Item & SKU Master Management
+              Products &amp; Materials
             </h1>
-            <Badge variant="cyan">{skus.length} MASTER SKUs</Badge>
+            <Badge variant="cyan">{skus.length} Total Items</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={handleOpenAddModal} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Create New SKU
+            + Add New Item
           </Button>
         </div>
       </div>
@@ -272,11 +278,15 @@ export function ItemMasterPage() {
         }}
       >
         <StatCard
-          title="Finished Goods SKUs"
+          title="Finished Products"
           value={finishedGoodsCount.toString()}
           unit=""
           icon={Package}
           colorVariant="emerald"
+          onClick={() => {
+            setCategoryFilter((prev) => (prev === "Finished Goods" ? "ALL" : "Finished Goods"));
+            scrollToTable();
+          }}
         />
         <StatCard
           title="Ingredients & Packaging"
@@ -284,18 +294,24 @@ export function ItemMasterPage() {
           unit=""
           icon={Boxes}
           colorVariant="cyan"
+          onClick={() => {
+            setCategoryFilter((prev) => (prev === "MATERIALS" ? "ALL" : "MATERIALS"));
+            scrollToTable();
+          }}
         />
         <StatCard
-          title="Active Master Plants"
+          title="Active Plants"
           value={plants.length.toString()}
           unit=""
           icon={Building2}
           colorVariant="amber"
+          onClick={() => navigate("/organization/plants")}
         />
 
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -304,7 +320,7 @@ export function ItemMasterPage() {
               <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
               <input
                 type="text"
-                placeholder=""
+                placeholder="Search item code, name, or family..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="form-input"
@@ -355,7 +371,7 @@ export function ItemMasterPage() {
           </div>
 
           <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
-            Showing <strong>{filteredSkus.length}</strong> of {skus.length} SKUs
+            Showing <strong>{filteredSkus.length}</strong> of {skus.length} Items
           </div>
         </div>
 
@@ -364,12 +380,12 @@ export function ItemMasterPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: "980px" }}>
             <thead>
               <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>SKU Code</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>SKU Name & Family</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Item Code</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Item Name</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Category</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>UOM</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Unit</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Plant</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Rev</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Version</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Created By / Date</th>
                 <th style={{ padding: "12px 14px", textAlign: "right", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Actions</th>
@@ -436,7 +452,7 @@ export function ItemMasterPage() {
 
                       <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>
                         <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--text-primary)" }}>
-                          {sku.createdBy || "Admin"}
+                          {sku.createdBy || "System"}
                         </div>
                         <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                           {sku.createdDate || "—"}
@@ -451,7 +467,7 @@ export function ItemMasterPage() {
                             icon={Eye}
                             onClick={() => setViewingSku(sku)}
                             style={{ padding: "6px 8px" }}
-                            title="View SKU Details"
+                            title="View Item Details"
                           />
                           <Button
                             variant="secondary"
@@ -459,12 +475,12 @@ export function ItemMasterPage() {
                             icon={Edit2}
                             onClick={() => setEditingSku(sku)}
                             style={{ padding: "6px 8px" }}
-                            title="Edit SKU"
+                            title="Edit Item"
                           />
                           <button
                             onClick={() => {
                               toggleSKUStatus(sku.skuId);
-                              addToast(`SKU ${sku.skuCode} status toggled!`, "info");
+                              addToast(`Item ${sku.skuCode} status updated!`, "info");
                             }}
                             style={{
                               padding: "6px 8px",
@@ -477,7 +493,7 @@ export function ItemMasterPage() {
                               color: sku.status === "Active" ? "#DC2626" : "#059669",
                               cursor: "pointer"
                             }}
-                            title={sku.status === "Active" ? "Deactivate SKU" : "Activate SKU"}
+                            title={sku.status === "Active" ? "Deactivate Item" : "Activate Item"}
                           >
                             <Power size={14} />
                           </button>
@@ -494,7 +510,7 @@ export function ItemMasterPage() {
                               color: "#EF4444",
                               cursor: "pointer"
                             }}
-                            title="Delete SKU"
+                            title="Delete Item"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -522,6 +538,7 @@ export function ItemMasterPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* CREATE NEW SKU MODAL */}
       {isAddModalOpen && (
@@ -556,7 +573,7 @@ export function ItemMasterPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Package size={18} color="#B27E33" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Register New Master SKU
+                  Add New Item
                 </h3>
               </div>
               <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>
@@ -567,10 +584,10 @@ export function ItemMasterPage() {
             <form onSubmit={handleAddSubmit} style={{ padding: "22px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>SKU Code (Auto/Custom)</label>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Item Code (Optional)</label>
                   <input
                     type="text"
-                    placeholder="e.g. SKU-5004"
+                    placeholder="e.g. SKU-BAC-100"
                     value={newSku.skuCode}
                     onChange={(e) => setNewSku({ ...newSku, skuCode: e.target.value })}
                     className="form-input"
@@ -594,11 +611,11 @@ export function ItemMasterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>SKU Item Name *</label>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Item Name *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. 750ml Sparkling Mineral Tonic"
+                  placeholder="e.g. Hickory Smoked Bacon 500g"
                   value={newSku.name}
                   onChange={(e) => setNewSku({ ...newSku, name: e.target.value })}
                   className="form-input"
@@ -608,18 +625,18 @@ export function ItemMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>UOM *</label>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Unit *</label>
                   <select
                     value={newSku.uom}
                     onChange={(e) => setNewSku({ ...newSku, uom: e.target.value })}
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="Bottles">Bottles</option>
-                    <option value="Cans">Cans</option>
-                    <option value="Liters">Liters</option>
-                    <option value="Kg">Kg</option>
+                    <option value="lbs">lbs</option>
+                    <option value="KG">KG</option>
                     <option value="Units">Units</option>
+                    <option value="Cases">Cases</option>
+                    <option value="EA">EA</option>
                   </select>
                 </div>
 
@@ -732,7 +749,7 @@ export function ItemMasterPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Edit2 size={18} color="#B27E33" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Edit SKU — {editingSku.skuCode}
+                  Edit Item — {editingSku.skuCode}
                 </h3>
               </div>
               <button onClick={() => setEditingSku(null)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>
@@ -742,7 +759,7 @@ export function ItemMasterPage() {
 
             <form onSubmit={handleEditSubmit} style={{ padding: "22px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>SKU Item Name *</label>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Item Name *</label>
                 <input
                   type="text"
                   required
@@ -978,7 +995,7 @@ export function ItemMasterPage() {
                     ))}
                   </div>
                 ) : (
-                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Created on {viewingSku.createdDate || "2026-08-01"} by {viewingSku.createdBy || "Sarah Jenkins"}.</div>
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>Created on {viewingSku.createdDate || "—"} by {viewingSku.createdBy || "System"}.</div>
                 )}
               </div>
             </div>
@@ -1026,7 +1043,7 @@ export function ItemMasterPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <AlertTriangle size={18} color="#DC2626" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Delete Master SKU
+                  Delete Item
                 </h3>
               </div>
               <button onClick={() => setDeletingSku(null)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>
@@ -1036,7 +1053,7 @@ export function ItemMasterPage() {
 
             <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
               <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
-                Are you sure you want to permanently delete SKU{" "}
+                Are you sure you want to permanently delete item{" "}
                 <strong style={{ color: "var(--text-primary)" }}>{deletingSku.skuCode}</strong> (
                 {deletingSku.name})? This will unbind it from master catalogs.
               </p>
@@ -1054,7 +1071,7 @@ export function ItemMasterPage() {
                 onClick={handleConfirmDelete}
                 style={{ backgroundColor: "#DC2626", borderColor: "#DC2626", color: "#FFFFFF", fontSize: "12px" }}
               >
-                Delete SKU
+                Delete Item
               </Button>
             </div>
           </div>

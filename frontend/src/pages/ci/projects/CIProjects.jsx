@@ -164,30 +164,34 @@ export function CIProjects() {
         <StatCard
           title="Active Projects"
           value={activeProjectsCount.toString()}
-          unit="In Flight"
+          unit="In Progress"
           icon={Briefcase}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Realized Benefit"
+          title="Realized Savings"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
           unit="Verified YTD"
           icon={DollarSign}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/projects/savings")}
         />
         <StatCard
           title="Projected Target"
           value={`$${projectedSavingsTotal.toLocaleString()}`}
-          unit="Annual Commitment"
+          unit="Annual Target"
           icon={TrendingUp}
           colorVariant="amber"
+          onClick={() => navigate("/ci/projects/savings")}
         />
         <StatCard
-          title="Average ROI"
+          title="Target Achievement"
           value={projectedSavingsTotal > 0 ? `${Math.round((realizedSavingsTotal / projectedSavingsTotal) * 100)}%` : "0%"}
-          unit="Financial Multiple"
+          unit="Progress"
           icon={Target}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/projects/benefits")}
         />
       </div>
 

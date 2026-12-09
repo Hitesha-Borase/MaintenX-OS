@@ -46,8 +46,8 @@ export function ProductionLoss() {
     eventName: "",
     category: "Downtime Loss",
     stage: "PACKAGING",
-    assetId: "AST-001",
-    lineId: "LIN-01",
+    assetId: "",
+    lineId: "",
     hoursLost: "",
     unitsLost: "",
     financialImpactUSD: ""
@@ -114,8 +114,8 @@ export function ProductionLoss() {
         eventName: formData.eventName.trim(),
         category: formData.category,
         stage: formData.stage,
-        assetId: formData.assetId || "AST-001",
-        lineId: formData.lineId || "LIN-01",
+        assetId: formData.assetId || "",
+        lineId: formData.lineId || "",
         hoursLost: Number(formData.hoursLost) || 0,
         unitsLost: Number(formData.unitsLost) || 0,
         financialImpactUSD: Number(formData.financialImpactUSD) || 0
@@ -206,6 +206,7 @@ export function ProductionLoss() {
           trend={{ value: totalHoursLost > 0 ? "Production stoppage logged" : "Zero stoppage", isPositive: totalHoursLost === 0, text: "" }}
           icon={Sparkles}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Total Units Lost"
@@ -214,6 +215,7 @@ export function ProductionLoss() {
           trend={{ value: totalUnitsLost > 0 ? "Volume deficit" : "Zero unit loss", isPositive: totalUnitsLost === 0, text: "" }}
           icon={TrendingDown}
           colorVariant={totalUnitsLost > 0 ? "rose" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Financial Loss"
@@ -222,6 +224,7 @@ export function ProductionLoss() {
           trend={{ value: totalFinancialLoss > 0 ? "Direct downtime value" : "Zero loss logged", isPositive: totalFinancialLoss === 0, text: "" }}
           icon={AlertTriangle}
           colorVariant={totalFinancialLoss > 0 ? "rose" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
@@ -430,7 +433,7 @@ export function ProductionLoss() {
                     onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
-                    <option value="AST-001">AST-001 (High-Shear Batch Mixer)</option>
+                    <option value="">Select Machine</option>
                     <option value="AST-002">AST-002 (HTST Pasteurizer Unit)</option>
                     <option value="AST-003">AST-003 (Vacuum Deaerator & Cooker)</option>
                     <option value="AST-004">AST-004 (Rotary Aseptic Filler)</option>
@@ -448,7 +451,7 @@ export function ProductionLoss() {
                     onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
-                    <option value="LIN-01">Line 1 — Production</option>
+                    <option value="">Select Line</option>
                     <option value="LIN-02">Line 2 — High Speed PET</option>
                   </select>
                 </div>

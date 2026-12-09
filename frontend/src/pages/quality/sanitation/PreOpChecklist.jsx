@@ -36,7 +36,7 @@ export function PreOpChecklist() {
   const [selectedLine, setSelectedLine] = useState("");
   const [selectedBatch, setSelectedBatch] = useState("");
   const [inspectorName, setInspectorName] = useState(
-    currentRole?.user?.name || currentRole?.name || "Alex Morgan (Plant Manager)"
+    currentRole?.user?.name || currentRole?.name || "Plant Manager"
   );
   const [items, setItems] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);

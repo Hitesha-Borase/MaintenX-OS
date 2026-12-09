@@ -158,32 +158,36 @@ export function ProjectActions() {
         }}
       >
         <StatCard
-          title="Open Deliverables"
+          title="Open Tasks"
           value={capaActions.filter((a) => a.status === "Open" || a.status === "In Progress").length.toString()}
-          unit="In Flight"
+          unit="In Progress"
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Overdue Action Items"
           value={overdueCapaCount.toString()}
-          unit="Requires Escalation"
+          unit="Needs Attention"
           icon={CheckSquare}
           colorVariant={overdueCapaCount > 0 ? "amber" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Verified Complete"
           value={capaActions.filter((a) => a.status === "Verified" || a.status === "Closed").length.toString()}
-          unit="Certified"
+          unit="Verified"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Execution Pace"
+          title="On-Time Rate"
           value={capaActions.length > 0 ? `${Math.round(((capaActions.length - overdueCapaCount) / capaActions.length) * 100)}%` : "0%"}
-          unit="On-Time Delivery"
+          unit="Delivery"
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

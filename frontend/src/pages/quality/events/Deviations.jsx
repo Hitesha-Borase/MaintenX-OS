@@ -193,7 +193,7 @@ export function Deviations() {
               <AlertTriangle size={20} color="#C89547" />
             </div>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "#2B1D11", margin: 0 }}>
-              Quality Deviations Console
+              Quality Deviations
             </h1>
           </div>
         </div>
@@ -213,11 +213,11 @@ export function Deviations() {
 
       {/* KPI Overview Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => { setSeverityFilter("ALL"); document.getElementById("qa-dev-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Total Deviations</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              YTD
+              All
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
@@ -225,9 +225,9 @@ export function Deviations() {
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => document.getElementById("qa-dev-table")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Open Excursions</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Open Issues</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(239, 68, 68, 0.12)", color: "#B91C1C", fontSize: "12px", fontWeight: 700 }}>
               Action Needed
             </div>
@@ -235,29 +235,38 @@ export function Deviations() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {openDevs}
           </div>
+          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
+            Needs QA review
+          </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => document.getElementById("qa-dev-table")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>In Investigation</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              CAPA Loop
+              In Progress
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {underInv}
           </div>
+          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
+            Root cause review active
+          </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => document.getElementById("qa-dev-table")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Resolved & Closed</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Resolved &amp; Closed</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
               Verified
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {resolved}
+          </div>
+          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
+            Reviewed &amp; cleared
           </div>
         </Card>
       </div>
@@ -306,8 +315,9 @@ export function Deviations() {
             <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#2B1D11", margin: 0 }}>
               Logged Deviation Records ({filteredDeviations.length})
             </h3>
+            <div id="qa-dev-table" style={{ scrollMarginTop: "16px" }} />
             <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: "#6B5B4E" }}>
-              Compliant with 21 CFR Part 11 electronic batch records and excursion tracking
+              Track quality issues, out-of-range checks, and corrective actions.
             </p>
           </div>
         </div>
@@ -490,7 +500,7 @@ export function Deviations() {
                 </label>
                 <input 
                   type="text"
-                  placeholder="e.g. Pasteurizer temperature dip on Line 1"
+                  placeholder="e.g. Smokehouse #2 temperature dip"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   style={{ width: "100%", padding: "10px 14px", borderRadius: "8px", border: "1px solid #E8DDCF", fontSize: "13px", color: "#2B1D11", outline: "none", boxSizing: "border-box" }}

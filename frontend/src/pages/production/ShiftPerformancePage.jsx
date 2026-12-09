@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   Users,
   Clock,
@@ -23,6 +23,8 @@ export function ShiftPerformancePage() {
   const { addToast } = useApp();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const listRef = useRef(null);
+  const scrollToList = () => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const [formData, setFormData] = useState({
     shiftFrom: "",
     shiftTo: "",
@@ -109,7 +111,7 @@ export function ShiftPerformancePage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Shift Performance & Digital Handoff Log
+              Shift Performance &amp; Handoffs
             </h1>
             <Badge variant={distinctShifts > 0 ? "cyan" : "zinc"}>
               {distinctShifts > 0 ? `${distinctShifts} SHIFTS RECORDED` : "NO SHIFTS RECORDED"}
@@ -149,9 +151,10 @@ export function ShiftPerformancePage() {
           }}
           icon={TrendingUp}
           colorVariant="emerald"
+          onClick={scrollToList}
         />
         <StatCard
-          title="Avg Shift Scrap Rate"
+          title="Shift Scrap Rate"
           value={`${avgScrapRate}%`}
           unit="Scrap"
           trend={{
@@ -161,9 +164,10 @@ export function ShiftPerformancePage() {
           }}
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={scrollToList}
         />
         <StatCard
-          title="Handoff Sign-off"
+          title="Signed Handoffs"
           value={shiftHandoffs.length > 0 ? "100%" : "—"}
           unit="Signed"
           trend={{
@@ -173,9 +177,10 @@ export function ShiftPerformancePage() {
           }}
           icon={Award}
           colorVariant="cyan"
+          onClick={scrollToList}
         />
         <StatCard
-          title="Logged Transitions"
+          title="Total Handoffs"
           value={shiftHandoffs.length.toString()}
           unit="Handoffs"
           trend={{
@@ -185,16 +190,18 @@ export function ShiftPerformancePage() {
           }}
           icon={Users}
           colorVariant="amber"
+          onClick={scrollToList}
         />
       </div>
 
       {/* Shift Comparison Cards */}
+      <div ref={listRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
           <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Multi-Shift Operational Benchmarking
+            Shift Handoff Records
           </h3>
-          <Badge variant="emerald">DIGITAL HANDOFF LEDGER</Badge>
+          <Badge variant="emerald">Signed Handoffs</Badge>
         </div>
 
         {shiftComparison.length === 0 ? (
@@ -252,6 +259,7 @@ export function ShiftPerformancePage() {
           </div>
         )}
       </Card>
+      </div>
 
       {/* Modal */}
       {isModalOpen && (

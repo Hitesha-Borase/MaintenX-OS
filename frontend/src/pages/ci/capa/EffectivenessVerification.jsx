@@ -115,27 +115,31 @@ export function EffectivenessVerification() {
           unit="Actions"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Pending Verification"
           value={capaActions.filter((a) => a.status === "Completed" || a.status === "Effectiveness Pending").length.toString()}
-          unit="Under Observation"
+          unit="Pending"
           icon={Clock}
           colorVariant="amber"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Verification Protocol"
-          value="30-Day Window"
-          unit="Standard"
+          title="Total CAPA Items"
+          value={capaActions.length.toString()}
+          unit="Tracked"
           icon={FileCheck}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Repeat Prevention"
-          value={capaActions.length > 0 ? (capaActions.some((a) => a.status === "Verified" || a.status === "Closed") ? "100%" : "0%") : "0%"}
-          unit="Zero Recurrence"
+          title="Verification Rate"
+          value={capaActions.length > 0 ? `${Math.round((capaActions.filter((a) => a.status === "Verified" || a.status === "Closed").length / capaActions.length) * 100)}%` : "0%"}
+          unit="Verified"
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

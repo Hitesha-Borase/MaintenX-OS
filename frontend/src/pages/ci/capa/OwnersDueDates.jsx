@@ -124,6 +124,7 @@ export function OwnersDueDates() {
           unit="Actions"
           icon={Users}
           colorVariant="cyan"
+          onClick={() => { setSelectedStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
           title="Overdue Actions"
@@ -131,6 +132,7 @@ export function OwnersDueDates() {
           unit="Overdue"
           icon={AlertTriangle}
           colorVariant={overdueCapaCount > 0 ? "rose" : "emerald"}
+          onClick={() => { setSelectedStatusFilter("OVERDUE"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
           title="Verified Complete"
@@ -138,13 +140,15 @@ export function OwnersDueDates() {
           unit="Closed"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => { setSelectedStatusFilter("Verified"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="SLA Compliance"
+          title="On-Time Delivery"
           value={slaCompliance}
-          unit="On-Time Delivery"
+          unit="Compliance"
           icon={Clock}
           colorVariant="emerald"
+          onClick={() => { setSelectedStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
       </div>
 

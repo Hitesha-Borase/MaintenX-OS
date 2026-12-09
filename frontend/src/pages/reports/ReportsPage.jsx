@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   FileSpreadsheet,
   Download,
@@ -54,6 +54,10 @@ const TARGET_MODULE_OPTIONS = [
 
 export function ReportsPage() {
   const { addToast } = useApp();
+  const templatesRef = useRef(null);
+  const scrollToTemplates = () => {
+    setTimeout(() => templatesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   // Live database states
   const [reports, setReports] = useState([]);
@@ -279,15 +283,11 @@ export function ReportsPage() {
         <div style={{ minWidth: "260px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              Maintenance Reports & Analytics Center
+              Maintenance Reports
             </h1>
-            <Badge variant="cyan">AUDIT READY</Badge>
-            <Badge variant="emerald" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-              <Database size={12} /> Live DB Connected
-            </Badge>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "6px", marginBottom: 0 }}>
-            Enterprise maintenance reporting, regulatory audits, and live database exports.
+            Generate, preview, and export maintenance and compliance reports.
           </p>
         </div>
 
@@ -305,7 +305,7 @@ export function ReportsPage() {
           </Button>
 
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Range:</span>
+            <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Period:</span>
             <select
               className="form-select"
               style={{ height: "36px", fontSize: "12px", backgroundColor: "#FFFFFF", borderRadius: "8px" }}
@@ -320,7 +320,7 @@ export function ReportsPage() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Default:</span>
+            <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>Format:</span>
             <select
               className="form-select"
               style={{ height: "36px", fontSize: "12px", backgroundColor: "#FFFFFF", borderRadius: "8px" }}
@@ -355,36 +355,38 @@ export function ReportsPage() {
         }}
       >
         <StatCard
-          title="Automated Templates"
-          value={summary ? String(summary.totalTemplates) : String(reports.length)}
-          unit="Reports in DB"
-          trend={{ value: "ISO & FDA Audit Ready", isPositive: true, text: "" }}
+          title="Report Templates"
+          value={String(reports.length)}
+          unit="Available"
           icon={FileSpreadsheet}
           colorVariant="cyan"
+          style={selectedCategory === "ALL" ? { border: "2px solid #0284C7" } : undefined}
+          onClick={() => { setSelectedCategory("ALL"); scrollToTemplates(); }}
         />
         <StatCard
-          title="Last Audit Export"
-          value={summary?.lastAuditExport?.value || "Today, 06:00"}
-          unit={summary?.lastAuditExport?.subtext || "Shift A"}
-          trend={{ value: "100% data integrity", isPositive: true, text: "" }}
+          title="Last Export"
+          value={reports.length > 0 && summary?.lastAuditExport?.value ? summary.lastAuditExport.value : "No Exports"}
+          unit={reports.length > 0 && summary?.lastAuditExport?.subtext ? summary.lastAuditExport.subtext : "—"}
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => scrollToTemplates()}
         />
         <StatCard
-          title="Regulatory Compliance"
-          value={summary?.regulatoryCompliance?.value || "100%"}
-          unit="Passed"
-          trend={{ value: summary?.regulatoryCompliance?.subtext || "All signatures recorded", isPositive: true, text: "" }}
+          title="Compliance Reports"
+          value={String(reports.filter((r) => r.category === "Regulatory & ISO" || r.category === "Maintenance Compliance").length)}
+          unit="Templates"
           icon={FileText}
           colorVariant="emerald"
+          style={selectedCategory === "Maintenance Compliance" ? { border: "2px solid #059669" } : undefined}
+          onClick={() => { setSelectedCategory((prev) => (prev === "Maintenance Compliance" ? "ALL" : "Maintenance Compliance")); scrollToTemplates(); }}
         />
         <StatCard
-          title="Data Integrity"
-          value={summary?.dataIntegrity?.value || "99.9%"}
-          unit="Verified"
-          trend={{ value: summary?.dataIntegrity?.subtext || "Zero telemetry drops", isPositive: true, text: "" }}
+          title="Active Categories"
+          value={String(new Set(reports.map((r) => r.category).filter(Boolean)).size)}
+          unit="Types"
           icon={Sparkles}
           colorVariant="amber"
+          onClick={() => scrollToTemplates()}
         />
       </div>
 
@@ -431,6 +433,7 @@ export function ReportsPage() {
       </Card>
 
       {/* Report Templates Grid */}
+      <div ref={templatesRef}>
       {loading ? (
         <Card style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
           <RotateCw size={24} className="animate-spin" style={{ margin: "0 auto 12px" }} />
@@ -550,6 +553,7 @@ export function ReportsPage() {
           })}
         </div>
       )}
+      </div>
 
       {/* CREATE REPORT MODAL - MANUAL ENTRY DIRECT TO DB */}
       <Modal

@@ -504,10 +504,10 @@ export const NAVIGATION_CONFIG = {
         { label: "Plants & Facilities", path: "/organization/plants", icon: "Building2" },
         { label: "SKUs Master", path: "/master-data/items", icon: "Package" },
         { label: "BOMs & Recipes", path: "/master-data/bom", icon: "FlaskConical" },
-        { label: "Lines Master", path: "/master-data/work-centers", icon: "Layers" },
-        { label: "Assets Master", path: "/master-data/machine-capability", icon: "Cpu" },
+        { label: "Production Lines", path: "/master-data/work-centers", icon: "Layers" },
+        { label: "Machines & Equipment", path: "/master-data/machine-capability", icon: "Cpu" },
         { label: "Staff & Skills", path: "/master-data/skills", icon: "Users" },
-        { label: "QA Specs", path: "/master-data/quality-specs", icon: "ShieldCheck" }
+        { label: "Quality Standards", path: "/master-data/quality-specs", icon: "ShieldCheck" }
       ]
     },
     {
@@ -518,7 +518,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Batches (eBR)", path: "/production/batches", icon: "Boxes" },
         { label: "Downtime & Loss", path: "/production/downtime-loss", icon: "AlertTriangle" },
         { label: "Shift Performance", path: "/production/shift-performance", icon: "Users" },
-        { label: "OEE Performance", path: "/performance/oee", icon: "Gauge" }
+        { label: "Machine Efficiency", path: "/performance/oee", icon: "Gauge" }
       ]
     },
     {
@@ -547,21 +547,21 @@ export const NAVIGATION_CONFIG = {
   executive: [
     { label: "Executive Dashboard", path: "/executive/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Enterprise Performance",
+      group: "Plant Performance",
       items: [
-        { label: "Multi-Plant KPIs", path: "/executive/enterprise/kpis", icon: "Gauge" }
+        { label: "All Plants Summary", path: "/executive/enterprise/kpis", icon: "Gauge" }
       ]
     },
     {
-      group: "Financial Intelligence",
+      group: "Cost & Savings",
       items: [
-        { label: "Manufacturing Cost", path: "/executive/finance/manufacturing", icon: "DollarSign" },
-        { label: "Cost Variance", path: "/executive/finance/variance", icon: "LineChart" },
+        { label: "Production Cost", path: "/executive/finance/manufacturing", icon: "DollarSign" },
+        { label: "Budget vs Actual", path: "/executive/finance/variance", icon: "LineChart" },
         { label: "Material Cost", path: "/executive/finance/material", icon: "Package" },
         { label: "Labour Cost", path: "/executive/finance/labour", icon: "Users" },
         { label: "Machine Cost", path: "/executive/finance/machine", icon: "Settings" },
         { label: "Scrap / Rework Cost", path: "/executive/finance/scrap", icon: "Trash2" },
-        { label: "CI Savings", path: "/executive/finance/ci-savings", icon: "TrendingUp" }
+        { label: "Cost Savings", path: "/executive/finance/ci-savings", icon: "TrendingUp" }
       ]
     },
     {

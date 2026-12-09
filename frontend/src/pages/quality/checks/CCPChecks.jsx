@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   ShieldCheck, 
   Plus, 
@@ -23,8 +23,11 @@ export function CCPChecks() {
   const [newVal, setNewVal] = useState("");
   const [selectedCcpType, setSelectedCcpType] = useState("Thermal Lethality Critical Core Temperature (CCP-1)");
   const [batchNo, setBatchNo] = useState("");
-  const [operator, setOperator] = useState("Alex Morgan (Plant Manager)");
+  const [operator, setOperator] = useState("Plant Manager");
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const formatCheckTimeAndDate = (checkedAt) => {
     if (!checkedAt) {
@@ -74,14 +77,14 @@ export function CCPChecks() {
             status: c.status || "PASS",
             time,
             date,
-            operator: c.operator || "Dr. Rachel Thorne",
-            equipment: c.lineName || "LINE-SMK-01 (Thermal Smokehouse Line)",
-            location: c.lineName ? `${c.lineName} — Processing Area` : "LINE-SMK-01 Smokehouse Facility",
+            operator: c.operator || "QA Inspector",
+            equipment: c.lineName || "Production Line",
+            location: c.lineName ? `${c.lineName} — Processing Area` : "Processing Floor",
             method: "Dual Core Thermal Probe & Data Logger",
             criticalLimit: c.targetValue ? `Critical Threshold: ${c.targetValue} ${c.uom || '°C'}` : "≥ 57.8°C (12 min hold)",
             corrective: c.status === "PASS" ? "N/A — Within limits" : "Quarantine & Corrective Action",
             notes: c.notes || "Recorded via QA Control Center",
-            batchId: c.batchNumber || "BAT-MEAT-2026-01"
+            batchId: c.batchNumber || "—"
           };
         });
         setCcps(mapped);
@@ -122,16 +125,17 @@ export function CCPChecks() {
     if (!newVal) return;
     
     const numericVal = parseFloat(newVal);
-    const isPass = isNaN(numericVal) ? true : numericVal >= 83.1;
+    const isCoreTemp = selectedCcpType.includes("Temp");
+    const isPass = isNaN(numericVal) ? true : (isCoreTemp ? numericVal >= 57.8 : true);
     const now = new Date();
     
     try {
       await qualityService.submitCCPCheck({
-        ccpCode: selectedCcpType.includes("Pasteurizer") ? "CCP-01" : "CCP-02",
+        ccpCode: isCoreTemp ? "CCP-01" : "CCP-02",
         ccpName: selectedCcpType,
-        targetValue: 83.1,
-        actualValue: isNaN(numericVal) ? 100 : numericVal,
-        uom: selectedCcpType.includes("Pasteurizer") ? "°C" : "unit",
+        targetValue: isCoreTemp ? 57.8 : 1,
+        actualValue: isNaN(numericVal) ? 1 : numericVal,
+        uom: isCoreTemp ? "°C" : "Pass/Fail",
         notes: `Recorded by ${operator}. Batch: ${batchNo}`
       });
       await fetchCcps();
@@ -140,18 +144,18 @@ export function CCPChecks() {
       const newRecord = { 
         id: Date.now(), 
         name: selectedCcpType, 
-        ccpCode: selectedCcpType.includes("Pasteurizer") ? "CCP-01" : "CCP-02",
-        target: selectedCcpType.includes("Pasteurizer") ? "≥ 83.1°C" : "Zero Detect", 
-        actual: selectedCcpType.includes("Pasteurizer") ? `${newVal}°C` : newVal, 
+        ccpCode: isCoreTemp ? "CCP-01" : "CCP-02",
+        target: isCoreTemp ? "≥ 57.8°C" : "Zero Detect", 
+        actual: isCoreTemp ? `${newVal}°C` : newVal, 
         status: isPass ? "PASS" : "FAIL",
         time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         date: now.toISOString().split('T')[0],
         operator: operator,
-        equipment: "LINE-2 (abc)",
-        location: "LINE-2 — Processing Area",
+        equipment: "Production Line",
+        location: "Processing Floor",
         method: "Manual Calibrated QA Verification",
-        criticalLimit: selectedCcpType.includes("Pasteurizer") ? "≥ 83.1°C for minimum 15 seconds" : "Zero metal contamination",
-        corrective: isPass ? "N/A — Within limits" : "Production halted. Batch quarantined for QA root cause review.",
+        criticalLimit: isCoreTemp ? "≥ 57.8°C Core Temp" : "Zero metal contamination",
+        corrective: isPass ? "N/A — Within limits" : "Production halted. Batch quarantined for QA review.",
         notes: isPass ? "Manual CCP verification recorded and compliant." : "CRITICAL CCP LIMIT BREACH. Deviation ticket initiated.",
         batchId: batchNo
       };
@@ -196,8 +200,11 @@ export function CCPChecks() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Critical Control Point (CCP) Checks & Compliance Log
+            Safety &amp; CCP Checks
           </h1>
+          <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
+            Monitor cooking core temperature, metal detector checks, and corrective actions.
+          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -262,14 +269,14 @@ export function CCPChecks() {
               boxShadow: "0 3px 10px rgba(200, 149, 71, 0.3)"
             }}
           >
-            <Plus size={16} /> Record In-Process CCP
+            <Plus size={16} /> + Record CCP Check
           </button>
         </div>
       </div>
 
       {/* KPI Summary Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px", width: "100%" }}>
-        <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
+        <div onClick={() => { setStatusFilter("ALL"); scrollToTable(); }} style={{ cursor: "pointer", backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: statusFilter === "ALL" ? "2px solid #C89547" : "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
             <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>TOTAL CCP CHECKS</span>
             <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "rgba(200, 149, 71, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#B27E33" }}>
@@ -278,13 +285,13 @@ export function CCPChecks() {
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: "#2B1D11" }}>{totalCount} <span style={{ fontSize: "13px", fontWeight: 600, color: "#6B5B4E" }}>Logged</span></div>
           <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>
-            {totalCount > 0 ? "24/7 HACCP Surveillance" : "No checks logged"}
+            {totalCount > 0 ? "All safety checks" : "No checks logged"}
           </div>
         </div>
 
-        <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
+        <div onClick={() => { setStatusFilter((prev) => (prev === "PASS" ? "ALL" : "PASS")); scrollToTable(); }} style={{ cursor: "pointer", backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: statusFilter === "PASS" ? "2px solid #059669" : "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>WITHIN CRITICAL LIMITS</span>
+            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>PASSED CHECKS</span>
             <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "rgba(200, 149, 71, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#B27E33" }}>
               <CheckCircle2 size={16} />
             </div>
@@ -295,20 +302,20 @@ export function CCPChecks() {
           </div>
         </div>
 
-        <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
+        <div onClick={() => { setStatusFilter((prev) => (prev === "FAIL" ? "ALL" : "FAIL")); scrollToTable(); }} style={{ cursor: "pointer", backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: statusFilter === "FAIL" ? "2px solid #DC2626" : "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>CCP BREACHES / FAILS</span>
+            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>FAILED CHECKS</span>
             <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "rgba(200, 149, 71, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#B27E33" }}>
               <AlertTriangle size={16} />
             </div>
           </div>
           <div style={{ fontSize: "24px", fontWeight: 900, color: failCount > 0 ? "#EF4444" : "#2B1D11" }}>{failCount}</div>
-          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{failCount > 0 ? "Corrective Action Required" : "Zero Critical Breaches"}</div>
+          <div style={{ fontSize: "11px", color: "#8B6914", fontWeight: 700, marginTop: "4px" }}>{failCount > 0 ? "Action Required" : "Zero Failures"}</div>
         </div>
 
-        <div style={{ backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
+        <div onClick={scrollToTable} style={{ cursor: "pointer", backgroundColor: "#FFFFFF", padding: "18px 20px", borderRadius: "14px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 8px rgba(40, 25, 10, 0.03)" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>CHECK FREQUENCY</span>
+            <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-secondary, #6B5B4E)" }}>CHECK SCHEDULE</span>
             <div style={{ width: "30px", height: "30px", borderRadius: "8px", background: "rgba(200, 149, 71, 0.12)", display: "flex", alignItems: "center", justifyContent: "center", color: "#B27E33" }}>
               <Clock size={16} />
             </div>
@@ -317,13 +324,13 @@ export function CCPChecks() {
             {totalCount > 0 ? "Hourly Routine" : "Not Started"}
           </div>
           <div style={{ fontSize: "11px", color: "#6B5B4E", fontWeight: 700, marginTop: "4px" }}>
-            {totalCount > 0 ? "24/7 Active Monitoring" : "Record first CCP check"}
+            {totalCount > 0 ? "Active Monitoring" : "Record first CCP check"}
           </div>
         </div>
       </div>
 
       {/* Structured CCP Data Table */}
-      <div style={{ backgroundColor: "#FFFFFF", borderRadius: "16px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 10px rgba(40, 25, 10, 0.03)", overflow: "hidden" }}>
+      <div ref={tableRef} style={{ scrollMarginTop: "16px", backgroundColor: "#FFFFFF", borderRadius: "16px", border: "1px solid var(--border-subtle, #E8DDCF)", boxShadow: "0 2px 10px rgba(40, 25, 10, 0.03)", overflow: "hidden" }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid #E8DDCF", display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "#FBF9F5", flexWrap: "wrap", gap: "10px" }}>
           <div>
             <h2 style={{ fontSize: "15.5px", fontWeight: 850, color: "#2B1D11", margin: 0 }}>
@@ -366,7 +373,7 @@ export function CCPChecks() {
                   </td>
                 </tr>
               ) : (
-                ccps.map((c) => {
+                ccps.filter((c) => statusFilter === "ALL" || c.status === statusFilter).map((c) => {
                   const isPass = c.status === "PASS";
 
                   return (

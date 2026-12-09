@@ -117,36 +117,40 @@ export function Savings() {
         }}
       >
         <StatCard
-          title="Realized YTD Benefit"
+          title="Realized YTD Savings"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
-          unit="Audited & Realized"
+          unit="Verified"
           trend={{ value: "Actual financial benefit", isPositive: true, text: "" }}
           icon={DollarSign}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Projected Annual Target"
           value={`$${projectedSavingsTotal.toLocaleString()}`}
-          unit="Expected Commitment"
-          trend={{ value: "Targeted full-year ROI", isPositive: true, text: "" }}
+          unit="Target"
+          trend={{ value: "Targeted full-year savings", isPositive: true, text: "" }}
           icon={Target}
           colorVariant="cyan"
+          onClick={() => navigate("/ci/projects/list")}
         />
         <StatCard
-          title="Benefit Realization Rate"
+          title="Realization Rate"
           value={`${realizationRate}%`}
-          unit="Pacing vs Target"
-          trend={{ value: "On schedule", isPositive: true, text: "" }}
+          unit="vs Target"
+          trend={{ value: "Progress vs target", isPositive: true, text: "" }}
           icon={TrendingUp}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Certified Locked Projects"
+          title="Verified & Locked"
           value={ciProjects.filter((p) => p.benefitStatus === "Verified & Locked").length.toString()}
-          unit="21 CFR Certified"
+          unit="Projects"
           trend={{ value: "Audit compliant", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/projects/benefits")}
         />
       </div>
 

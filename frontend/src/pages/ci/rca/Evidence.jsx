@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FileText,
@@ -47,6 +47,10 @@ export function Evidence() {
   const [selectedRcaFilter, setSelectedRcaFilter] = useState("ALL");
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const tableRef = useRef(null);
+  const scrollToTable = () => {
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [viewingEvidence, setViewingEvidence] = useState(null);
@@ -58,12 +62,12 @@ export function Evidence() {
   }, [refreshEvidence, refreshInvestigations]);
 
   const [newEvidence, setNewEvidence] = useState({
-    rcaId: investigations[0]?.id || "RCA-2026-01",
+    rcaId: investigations[0]?.id || "",
     type: "Physical Photo",
     title: "",
     details: "",
     fileUrl: "",
-    uploadedBy: currentUser?.name || currentUser || "Alex Morgan"
+    uploadedBy: currentUser?.name || currentUser || ""
   });
 
   // Keep default RCA in sync
@@ -91,7 +95,7 @@ export function Evidence() {
         title: newEvidence.title.trim(),
         details: newEvidence.details.trim(),
         fileUrl: newEvidence.fileUrl || null,
-        uploadedBy: newEvidence.uploadedBy || currentUser?.name || "Alex Morgan",
+        uploadedBy: newEvidence.uploadedBy || currentUser?.name || "",
         date: new Date().toISOString().substring(0, 10)
       });
 
@@ -257,39 +261,47 @@ export function Evidence() {
         }}
       >
         <StatCard
-          title="Total Evidence Artifacts"
+          title="Total Evidence"
           value={evidenceList.length.toString()}
-          unit="Secured Records"
+          unit="Records"
           icon={FileText}
           colorVariant="cyan"
+          style={selectedCategoryFilter === "ALL" ? { border: "2px solid #0284C7" } : undefined}
+          onClick={() => { setSelectedCategoryFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="SCADA & Telemetry"
+          title="Sensor & SCADA Data"
           value={evidenceList.filter((i) => (i.type || "").toLowerCase().includes("scada")).length.toString()}
-          unit="Time-Series Traces"
+          unit="Logs"
           icon={Activity}
           colorVariant="emerald"
+          style={selectedCategoryFilter === "SCADA Trend" ? { border: "2px solid #059669" } : undefined}
+          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "SCADA Trend" ? "ALL" : "SCADA Trend")); scrollToTable(); }}
         />
         <StatCard
-          title="Lab & Physical QC"
+          title="Lab & Photo Proof"
           value={evidenceList.filter((i) => {
             const t = (i.type || "").toLowerCase();
             return t.includes("lab") || t.includes("photo") || t.includes("physical");
           }).length.toString()}
-          unit="Inspection Samples"
+          unit="Samples"
           icon={ShieldCheck}
           colorVariant="amber"
+          style={selectedCategoryFilter === "Physical Photo" ? { border: "2px solid #D97706" } : undefined}
+          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "Physical Photo" ? "ALL" : "Physical Photo")); scrollToTable(); }}
         />
         <StatCard
-          title="Integrity Audit"
+          title="Audit Completeness"
           value={evidenceList.length > 0 ? "100%" : "0%"}
-          unit="Chain of Custody"
+          unit="Tracked"
           icon={FileCheck}
           colorVariant="emerald"
+          onClick={() => scrollToTable()}
         />
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef}>
       <Card
         style={{
           backgroundColor: "#FFFFFF",
@@ -565,6 +577,7 @@ export function Evidence() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* ======================================================================= */}
       {/* 1. VIEW / INSPECT EVIDENCE MODAL */}

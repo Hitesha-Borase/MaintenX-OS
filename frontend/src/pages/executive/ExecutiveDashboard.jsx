@@ -282,7 +282,7 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.5px" }}>
-            Enterprise Executive Command Center
+            Executive Dashboard
           </h1>
         </div>
 
@@ -313,47 +313,33 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
           <Button variant="success" icon={Download} onClick={handleExportBoardReport}>
             Export Board Report (PDF)
           </Button>
-
-          <Button
-            variant="secondary"
-            icon={RefreshCw}
-            onClick={handleRefresh}
-            style={{
-              animation: refreshing ? "spin 1s linear infinite" : "none"
-            }}
-          >
-            Sync Data
-          </Button>
         </div>
       </div>
 
       {/* Top Executive Stats Row */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
-        <div onClick={() => navigate("/production")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+        <div onClick={() => navigate("/executive/enterprise/kpis")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
             title="Production Attainment"
             value={dashboardData?.productionAttainment || `${productionStats.achievement}%`}
-            description={dashboardData?.productionActualUnits ? `${dashboardData.productionActualUnits} / ${dashboardData.productionTargetUnits} units` : `${productionStats.totalActual.toLocaleString()} / ${productionStats.totalTarget.toLocaleString()} units`}
             icon={TrendingUp}
             color="#0284C7"
           />
         </div>
 
-        <div onClick={() => navigate("/maintenance")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+        <div onClick={() => navigate("/executive/finance/machine")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
             title="Enterprise Fleet MTBF"
             value={dashboardData?.fleetMTBF || `${fleetMTBF}h`}
-            description={`Fleet MTTR: ${dashboardData?.fleetMTTR || fleetMTTR || '22m'}`}
             icon={Zap}
             color="#D97706"
           />
         </div>
 
-        <div onClick={() => navigate("/ci/projects")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+        <div onClick={() => navigate("/executive/finance/ci-savings")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Realized CI Savings"
+            title="Cost Savings"
             value={dashboardData?.realizedSavingsTotal || `$${(realizedSavingsTotal / 1000).toFixed(1)}K`}
-            description={`Pipeline: ${dashboardData?.pipelineSavingsTotal || `$${(projectedSavingsTotal / 1000).toFixed(1)}K`}`}
             icon={DollarSign}
             color="#059669"
           />
@@ -361,320 +347,16 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 
         <div onClick={() => navigate("/executive/finance/manufacturing")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Manufacturing Cost (MTD)"
-            value={dashboardData?.manufacturingCostMTD || "$273.4K"}
-            description={`Budget: ${dashboardData?.standardCostTarget || '$270.0K'} (${dashboardData?.costVariance || '+$3.4K'})`}
+            title="Production Cost (MTD)"
+            value={dashboardData?.manufacturingCostMTD || "$0.0K"}
             icon={DollarSign}
             color="#0284C7"
           />
         </div>
       </div>
 
-      {/* 1. PROCESSING VS PACKAGING OPERATIONS HUB (REQUIREMENTS 1, 2, 3, 4) */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
-        
-        {/* Processing Operations Card */}
-        <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div style={{ width: "32px", height: "32px", borderRadius: "8px", backgroundColor: "rgba(2, 132, 199, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#0284C7" }}>
-                <Layers size={18} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Processing Operations</h3>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Formulation, Blending & Pasteurization</span>
-              </div>
-            </div>
-            <Badge variant={dashboardData?.operationsSummary?.processing?.status === "OPTIMAL" ? "emerald" : "warning"}>
-              {dashboardData?.operationsSummary?.processing?.status || "OPTIMAL"}
-            </Badge>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "12px" }}>
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Output Delivered</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.operationsSummary?.processing?.actualVolume?.toLocaleString() || "73,850"} <span style={{ fontSize: "11px", fontWeight: 600 }}>Liters</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "#059669", fontWeight: 700 }}>
-                {dashboardData?.operationsSummary?.processing?.attainmentPercent || 98.5}% Attainment
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Processing OEE</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.processingPerformance?.oeePercent || 70.7}%
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                Avail: {dashboardData?.processingPerformance?.availabilityPercent || 94.2}%
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Formulation Yield</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.yieldAnalysis?.processingYieldPercent || 98.5}%
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Target: 98.0%</span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Processing Downtime</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.processingPerformance?.downtimeMinutes || 35} <span style={{ fontSize: "11px", fontWeight: 600 }}>mins</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                {dashboardData?.operationsSummary?.processing?.activeBatches || 2} Batches Active
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        {/* Packaging Operations Card */}
-        <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div style={{ width: "32px", height: "32px", borderRadius: "8px", backgroundColor: "rgba(16, 185, 129, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#059669" }}>
-                <Package size={18} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Packaging Operations</h3>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Bottling, Canning & Palletizing</span>
-              </div>
-            </div>
-            <Badge variant={dashboardData?.operationsSummary?.packaging?.status === "OPTIMAL" ? "emerald" : "warning"}>
-              {dashboardData?.operationsSummary?.packaging?.status || "OPTIMAL"}
-            </Badge>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "12px" }}>
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Packaged Output</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.operationsSummary?.packaging?.actualUnits?.toLocaleString() || "56,000"} <span style={{ fontSize: "11px", fontWeight: 600 }}>Units</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "#059669", fontWeight: 700 }}>
-                {dashboardData?.operationsSummary?.packaging?.attainmentPercent || 88.9}% Attainment
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Packaging OEE</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.packagingPerformance?.oeePercent || 30.6}%
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                Avail: {dashboardData?.packagingPerformance?.availabilityPercent || 93.3}%
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Scrap & Rejects</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#DC2626", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.packagingPerformance?.scrapUnits?.toLocaleString() || "900"} <span style={{ fontSize: "11px", fontWeight: 600 }}>Units</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "#059669" }}>
-                Scrap Rate: {dashboardData?.yieldAnalysis?.packagingScrapRatePercent || 1.58}% (≤2.0%)
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Packaging Downtime</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.packagingPerformance?.downtimeMinutes || 48} <span style={{ fontSize: "11px", fontWeight: 600 }}>mins</span>
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                {dashboardData?.operationsSummary?.packaging?.runningLines || 0} Active Lines
-              </span>
-            </div>
-          </div>
-        </Card>
-
-        {/* Combined Manufacturing Summary Card */}
-        <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <div style={{ width: "32px", height: "32px", borderRadius: "8px", backgroundColor: "rgba(124, 58, 237, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#7C3AED" }}>
-                <Activity size={18} />
-              </div>
-              <div>
-                <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Combined Operations</h3>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Total Plant Manufacturing Floor</span>
-              </div>
-            </div>
-            <Badge variant="cyan">TOTAL PLANT</Badge>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "12px" }}>
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Total Planned Output</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.operationsSummary?.combined?.totalActual?.toLocaleString() || "129,850"}
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>
-                Target: {dashboardData?.operationsSummary?.combined?.totalTarget?.toLocaleString() || "138,000"}
-              </span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Overall Attainment</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.operationsSummary?.combined?.combinedAttainmentPercent || 94.1}%
-              </div>
-              <span style={{ fontSize: "10px", color: "#059669", fontWeight: 700 }}>Pacing Optimal</span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Combined OEE Average</span>
-              <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                {dashboardData?.operationsSummary?.combined?.combinedOee || 50.7}%
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>Across Processing & Packaging</span>
-            </div>
-
-            <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Floor Status</span>
-              <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", marginTop: "2px" }}>
-                {dashboardData?.operationsSummary?.combined?.status || "OPTIMAL"}
-              </div>
-              <span style={{ fontSize: "10px", color: "var(--text-muted)" }}>Zero Critical Holds</span>
-            </div>
-          </div>
-        </Card>
-
-      </div>
-
-      {/* 2. LABOUR HOUR-BY-HOUR (H/B) PACING WIDGET (REQUIREMENT 6) */}
-      <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Clock size={18} color="#0284C7" />
-            <div>
-              <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Labour Hour-by-Hour (H/B) Pacing Management
-              </h3>
-              <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                {dashboardData?.labourHbPacing?.totalOperationsHb?.eodProjection || "100.1% Attainment Projected by Shift End"}
-              </span>
-            </div>
-          </div>
-          <Badge variant="cyan">LIVE POSTGRESQL H/B LEDGER</Badge>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px" }}>
-          
-          {/* Section 1: Processing H/B */}
-          <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Section 1: Processing H/B (Formulation)</span>
-              <Badge variant={dashboardData?.labourHbPacing?.processingHb?.delta >= 0 ? "emerald" : "cyan"}>
-                {dashboardData?.labourHbPacing?.processingHb?.status || "On Pace"}
-              </Badge>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Target / Hour:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.processingHb?.targetPerHour?.toLocaleString() || "9,000"} L/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Actual / Hour:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.processingHb?.actualPerHour?.toLocaleString() || "8,870"} L/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Pitch Delta:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: (dashboardData?.labourHbPacing?.processingHb?.delta || -130) >= 0 ? "#059669" : "#D97706", fontFamily: "var(--font-mono)" }}>
-                  {(dashboardData?.labourHbPacing?.processingHb?.delta || -130) >= 0 ? `+${dashboardData?.labourHbPacing?.processingHb?.delta}` : `${dashboardData?.labourHbPacing?.processingHb?.delta || -130}`} L
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Pacing Rate:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.processingHb?.pacingPercent || 98.6}%
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 2: Packaging H/B */}
-          <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>Section 2: Packaging H/B (Bottling/Canning)</span>
-              <Badge variant={dashboardData?.labourHbPacing?.packagingHb?.delta >= 0 ? "emerald" : "warning"}>
-                {dashboardData?.labourHbPacing?.packagingHb?.status || "Ahead"}
-              </Badge>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Target / Hour:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.packagingHb?.targetPerHour?.toLocaleString() || "6,000"} U/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Actual / Hour:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.packagingHb?.actualPerHour?.toLocaleString() || "6,150"} U/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Pitch Delta:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  +{(dashboardData?.labourHbPacing?.packagingHb?.delta || 150)} Units
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Pacing Rate:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.packagingHb?.pacingPercent || 102.5}%
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 3: Total Operations Manufacturing H/B */}
-          <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "rgba(2, 132, 199, 0.04)", border: "1px solid rgba(2, 132, 199, 0.2)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <span style={{ fontSize: "12px", fontWeight: 800, color: "#0284C7" }}>Section 3: Total Operations Manufacturing H/B</span>
-              <Badge variant="cyan">COMBINED</Badge>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Combined Target:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.totalOperationsHb?.combinedTargetPerHour?.toLocaleString() || "15,000"}/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Combined Actual:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.totalOperationsHb?.combinedActualPerHour?.toLocaleString() || "15,020"}/h
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Net Delta:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  +{(dashboardData?.labourHbPacing?.totalOperationsHb?.netDelta || 20)} Net
-                </div>
-              </div>
-              <div>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Shift Pacing:</span>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.labourHbPacing?.totalOperationsHb?.shiftPacingPercent || 100.1}%
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </Card>
-
       {/* Main Content Layout */}
-      <div className="dashboard-grid-layout">
+      <div style={{ display: "flex", flexDirection: "column", gap: "24px", width: "100%" }}>
         
         {/* Left Side: Plant Performance & Loss Analysis */}
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
@@ -792,125 +474,6 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
                   No significant losses recorded for this period/plant.
                 </div>
               )}
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Side: AI Briefing, Risks & Standard vs Actual (Pending) */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-          
-          {/* Executive Alerts Engine */}
-          <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-            <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "12px", margin: "0 0 12px 0" }}>Strategic Risks & Opportunities</h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {executiveAlerts.map((alert, idx) => {
-                const Icon = alert.icon;
-                return (
-                  <div 
-                    key={idx} 
-                    onClick={() => navigate(alert.link)}
-                    style={{ 
-                      display: "flex", 
-                      gap: "10px", 
-                      alignItems: "flex-start", 
-                      padding: "10px", 
-                      borderRadius: "8px", 
-                      backgroundColor: alert.bg, 
-                      border: `1px solid ${alert.border}`,
-                      cursor: "pointer",
-                      transition: "opacity 0.2s"
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.opacity = 0.8}
-                    onMouseLeave={(e) => e.currentTarget.style.opacity = 1}
-                  >
-                    <Icon size={16} color={alert.color} style={{ flexShrink: 0, marginTop: "2px" }} />
-                    <div>
-                      <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>{alert.title}</span>
-                      <p style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>{alert.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          {/* AI Briefing Card */}
-          <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid rgba(124, 58, 237, 0.3)", background: "linear-gradient(135deg, rgba(124, 58, 237, 0.04) 0%, #FFFFFF 100%)", padding: "20px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-              <BrainCircuit size={18} color="#7C3AED" />
-              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Executive AI Briefing & Governance</h3>
-            </div>
-            <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: "1.6" }}>
-              Enterprise production achievement is <strong style={{ color: "#0284C7" }}>{productionStats.achievement}%</strong>. 
-              {Number(productionStats.achievement) < 90 ? " Focus on resolving top downtime events to meet monthly volume targets." : " Output is tracking well against targets."}
-            </p>
-            <div style={{ marginTop: "16px", display: "flex", gap: "8px" }}>
-              <Button variant="primary" size="sm" style={{ flex: 1 }} onClick={() => setIsAiModalOpen(true)}>
-                Approve AI Recommendation
-              </Button>
-            </div>
-          </Card>
-
-          {/* Cost Analysis: Bulk Formulation vs Packaging Conversion Cost (Requirement 5) */}
-          <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px" }}>
-              <div>
-                <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Cost Analysis: Bulk vs Packaging Conversion
-                </h3>
-                <span style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
-                  Budget: {dashboardData?.standardCostTarget || "$270,000"} | Variance: {dashboardData?.costVariance || "+$3,400"}
-                </span>
-              </div>
-              <Badge variant={dashboardData?.costAnalysis?.netVarianceUSD <= 0 ? "emerald" : "destructive"}>
-                {dashboardData?.costAnalysis?.varianceStatus || "Unfavorable (+1.3%)"}
-              </Badge>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "14px" }}>
-              <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Bulk / Formulation Cost</span>
-                <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.costAnalysis?.bulkFormulationCostUSD ? `$${dashboardData.costAnalysis.bulkFormulationCostUSD.toLocaleString()}` : "$168,200"}
-                </div>
-                <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                  {dashboardData?.costAnalysis?.bulkCostPerUnit || "$3.78 / Liter"}
-                </span>
-              </div>
-
-              <div style={{ padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-                <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Packaging Conversion</span>
-                <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {dashboardData?.costAnalysis?.packagingConversionCostUSD ? `$${dashboardData.costAnalysis.packagingConversionCostUSD.toLocaleString()}` : "$105,200"}
-                </div>
-                <span style={{ fontSize: "10px", color: "var(--text-secondary)" }}>
-                  {dashboardData?.costAnalysis?.packagingCostPerUnit || "$3.42 / Unit"}
-                </span>
-              </div>
-            </div>
-
-            {/* Department Breakdown */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-                Variance Drivers by Department
-              </span>
-              {(dashboardData?.costAnalysis?.costBreakdown || [
-                { category: "Raw Concentrate & Ingredients", department: "Processing", actual: "$138,400", standard: "$135,000", variance: "+$3,400", driver: "Spot price drift on organic concentrate" },
-                { category: "Blending Machine & CIP Utilities", department: "Processing", actual: "$29,800", standard: "$30,000", variance: "-$200", driver: "Optimized thermal efficiency" },
-                { category: "Bottles, Cans & Closures", department: "Packaging", actual: "$68,500", standard: "$69,000", variance: "-$500", driver: "Volume contract locked" },
-                { category: "Packaging Line Labor & OT", department: "Packaging", actual: "$36,700", standard: "$36,000", variance: "+$700", driver: "Line catch-up overtime" }
-              ]).map((item, idx) => (
-                <div key={idx} style={{ padding: "8px 10px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "12px", flexWrap: "wrap", gap: "6px" }}>
-                  <div>
-                    <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{item.category}</span>
-                    <span style={{ fontSize: "10px", color: "var(--text-muted)", display: "block" }}>{item.department} — {item.driver}</span>
-                  </div>
-                  <div style={{ textAlign: "right", fontFamily: "var(--font-mono)" }}>
-                    <span style={{ fontWeight: 800, color: item.variance.startsWith("+") ? "#DC2626" : "#059669" }}>{item.variance}</span>
-                    <span style={{ fontSize: "10px", color: "var(--text-muted)", display: "block" }}>Act: {item.actual}</span>
-                  </div>
-                </div>
-              ))}
             </div>
           </Card>
         </div>
