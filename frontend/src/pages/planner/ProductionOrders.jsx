@@ -399,9 +399,6 @@ export function ProductionOrders() {
             </h1>
             <Badge variant="amber">{totalOrders} TOTAL ORDERS</Badge>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "var(--text-secondary)" }}>
-            Manage manufacturing work orders, view live batch progress, and dispatch to lines with real-time API sync.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>

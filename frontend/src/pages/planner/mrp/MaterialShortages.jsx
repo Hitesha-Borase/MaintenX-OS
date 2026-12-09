@@ -96,7 +96,7 @@ export function MaterialShortages() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-            Material Shortage Exceptions & Supplier Expediting
+            Material Shortages & Rush Orders
           </h1>
         </div>
       </div>
