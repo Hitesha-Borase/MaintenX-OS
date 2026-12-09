@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   SearchCode,
@@ -55,6 +55,10 @@ export function Investigations() {
   const [editingRca, setEditingRca] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [summaryData, setSummaryData] = useState(null);
+  const tableRef = useRef(null);
+  const scrollToTable = () => {
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   const [newTitle, setNewTitle] = useState("");
   const [newAssetId, setNewAssetId] = useState("");
@@ -111,10 +115,10 @@ export function Investigations() {
     const selectedAsset = assetPool.find((a) => a.id === newAssetId || a.assetCode === newAssetId) || assetPool[0] || {};
     const selectedLine = (availableLines || []).find((l) => l.id === newLineId || l.code === newLineId) || {};
 
-    const assetCode = selectedAsset.assetCode || selectedAsset.id || newAssetId || "FM-001";
-    const assetName = selectedAsset.name || selectedAsset.assetName || "Critical Equipment";
-    const lineId = selectedLine.code || selectedLine.id || selectedAsset.lineId || newLineId || "LIN-01";
-    const lineName = selectedLine.name || selectedAsset.lineName || "Line 1 — Production";
+    const assetCode = selectedAsset.assetCode || selectedAsset.id || newAssetId || "";
+    const assetName = selectedAsset.name || selectedAsset.assetName || "";
+    const lineId = selectedLine.code || selectedLine.id || selectedAsset.lineId || newLineId || "";
+    const lineName = selectedLine.name || selectedAsset.lineName || "";
 
     try {
       await maintenanceService.createRCAInvestigation({
@@ -296,6 +300,7 @@ export function Investigations() {
           unit="In Progress"
           icon={SearchCode}
           colorVariant="rose"
+          onClick={() => { setSeverityFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
           title="Causes Confirmed"
@@ -303,6 +308,7 @@ export function Investigations() {
           unit="Verified"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => scrollToTable()}
         />
         <StatCard
           title="Analysis Method"
@@ -310,6 +316,7 @@ export function Investigations() {
           unit="Standard"
           icon={Layers}
           colorVariant="cyan"
+          onClick={() => navigate("/ci/rca/occurrence")}
         />
         <StatCard
           title="Avg. Response Time"
@@ -317,10 +324,12 @@ export function Investigations() {
           unit="To Control"
           icon={Clock}
           colorVariant="emerald"
+          onClick={() => scrollToTable()}
         />
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef}>
       <Card
         style={{
           backgroundColor: "#FFFFFF",
@@ -569,6 +578,7 @@ export function Investigations() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* CREATE RCA MODAL */}
       {isCreateModalOpen && (

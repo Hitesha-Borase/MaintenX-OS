@@ -142,10 +142,10 @@ export function CIDashboard() {
     await initiateRCA({
       title: rcaForm.title.trim(),
       stage: rcaForm.stage || "PACKAGING",
-      assetId: selectedAsset.assetCode || selectedAsset.id || rcaForm.assetId || "AST-001",
-      assetName: selectedAsset.name || selectedAsset.assetName || "Selected Production Equipment",
-      lineId: selectedLine.code || selectedLine.id || rcaForm.lineId || "LIN-01",
-      lineName: selectedLine.name || "Line 1 — Production",
+      assetId: selectedAsset.assetCode || selectedAsset.id || rcaForm.assetId || "",
+      assetName: selectedAsset.name || selectedAsset.assetName || "",
+      lineId: selectedLine.code || selectedLine.id || rcaForm.lineId || "",
+      lineName: selectedLine.name || "",
       severity: rcaForm.severity,
       problemStatement: rcaForm.description.trim() || rcaForm.title.trim(),
     });
@@ -180,8 +180,8 @@ export function CIDashboard() {
       eventName: lossForm.eventName.trim(),
       stage: lossForm.stage || "PROCESSING",
       category: lossForm.category || "Yield Loss",
-      assetId: selectedAsset.assetCode || selectedAsset.id || lossForm.assetId || "AST-001",
-      lineId: selectedLine.code || selectedLine.id || lossForm.lineId || "LIN-01",
+      assetId: selectedAsset.assetCode || selectedAsset.id || lossForm.assetId || "",
+      lineId: selectedLine.code || selectedLine.id || lossForm.lineId || "",
       hoursLost: Number(lossForm.hoursLost) || 0,
       unitsLost: Number(lossForm.unitsLost) || 0,
       financialImpactUSD: Number(lossForm.financialImpactUSD) || 0,
@@ -270,7 +270,7 @@ export function CIDashboard() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              CI / Engineering Control Center
+              CI / Engineering Dashboard
             </h1>
             <Badge variant="cyan">CONTINUOUS IMPROVEMENT & RELIABILITY</Badge>
           </div>

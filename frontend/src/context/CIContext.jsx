@@ -292,10 +292,10 @@ export function CIProvider({ children }) {
     if (typeof assetOrId === "object" && assetOrId !== null) {
       payload = {
         title: assetOrId.title || customProblem || "Critical Component Failure Investigation",
-        assetId: assetOrId.assetId || "AST-001",
-        assetName: assetOrId.assetName || "Production Asset",
-        lineId: assetOrId.lineId || "LIN-01",
-        lineName: assetOrId.lineName || "Line 1 — Production",
+        assetId: assetOrId.assetId || "",
+        assetName: assetOrId.assetName || "",
+        lineId: assetOrId.lineId || "",
+        lineName: assetOrId.lineName || "",
         plantId: assetOrId.plantId || activePlantId,
         sourceBreakdownId: assetOrId.sourceBreakdownId || sourceBreakdownId || null,
         sourceWorkOrderId: assetOrId.sourceWorkOrderId || null,
@@ -304,7 +304,7 @@ export function CIProvider({ children }) {
         currentPhase: "Event",
         problemStatement: assetOrId.problemStatement || assetOrId.description || customProblem || "Investigation initiated to determine root cause and implement permanent CAPA.",
         leadInvestigator: currentUser,
-        teamMembers: [currentUser, "Marcus Vance (Maintenance Lead)", "Sarah Jenkins (QA)"],
+        teamMembers: [currentUser],
         eventDate: new Date().toISOString().substring(0, 10),
         daysActive: 1,
         stage: assetOrId.stage || extraFields.stage || "PACKAGING",
@@ -316,18 +316,18 @@ export function CIProvider({ children }) {
       const asset = reliabilityRecords.find((r) => r.assetId === assetId) ||
                     (typeof availableAssets !== "undefined" && availableAssets.find((a) => a.id === assetId || a.assetId === assetId || a.assetCode === assetId)) ||
                     (typeof masterAssets !== "undefined" && masterAssets.find((a) => a.assetId === assetId || a.id === assetId)) || {
-                      assetName: "Production Machine",
-                      lineId: "LIN-01",
-                      lineName: "Line 1 — Production",
+                      assetName: "",
+                      lineId: "",
+                      lineName: "",
                       plantId: activePlantId
                     };
 
       payload = {
         title: customProblem || extraFields.title || `Investigation — ${asset.assetName || asset.name || "Equipment"} Breakdown`,
-        assetId: asset.assetId || asset.assetCode || asset.id || assetId || "AST-001",
-        assetName: asset.assetName || asset.name || "Critical Equipment",
-        lineId: asset.lineId || extraFields.lineId || "LIN-01",
-        lineName: asset.lineName || extraFields.lineName || "Line 1 — Production",
+        assetId: asset.assetId || asset.assetCode || asset.id || assetId || "",
+        assetName: asset.assetName || asset.name || "",
+        lineId: asset.lineId || extraFields.lineId || "",
+        lineName: asset.lineName || extraFields.lineName || "",
         plantId: asset.plantId || extraFields.plantId || activePlantId,
         sourceBreakdownId: sourceBreakdownId || null,
         sourceWorkOrderId: null,
@@ -337,7 +337,7 @@ export function CIProvider({ children }) {
         stage: extraFields.stage || asset.stage || "PACKAGING",
         problemStatement: customProblem || extraFields.problemStatement || `Systematic failure detected on ${asset.assetName || asset.name || "equipment"}. Investigation initiated to determine root cause and implement permanent CAPA.`,
         leadInvestigator: currentUser,
-        teamMembers: [currentUser, "Marcus Vance (Maintenance Lead)", "Sarah Jenkins (QA)"],
+        teamMembers: [currentUser],
         eventDate: new Date().toISOString().substring(0, 10),
         daysActive: 1,
         whyTree: defaultWhyTree,

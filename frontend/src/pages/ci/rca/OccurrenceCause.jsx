@@ -163,13 +163,15 @@ export function OccurrenceCause() {
           unit={currentInv ? (isConfirmed ? "Validated" : "Under Review") : "No Active Case"}
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
           title="Active Asset"
-          value={currentInv?.assetName ? (currentInv.assetName.substring(0, 14) + "...") : "None Selected"}
+          value={currentInv?.assetName ? (currentInv.assetName.length > 14 ? currentInv.assetName.substring(0, 14) + "..." : currentInv.assetName) : "None Selected"}
           unit={currentInv?.assetId || "No Asset"}
           icon={ShieldAlert}
           colorVariant="rose"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
           title="5-Why Tree Depth"
@@ -177,6 +179,7 @@ export function OccurrenceCause() {
           unit="Formulated"
           icon={GitBranch}
           colorVariant="cyan"
+          onClick={() => navigate("/ci/rca/hypothesis")}
         />
         <StatCard
           title="Investigation Status"
@@ -184,6 +187,7 @@ export function OccurrenceCause() {
           unit={currentInv?.currentPhase || "No Phase"}
           icon={Sparkles}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/rca/escape")}
         />
       </div>
 

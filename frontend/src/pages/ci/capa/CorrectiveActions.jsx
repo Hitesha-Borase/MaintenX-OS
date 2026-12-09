@@ -191,32 +191,36 @@ export function CorrectiveActions() {
         }}
       >
         <StatCard
-          title="Open Corrective Actions"
+          title="Open Actions"
           value={correctiveList.filter((a) => a.status === "Open" || a.status === "In Progress").length.toString()}
           unit="In Progress"
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => { setStatusFilter("Open"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
           title="Overdue Items"
           value={overdueCapaCount.toString()}
-          unit="Requires Attention"
+          unit="Needs Attention"
           icon={AlertTriangle}
           colorVariant={overdueCapaCount > 0 ? "amber" : "emerald"}
+          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
           title="Verified Closed"
           value={correctiveList.filter((a) => a.status === "Verified" || a.status === "Closed").length.toString()}
-          unit="Verified Effective"
+          unit="Verified"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => { setStatusFilter("Verified"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Compliance Target"
+          title="On-Time Rate"
           value={correctiveList.length > 0 ? `${Math.round(((correctiveList.length - overdueCapaCount) / correctiveList.length) * 100)}%` : "0%"}
-          unit="Audit Ready"
+          unit="Compliance"
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
       </div>
 

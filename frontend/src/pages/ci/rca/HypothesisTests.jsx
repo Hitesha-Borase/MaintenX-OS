@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Zap,
@@ -37,6 +37,11 @@ export function HypothesisTests() {
   const [selectedRcaFilter, setSelectedRcaFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  const tableRef = useRef(null);
+  const scrollToTable = () => {
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   useEffect(() => {
     ciService.getHypotheses(selectedRcaFilter).catch((err) => console.warn("Hypotheses load:", err.message));
@@ -156,34 +161,39 @@ export function HypothesisTests() {
         <StatCard
           title="Tested Hypotheses"
           value={hypotheses.length.toString()}
-          unit="Formulated"
+          unit="Total"
           icon={FlaskConical}
           colorVariant="cyan"
+          onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Validated Root Causes"
+          title="Confirmed Causes"
           value={hypotheses.filter((h) => h.validationStatus === "Confirmed Root Cause").length.toString()}
           unit="Confirmed"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Refuted Causes"
+          title="Ruled Out"
           value={hypotheses.filter((h) => h.validationStatus === "Refuted").length.toString()}
-          unit="Ruled Out"
+          unit="Refuted"
           icon={XCircle}
           colorVariant="rose"
+          onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Evidence Strength"
-          value="Empirical"
-          unit="SCADA + Physical"
+          title="Tests Completed"
+          value={`${hypotheses.length > 0 ? Math.round((hypotheses.filter((h) => h.validationStatus === "Confirmed Root Cause" || h.validationStatus === "Refuted").length / hypotheses.length) * 100) : 0}%`}
+          unit="Verified"
           icon={Zap}
           colorVariant="emerald"
+          onClick={() => scrollToTable()}
         />
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef}>
       <Card
         style={{
           backgroundColor: "#FFFFFF",
@@ -350,6 +360,7 @@ export function HypothesisTests() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* Formulate Hypothesis Modal */}
       {isAddModalOpen && (

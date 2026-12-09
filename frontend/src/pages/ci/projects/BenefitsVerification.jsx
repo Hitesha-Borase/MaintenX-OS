@@ -183,30 +183,34 @@ export function BenefitsVerification() {
         <StatCard
           title="Verified & Locked"
           value={verifiedCount.toString()}
-          unit="Certified Projects"
+          unit="Projects"
           icon={Lock}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Pending GM Review"
+          title="Pending Review"
           value={pendingCount.toString()}
           unit="Awaiting Lock"
           icon={Clock}
           colorVariant={pendingCount > 0 ? "amber" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Locked Realized Benefit"
+          title="Locked Realized Savings"
           value={`$${realizedSavings.toLocaleString()}`}
           unit="Verified YTD"
           icon={DollarSign}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/projects/savings")}
         />
         <StatCard
           title="Audit Trail Status"
           value={summaryData?.auditTrailStatus?.split(" ")[0] || "Certified"}
-          unit={summaryData?.complianceStandard || "Immutable"}
+          unit={summaryData?.complianceStandard || "Verified"}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

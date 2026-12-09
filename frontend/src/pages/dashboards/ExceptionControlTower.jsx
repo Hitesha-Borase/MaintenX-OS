@@ -1,14 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   AlertTriangle,
   AlertOctagon,
-  ShieldAlert,
-  ArrowUpRight,
   UserCheck,
   CheckCircle2,
   Clock,
   Filter,
-  Download,
   Search,
   ChevronRight,
   ExternalLink,
@@ -71,7 +68,10 @@ export function ExceptionControlTower() {
 
   const [selectedSeverity, setSelectedSeverity] = useState("ALL");
   const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const listSectionRef = useRef(null);
+  const scrollToList = () => listSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Drawer / Modal states
   const [activeDrawerException, setActiveDrawerException] = useState(null);
@@ -111,11 +111,13 @@ export function ExceptionControlTower() {
     setResolutionNotes(existingCleanNotes);
     const defaultSigner = currentRole?.user?.name 
       ? `${currentRole.user.name} (${currentRole.label || "Plant Manager"})` 
-      : "Alex Morgan (Plant Manager)";
+      : "Plant Manager";
     setResolverName(defaultSigner);
   };
 
   const filteredExceptions = exceptions.filter((exc) => {
+    if (statusFilter === "RESOLVED" && exc.status !== "Resolved") return false;
+    if (statusFilter === "ACTIVE" && exc.status === "Resolved") return false;
     if (selectedSeverity !== "ALL" && exc.severity !== selectedSeverity) return false;
     if (selectedCategory !== "ALL" && exc.category !== selectedCategory) return false;
     if (searchQuery.trim()) {
@@ -149,7 +151,7 @@ export function ExceptionControlTower() {
   const handleResolve = (e) => {
     e.preventDefault();
     if (!resolveModalException) return;
-    const author = resolverName.trim() || currentRole?.user?.name || "Alex Morgan";
+    const author = resolverName.trim() || currentRole?.user?.name || "Plant Manager";
     const fullNotes = `[Resolved by ${author}]: ${resolutionNotes.trim()}`;
     const nowIso = new Date().toISOString();
     updateExceptionStatus(resolveModalException.id, "Resolved", fullNotes);
@@ -212,62 +214,123 @@ export function ExceptionControlTower() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Exception & Control Tower
+              Alerts &amp; Control Tower
             </h1>
-            <Badge variant={p1Count > 0 ? "rose" : "emerald"} dot>
-              {p1Count > 0 ? `${p1Count} P1 Outages Active` : "All Clear"}
-            </Badge>
+            <span
+              onClick={() => setSelectedSeverity((prev) => (prev === "P1" ? "ALL" : "P1"))}
+              style={{ cursor: "pointer" }}
+              title="Click to filter Critical (P1) alerts"
+            >
+              <Badge variant={p1Count > 0 ? "rose" : "emerald"} dot>
+                {p1Count > 0 ? `${p1Count} Critical Alerts Open` : "All Clear"}
+              </Badge>
+            </span>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Cross-facility unified triage, automated escalation, and incident resolution center.
+            Track active plant issues, assign team members, and mark problems as resolved.
           </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsCreateModalOpen(true)}>
-            Log New Exception
+            Report New Issue
           </Button>
         </div>
       </div>
 
       {/* Severity Ticker Cards */}
       <div className="grid-4">
-        <StatCard
-          title="P1 - Critical Alerts"
-          value={p1Count.toString()}
-          unit="active"
-          trend={{ value: p1Count > 0 ? "Line Halt" : "Nominal", isPositive: p1Count === 0, text: "immediate triage" }}
-          icon={AlertOctagon}
-          colorVariant="rose"
-          onClick={() => setSelectedSeverity("P1")}
-        />
-        <StatCard
-          title="P2 - High Risk"
-          value={p2Count.toString()}
-          unit="active"
-          trend={{ value: "4h SLA", isPositive: false, text: "action required" }}
-          icon={AlertTriangle}
-          colorVariant="amber"
-          onClick={() => setSelectedSeverity("P2")}
-        />
-        <StatCard
-          title="P3 - Medium Warnings"
-          value={p3Count.toString()}
-          unit="active"
-          trend={{ value: "24h SLA", isPositive: true, text: "monitoring" }}
-          icon={Clock}
-          colorVariant="cyan"
-          onClick={() => setSelectedSeverity("P3")}
-        />
-        <StatCard
-          title="Resolved Exceptions"
-          value={resolvedCount.toString()}
-          unit="closed"
-          trend={{ value: "100% Verified", isPositive: true, text: "this shift" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-          onClick={() => setSelectedSeverity("ALL")}
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "ACTIVE" && selectedSeverity === "P1" ? "2px solid #DC2626" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Critical Alerts (P1)"
+            value={p1Count.toString()}
+            unit="active"
+            trend={{ value: p1Count > 0 ? "Urgent" : "None", isPositive: p1Count === 0, text: p1Count > 0 ? "immediate action" : "all clear" }}
+            icon={AlertOctagon}
+            colorVariant="rose"
+            onClick={() => {
+              const next = selectedSeverity === "P1" && statusFilter === "ACTIVE" ? "ALL" : "P1";
+              setSelectedSeverity(next);
+              setStatusFilter(next === "ALL" ? "ALL" : "ACTIVE");
+              scrollToList();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "ACTIVE" && selectedSeverity === "P2" ? "2px solid #D97706" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="High Priority (P2)"
+            value={p2Count.toString()}
+            unit="active"
+            trend={{ value: p2Count > 0 ? "4h Target" : "None", isPositive: p2Count === 0, text: p2Count > 0 ? "fix within 4 hrs" : "no high issues" }}
+            icon={AlertTriangle}
+            colorVariant="amber"
+            onClick={() => {
+              const next = selectedSeverity === "P2" && statusFilter === "ACTIVE" ? "ALL" : "P2";
+              setSelectedSeverity(next);
+              setStatusFilter(next === "ALL" ? "ALL" : "ACTIVE");
+              scrollToList();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "ACTIVE" && selectedSeverity === "P3" ? "2px solid #06B6D4" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Medium Warnings (P3)"
+            value={p3Count.toString()}
+            unit="active"
+            trend={{ value: p3Count > 0 ? "24h Target" : "None", isPositive: true, text: p3Count > 0 ? "monitor today" : "no warnings" }}
+            icon={Clock}
+            colorVariant="cyan"
+            onClick={() => {
+              const next = selectedSeverity === "P3" && statusFilter === "ACTIVE" ? "ALL" : "P3";
+              setSelectedSeverity(next);
+              setStatusFilter(next === "ALL" ? "ALL" : "ACTIVE");
+              scrollToList();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "RESOLVED" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Resolved Issues"
+            value={resolvedCount.toString()}
+            unit="closed"
+            trend={{ value: resolvedCount > 0 ? "Closed" : "None", isPositive: true, text: resolvedCount > 0 ? "completed" : "none closed yet" }}
+            icon={CheckCircle2}
+            colorVariant="emerald"
+            onClick={() => {
+              setSelectedSeverity("ALL");
+              setStatusFilter((prev) => (prev === "RESOLVED" ? "ALL" : "RESOLVED"));
+              scrollToList();
+            }}
+          />
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -279,7 +342,7 @@ export function ExceptionControlTower() {
               type="text"
               className="form-input"
               style={{ paddingLeft: "32px", height: "34px", fontSize: "12px" }}
-              placeholder=""
+              placeholder="Search issue, machine, or person..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -293,9 +356,12 @@ export function ExceptionControlTower() {
               className="form-select"
               style={{ height: "34px", padding: "4px 10px", fontSize: "12px", width: "auto" }}
               value={selectedSeverity}
-              onChange={(e) => setSelectedSeverity(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter("ALL");
+                setSelectedSeverity(e.target.value);
+              }}
             >
-              <option value="ALL">All Severities</option>
+              <option value="ALL">All Priorities</option>
               <option value="P1">P1 - Critical</option>
               <option value="P2">P2 - High</option>
               <option value="P3">P3 - Medium</option>
@@ -309,27 +375,32 @@ export function ExceptionControlTower() {
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
           >
-            <option value="ALL">All Categories</option>
-            <option value="Production At Risk">Production At Risk</option>
-            <option value="Quality / Food Safety">Quality / Food Safety</option>
-            <option value="Maintenance / Breakdown">Maintenance / Breakdown</option>
-            <option value="Material / Inventory">Material / Inventory</option>
-            <option value="Labour">Labour</option>
-            <option value="Customer / Shipment">Customer / Shipment</option>
+            <option value="ALL">All Issue Types</option>
+            {Array.from(new Set([
+              ...exceptions.map((e) => e.category).filter(Boolean),
+              "Production At Risk",
+              "Quality / Food Safety",
+              "Maintenance / Breakdown",
+              "Material / Inventory",
+              "Labour",
+              "Customer / Shipment"
+            ])).map((cat) => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
           </select>
         </div>
       </Card>
 
       {/* Exception Queue List */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      <div ref={listSectionRef} style={{ display: "flex", flexDirection: "column", gap: "12px", scrollMarginTop: "16px" }}>
         {filteredExceptions.length === 0 ? (
           <Card style={{ textAlign: "center", padding: "48px 24px" }}>
             <CheckCircle2 size={40} style={{ color: "#10B981", margin: "0 auto 12px" }} />
             <h3 style={{ fontSize: "16px", fontWeight: 600, color: "var(--text-primary)" }}>
-              No Exceptions Found in Database
+              No Active Issues Found
             </h3>
             <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-              All systems are normal. Use the "+ Log New Exception" button to manually log an incident to PostgreSQL.
+              Everything is running normally. Click &quot;+ Report New Issue&quot; if you want to log a new problem.
             </p>
           </Card>
         ) : (
@@ -379,16 +450,19 @@ export function ExceptionControlTower() {
                   <h3 style={{ fontSize: "15px", fontWeight: 700, color: "var(--text-primary)" }}>
                     {exc.title}
                   </h3>
-                  <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                    {exc.impactDescription || exc.impact || exc.description}
-                  </p>
+                  {(exc.impactDescription || exc.impact || exc.description) &&
+                    (exc.impactDescription || exc.impact || exc.description).trim() !== (exc.title || "").trim() && (
+                    <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                      {exc.impactDescription || exc.impact || exc.description}
+                    </p>
+                  )}
                 </div>
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)", fontSize: "12px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "16px", color: "var(--text-muted)" }}>
-                    <span>Target: <strong style={{ color: "var(--text-primary)" }}>{exc.assetOrOrder}</strong></span>
-                    <span>Owner: <strong style={{ color: "#38BDF8" }}>{exc.owner}</strong></span>
-                    <span>Escalation: <strong style={{ color: "var(--text-secondary)" }}>{exc.escalationLevel}</strong></span>
+                    <span>Machine / Order: <strong style={{ color: "var(--text-primary)" }}>{exc.assetOrOrder}</strong></span>
+                    <span>Assigned To: <strong style={{ color: "#38BDF8" }}>{exc.owner}</strong></span>
+                    <span>Priority Level: <strong style={{ color: "var(--text-secondary)" }}>{exc.escalationLevel}</strong></span>
                   </div>
 
                   <div style={{ display: "flex", gap: "8px" }}>
@@ -403,7 +477,7 @@ export function ExceptionControlTower() {
                             openAssignModal(exc);
                           }}
                         >
-                          {exc.owner && exc.owner !== "Unassigned" ? "Reassign" : "Assign Owner"}
+                          {exc.owner && exc.owner !== "Unassigned" ? "Change Person" : "Assign Person"}
                         </Button>
                         <Button
                           variant="success"
@@ -414,11 +488,19 @@ export function ExceptionControlTower() {
                             openResolveModal(exc);
                           }}
                         >
-                          Resolve
+                          Mark Resolved
                         </Button>
                       </>
                     )}
-                    <Button variant="ghost" size="sm" icon={ChevronRight}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={ChevronRight}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setActiveDrawerException(exc);
+                      }}
+                    >
                       View Details
                     </Button>
                   </div>
@@ -433,7 +515,7 @@ export function ExceptionControlTower() {
       <Drawer
         isOpen={!!activeDrawerException}
         onClose={() => setActiveDrawerException(null)}
-        title={`Exception Details: ${activeDrawerException?.id}`}
+        title={`Issue Details: ${activeDrawerException?.id}`}
         subtitle={activeDrawerException?.category}
         width="540px"
         footer={
@@ -445,7 +527,7 @@ export function ExceptionControlTower() {
                   icon={UserCheck}
                   onClick={() => openAssignModal(activeDrawerException)}
                 >
-                  {activeDrawerException.owner && activeDrawerException.owner !== "Unassigned" ? "Reassign" : "Assign Owner"}
+                  {activeDrawerException.owner && activeDrawerException.owner !== "Unassigned" ? "Change Person" : "Assign Person"}
                 </Button>
                 <Button
                   variant="success"
@@ -481,25 +563,25 @@ export function ExceptionControlTower() {
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                <span style={{ color: "var(--text-muted)" }}>Target Asset / Batch:</span>
+                <span style={{ color: "var(--text-muted)" }}>Machine / Order:</span>
                 <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{activeDrawerException.assetOrOrder}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                <span style={{ color: "var(--text-muted)" }}>Manufacturing Stage:</span>
+                <span style={{ color: "var(--text-muted)" }}>Plant Area:</span>
                 <span style={{ fontWeight: 600, color: activeDrawerException.stage === "PROCESSING" ? "#F59E0B" : "#38BDF8" }}>
                   {activeDrawerException.stage || "PACKAGING"}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                <span style={{ color: "var(--text-muted)" }}>Assigned Incident Owner:</span>
+                <span style={{ color: "var(--text-muted)" }}>Assigned Person:</span>
                 <span style={{ fontWeight: 600, color: "#38BDF8" }}>{activeDrawerException.owner}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                <span style={{ color: "var(--text-muted)" }}>Escalation Tier:</span>
+                <span style={{ color: "var(--text-muted)" }}>Priority Level:</span>
                 <span style={{ fontWeight: 600, color: "#F59E0B" }}>{activeDrawerException.escalationLevel}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-                <span style={{ color: "var(--text-muted)" }}>Reported / Logged At:</span>
+                <span style={{ color: "var(--text-muted)" }}>Reported At:</span>
                 <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
                   {activeDrawerException.createdAt ? new Date(activeDrawerException.createdAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recently"}
                 </span>
@@ -550,12 +632,12 @@ export function ExceptionControlTower() {
       <Modal
         isOpen={!!assignModalException}
         onClose={() => setAssignModalException(null)}
-        title={assignModalException?.owner && assignModalException?.owner !== "Unassigned" ? "Reassign / Escalate Exception" : "Assign Incident Owner"}
-        subtitle={`Update owner or management escalation tier for ${assignModalException?.id}`}
+        title={assignModalException?.owner && assignModalException?.owner !== "Unassigned" ? "Change Assigned Person" : "Assign Person"}
+        subtitle={`Choose who will handle issue ${assignModalException?.id}`}
       >
         <form onSubmit={handleAssign} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div className="form-group">
-            <label className="form-label">Assign Incident Owner</label>
+            <label className="form-label">Assign To</label>
             <input
               type="text"
               className="form-input"
@@ -575,7 +657,7 @@ export function ExceptionControlTower() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Escalation Tier</label>
+            <label className="form-label">Priority Level</label>
             <select className="form-select" value={newEscalation} onChange={(e) => setNewEscalation(e.target.value)}>
               <option value="Level 1 (Shift Supervisor)">Level 1 (Shift Supervisor - Response in 30m)</option>
               <option value="Level 2 (Plant Ops Manager)">Level 2 (Plant Ops Manager - Response in 15m)</option>
@@ -588,7 +670,7 @@ export function ExceptionControlTower() {
               Cancel
             </Button>
             <Button variant="primary" type="submit" icon={UserCheck}>
-              Confirm Assignment
+              Save Assignment
             </Button>
           </div>
         </form>
@@ -598,24 +680,24 @@ export function ExceptionControlTower() {
       <Modal
         isOpen={!!resolveModalException}
         onClose={() => setResolveModalException(null)}
-        title="Resolve & Close Exception"
-        subtitle={`Verify corrective action outcome for ${resolveModalException?.id}`}
+        title="Close & Resolve Issue"
+        subtitle={`Enter what was fixed for ${resolveModalException?.id}`}
       >
         <form onSubmit={handleResolve} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div className="form-group">
-            <label className="form-label">Resolved By (Signing Authority)</label>
+            <label className="form-label">Resolved By</label>
             <input
               type="text"
               className="form-input"
               value={resolverName}
               onChange={(e) => setResolverName(e.target.value)}
-              placeholder="e.g. Alex Morgan (Plant Manager)"
+              placeholder="e.g. Plant Manager"
               required
             />
           </div>
 
           <div className="form-group">
-            <label className="form-label">Resolution Summary & Corrective Notes *</label>
+            <label className="form-label">What Was Fixed? *</label>
             <textarea
               className="form-textarea"
               rows={4}
@@ -641,12 +723,12 @@ export function ExceptionControlTower() {
       <Modal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        title="Log Manufacturing Exception"
-        subtitle="Submit a critical operational discrepancy to the Control Tower"
+        title="Report New Issue"
+        subtitle="Submit a new plant issue or breakdown"
       >
         <form onSubmit={handleCreateException} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div className="form-group">
-            <label className="form-label">Severity Level</label>
+            <label className="form-label">Priority</label>
             <select className="form-select" value={newSeverity} onChange={(e) => setNewSeverity(e.target.value)}>
               <option value="P1">P1 - Critical (Immediate Production Halt Risk)</option>
               <option value="P2">P2 - High (Degraded Speed / 4h Window)</option>
@@ -656,7 +738,7 @@ export function ExceptionControlTower() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Category</label>
+            <label className="form-label">Issue Type</label>
             <select className="form-select" value={newCat} onChange={(e) => setNewCat(e.target.value)}>
               <option value="Production At Risk">Production At Risk</option>
               <option value="Quality / Food Safety">Quality / Food Safety</option>
@@ -668,7 +750,7 @@ export function ExceptionControlTower() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Manufacturing Stage</label>
+            <label className="form-label">Plant Area</label>
             <select className="form-select" value={newStage} onChange={(e) => setNewStage(e.target.value)}>
               <option value="PROCESSING">PROCESSING</option>
               <option value="PACKAGING">PACKAGING</option>
@@ -676,11 +758,11 @@ export function ExceptionControlTower() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Exception Title *</label>
+            <label className="form-label">Issue Title *</label>
             <input
               type="text"
               className="form-input"
-              placeholder="e.g. Capper Chuck #4 Torque Micro-Slip"
+              placeholder="e.g. Smokehouse #2 Temp Drift"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               required
@@ -688,18 +770,18 @@ export function ExceptionControlTower() {
           </div>
 
           <div className="form-group">
-            <label className="form-label">Target Asset / Order</label>
+            <label className="form-label">Machine or Order</label>
             <input
               type="text"
               className="form-input"
-              placeholder="e.g. FM-001 / PO-2026-904"
+              placeholder="e.g. N & N Mixer 450 EF / PO-2026-001"
               value={newAssetOrOrder}
               onChange={(e) => setNewAssetOrOrder(e.target.value)}
             />
           </div>
 
           <div className="form-group">
-            <label className="form-label">Impact Description</label>
+            <label className="form-label">Details / Impact</label>
             <textarea
               className="form-textarea"
               rows={3}
@@ -714,7 +796,7 @@ export function ExceptionControlTower() {
               Cancel
             </Button>
             <Button variant="primary" type="submit" icon={Plus}>
-              Submit to Control Tower
+              Submit Issue
             </Button>
           </div>
         </form>

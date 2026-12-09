@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   FileText,
   Plus,
@@ -52,6 +52,8 @@ export function BOMRecipesPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -63,8 +65,8 @@ export function BOMRecipesPage() {
   const [newBOM, setNewBOM] = useState({
     bomNumber: "",
     finishedSkuId: skus[0]?.skuId || skus[0]?.id || "",
-    batchSize: "10,000 Liters",
-    yieldTarget: "99.2%",
+    batchSize: "1,000 lbs",
+    yieldTarget: "98.0%",
     components: []
   });
 
@@ -80,7 +82,9 @@ export function BOMRecipesPage() {
 
   const filteredBOMs = useMemo(() => {
     return boms.filter((b) => {
-      const matchesStatus = statusFilter === "ALL" || b.status === statusFilter;
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "NON_ACTIVE" ? b.status !== "Active" : b.status === statusFilter);
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -128,7 +132,7 @@ export function BOMRecipesPage() {
     const payload = {
       bomNumber: newBOM.bomNumber || `BOM-${Date.now().toString().slice(-4)}`,
       finishedSkuId: selectedSku?.skuId || selectedSku?.id || newBOM.finishedSkuId,
-      finishedSkuName: selectedSku?.name || "Finished Beverage",
+      finishedSkuName: selectedSku?.name || "Finished Product",
       batchSize: newBOM.batchSize,
       yieldTarget: newBOM.yieldTarget,
       components: newBOM.components,
@@ -137,19 +141,16 @@ export function BOMRecipesPage() {
 
     try {
       await masterDataService.createBom(payload);
+      await fetchLiveBoms();
+      if (status === "Submitted") {
+        addToast(`Recipe ${payload.bomNumber} created & submitted for approval!`, "success");
+      } else {
+        addToast(`Recipe ${payload.bomNumber} saved as Draft!`, "success");
+      }
+      setIsAddModalOpen(false);
     } catch (e) {
-      console.warn("masterDataService.createBom error:", e);
+      addToast(`Failed to save recipe: ${e.message}`, "error");
     }
-
-    await fetchLiveBoms();
-
-    if (status === "Submitted") {
-      addToast(`BOM ${payload.bomNumber} created & submitted for Quality Approval!`, "success");
-    } else {
-      addToast(`BOM ${payload.bomNumber} saved as Draft!`, "success");
-    }
-
-    setIsAddModalOpen(false);
   };
 
   const handleEditAddComponent = () => {
@@ -243,15 +244,15 @@ export function BOMRecipesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Bill of Materials (BOM) & Recipe Management
+              Recipes &amp; Ingredients
             </h1>
-            <Badge variant="emerald">{boms.length} CONTROLLED FORMULAS</Badge>
+            <Badge variant="emerald">{boms.length} {boms.length === 1 ? "Recipe" : "Recipes"}</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Create Recipe Formula
+            + Add New Recipe
           </Button>
         </div>
       </div>
@@ -267,31 +268,70 @@ export function BOMRecipesPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Active Formulations"
-          value={boms.filter((b) => b.status === "Active").length.toString()}
-          unit=""
-          icon={FlaskConical}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Under Review / Draft"
-          value={boms.filter((b) => b.status !== "Active").length.toString()}
-          unit=""
-          icon={FileText}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="Target Formulation Yield"
-          value={boms.length > 0 ? `${(boms.reduce((acc, b) => acc + (Number(String(b.yieldTarget || b.expectedYieldPct || 99).replace(/[^\d.]/g, '')) || 99), 0) / boms.length).toFixed(1)}%` : "0.0%"}
-          unit=""
-          icon={Percent}
-          colorVariant="cyan"
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "Active" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Active Recipes"
+            value={boms.filter((b) => b.status === "Active").length.toString()}
+            unit=""
+            icon={FlaskConical}
+            colorVariant="emerald"
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "Active" ? "ALL" : "Active"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "NON_ACTIVE" ? "2px solid #D97706" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Draft / In Review"
+            value={boms.filter((b) => b.status !== "Active").length.toString()}
+            unit=""
+            icon={FileText}
+            colorVariant="amber"
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "NON_ACTIVE" ? "ALL" : "NON_ACTIVE"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: "2px solid transparent",
+            outlineOffset: "2px"
+          }}
+        >
+          <StatCard
+            title="Average Yield"
+            value={boms.length > 0 ? `${(boms.reduce((acc, b) => acc + (Number(String(b.yieldTarget || b.expectedYieldPct || 99).replace(/[^\d.]/g, '')) || 99), 0) / boms.length).toFixed(1)}%` : "0.0%"}
+            unit=""
+            icon={Percent}
+            colorVariant="cyan"
+            onClick={() => {
+              setStatusFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
 
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -300,7 +340,7 @@ export function BOMRecipesPage() {
               <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
               <input
                 type="text"
-                placeholder=""
+                placeholder="Search recipe code, product name, or creator..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="form-input"
@@ -322,7 +362,7 @@ export function BOMRecipesPage() {
           </div>
 
           <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
-            Showing <strong>{filteredBOMs.length}</strong> of {boms.length} Formulas
+            Showing <strong>{filteredBOMs.length}</strong> of {boms.length} Recipes
           </div>
         </div>
 
@@ -331,9 +371,9 @@ export function BOMRecipesPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: "980px" }}>
             <thead>
               <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>BOM Number</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Finished Product / SKU</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Revision</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Recipe Code</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Product Name</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Version</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Batch Size</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Ingredients</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Status</th>
@@ -366,7 +406,7 @@ export function BOMRecipesPage() {
                           {bom.finishedSkuName}
                         </div>
                         <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
-                          SKU ID: {bom.finishedSkuId}
+                          Item Code: {skus.find((s) => (s.skuId || s.id) === bom.finishedSkuId)?.skuCode || "—"}
                         </div>
                       </td>
 
@@ -383,7 +423,7 @@ export function BOMRecipesPage() {
                       </td>
 
                       <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>
-                        <Badge variant="cyan">{bom.components?.length || 0} Components</Badge>
+                        <Badge variant="cyan">{bom.components?.length || 0} {(bom.components?.length || 0) === 1 ? "Ingredient" : "Ingredients"}</Badge>
                       </td>
 
                       <td style={{ padding: "12px 14px", whiteSpace: "nowrap" }}>
@@ -477,6 +517,7 @@ export function BOMRecipesPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* CREATE NEW BOM MODAL */}
       {isAddModalOpen && (
@@ -528,7 +569,7 @@ export function BOMRecipesPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>BOM Number</label>
                   <input
                     type="text"
-                    placeholder="e.g. BOM-5004"
+                    placeholder="e.g. BOM-BAC-100"
                     value={newBOM.bomNumber}
                     onChange={(e) => setNewBOM({ ...newBOM, bomNumber: e.target.value })}
                     className="form-input"

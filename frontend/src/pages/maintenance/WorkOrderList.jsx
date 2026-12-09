@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Wrench,
@@ -47,6 +47,10 @@ export function WorkOrderList() {
   } = useCMMS();
   const { addToast } = useApp();
   const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => {
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   // Filters State
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -646,36 +650,40 @@ export function WorkOrderList() {
         }}
       >
         <StatCard
-          title="Open / Assigned"
+          title="Open Orders"
           value={`${openCount}`}
           unit="orders"
           icon={Wrench}
           colorVariant="amber"
-          onClick={() => setStatusFilter("Open")}
+          style={statusFilter === "Open" ? { border: "2px solid #D97706" } : undefined}
+          onClick={() => { setPriorityFilter("ALL"); setStatusFilter((prev) => (prev === "Open" ? "ALL" : "Open")); scrollToTable(); }}
         />
         <StatCard
-          title="In Progress"
+          title="Work In Progress"
           value={`${inProgressCount}`}
           unit="active"
           icon={Clock}
           colorVariant="cyan"
-          onClick={() => setStatusFilter("In Progress")}
+          style={statusFilter === "In Progress" ? { border: "2px solid #0284C7" } : undefined}
+          onClick={() => { setPriorityFilter("ALL"); setStatusFilter((prev) => (prev === "In Progress" ? "ALL" : "In Progress")); scrollToTable(); }}
         />
         <StatCard
-          title="P1 Critical Tasks"
+          title="Urgent (P1) Orders"
           value={`${criticalCount}`}
           unit="urgent"
           icon={AlertOctagon}
           colorVariant={criticalCount > 0 ? "rose" : "emerald"}
-          onClick={() => setPriorityFilter("P1")}
+          style={priorityFilter === "P1" ? { border: "2px solid #DC2626" } : undefined}
+          onClick={() => { setStatusFilter("ALL"); setPriorityFilter((prev) => (prev === "P1" ? "ALL" : "P1")); scrollToTable(); }}
         />
         <StatCard
-          title="Completed & Closed"
+          title="Completed Orders"
           value={`${completedCount}`}
           unit="verified"
           icon={CheckCircle2}
           colorVariant="emerald"
-          onClick={() => setStatusFilter("Completed")}
+          style={statusFilter === "Completed" ? { border: "2px solid #059669" } : undefined}
+          onClick={() => { setPriorityFilter("ALL"); setStatusFilter((prev) => (prev === "Completed" ? "ALL" : "Completed")); scrollToTable(); }}
         />
       </div>
 
@@ -696,7 +704,7 @@ export function WorkOrderList() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>STATUS:</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Status:</span>
               <select
                 className="form-select"
                 value={statusFilter}
@@ -714,7 +722,7 @@ export function WorkOrderList() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>STAGE:</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Area:</span>
               <select
                 className="form-select"
                 value={stageFilter}
@@ -748,9 +756,10 @@ export function WorkOrderList() {
       </Card>
 
       {/* Main Table */}
+      <div ref={tableRef}>
       <Card style={{ padding: "16px 20px" }}>
         <DataTable
-          title="Work Order Registry"
+          title="All Work Orders"
           columns={columns}
           data={filteredWorkOrders}
           searchPlaceholder="Search order ID, asset, technician, issue..."
@@ -758,6 +767,7 @@ export function WorkOrderList() {
           exportFilename="maintenx_work_orders.csv"
         />
       </Card>
+      </div>
 
       {/* 1. Create Work Order Modal */}
       <Modal

@@ -26,9 +26,9 @@ export function ProductChecks() {
   const [checks, setChecks] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [newType, setNewType] = useState("Digital Refractometer Brix Sugar Test");
+  const [newType, setNewType] = useState("Internal Core Temperature Check");
   const [newBatch, setNewBatch] = useState("");
-  const [newTarget, setNewTarget] = useState("11.6 - 12.2 °Bx");
+  const [newTarget, setNewTarget] = useState("57.8 - 75.0 °C");
   const [newActual, setNewActual] = useState("");
 
   const [selectedCheck, setSelectedCheck] = useState(null);
@@ -243,8 +243,11 @@ export function ProductChecks() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Product Quality Checks & Analytical Assay Logs
+            Product Quality Checks
           </h1>
+          <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
+            Verification of core temperature, water activity, vacuum seal integrity, and product quality limits.
+          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -603,9 +606,9 @@ export function ProductChecks() {
                     outline: "none"
                   }}
                 >
-                  <option value="Digital Refractometer Brix Sugar Test">Digital Refractometer Brix Sugar Test</option>
-                  <option value="Net Content Fill Volume & Headspace">Net Content Fill Volume & Headspace</option>
-                  <option value="Can Double Seam & Visual Crimp Inspection">Can Double Seam & Visual Crimp Inspection</option>
+                  <option value="Internal Core Temperature Check">Internal Core Temperature Check</option>
+                  <option value="Water Activity (Aw) Check">Water Activity (Aw) Check</option>
+                  <option value="Vacuum Seal & Package Integrity">Vacuum Seal &amp; Package Integrity</option>
                   <option value="Hourly CCP Thermal Kill Verification">Hourly CCP Thermal Kill Verification</option>
                 </select>
               </div>
@@ -659,7 +662,7 @@ export function ProductChecks() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 11.85 °Bx (Pass)"
+                  placeholder="e.g. 62.5 °C (Pass)"
                   value={newActual}
                   onChange={e => setNewActual(e.target.value)}
                   required

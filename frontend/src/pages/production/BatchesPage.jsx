@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Layers,
   Search,
@@ -847,6 +847,8 @@ export function BatchesPage() {
   const getProductName = (b) => b?.productName || b?.product || b?.recipeId || "Formulation Batch";
   const getTank = (b) => b?.tank || b?.vessel || b?.line || "—";
   const getVolume = (b) => b?.targetVolume || b?.actualVolume || b?.volumeLiters || b?.targetQuantity || 0;
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const filteredBatches = batches.filter((b) => {
     const q = searchQuery.toLowerCase();
@@ -979,27 +981,35 @@ export function BatchesPage() {
           value={activeCount.toString()}
           unit="In-Process"
           trend={{
-            value: activeCount > 0 ? "Blending tanks active" : "No in-process batches",
+            value: activeCount > 0 ? "Batches currently running" : "No in-process batches",
             isPositive: activeCount > 0,
             text: ""
           }}
           icon={Layers}
           colorVariant="cyan"
+          onClick={() => {
+            setSearchQuery("");
+            scrollToTable();
+          }}
         />
         <StatCard
-          title="Bulk Liquid Volume"
-          value={`${totalVolumeLiters.toLocaleString()} L`}
-          unit="Formulated"
+          title="Total Batch Quantity"
+          value={`${totalVolumeLiters.toLocaleString()} Units`}
+          unit="Planned / Produced"
           trend={{
-            value: totalVolumeLiters > 0 ? "Pasteurization hold verified" : "0 L formulated",
+            value: totalVolumeLiters > 0 ? "Batch targets tracked" : "0 Units",
             isPositive: totalVolumeLiters > 0,
             text: ""
           }}
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => {
+            setSearchQuery("");
+            scrollToTable();
+          }}
         />
         <StatCard
-          title="CCP Conformance"
+          title="Quality Checks (CCP)"
           value={batches.length > 0 ? "100%" : "—"}
           unit={batches.length > 0 ? "Passed" : "No runs"}
           trend={{
@@ -1009,29 +1019,32 @@ export function BatchesPage() {
           }}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => navigate("/quality/ccp-checks")}
         />
         <StatCard
           title="QA Hold Queue"
           value={`${qaHoldCount} ${qaHoldCount === 1 ? "Lot" : "Lots"}`}
           unit={qaHoldCount === 0 ? "Clear" : "Pending QA"}
           trend={{
-            value: qaHoldCount === 0 ? "Zero release bottlenecks" : "Requires QA disposition",
+            value: qaHoldCount === 0 ? "Zero release bottlenecks" : "Requires QA review",
             isPositive: qaHoldCount === 0,
             text: ""
           }}
           icon={Clock}
           colorVariant="amber"
+          onClick={() => navigate("/quality/quarantine-holds")}
         />
       </div>
 
       {/* Batches Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
           <div style={{ position: "relative", minWidth: "260px", flex: "1 1 280px" }}>
             <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
             <input
               type="text"
-              placeholder="Search by Batch #, Product Recipe, or Vessel Tank..."
+              placeholder="Search by Batch #, Product Recipe, or Line..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="form-input"
@@ -1045,11 +1058,11 @@ export function BatchesPage() {
             <thead>
               <tr>
                 <th>Batch Number</th>
-                <th>Recipe / Master Product</th>
-                <th>Vessel / Line</th>
-                <th>Volume (Liters)</th>
+                <th>Product / Recipe</th>
+                <th>Production Line</th>
+                <th>Quantity (Units)</th>
                 <th>Process Step</th>
-                <th>Execution Progress</th>
+                <th>Progress</th>
                 <th>Status</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
               </tr>
@@ -1153,6 +1166,7 @@ export function BatchesPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* STEP-BY-STEP BATCH EXECUTION MODAL */}
       {selectedBatchForExecution && (

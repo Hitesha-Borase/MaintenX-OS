@@ -36,7 +36,7 @@ export function PreOpChecklist() {
   const [selectedLine, setSelectedLine] = useState("");
   const [selectedBatch, setSelectedBatch] = useState("");
   const [inspectorName, setInspectorName] = useState(
-    currentRole?.user?.name || currentRole?.name || "Alex Morgan (Plant Manager)"
+    currentRole?.user?.name || currentRole?.name || "Plant Manager"
   );
   const [items, setItems] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -276,7 +276,7 @@ export function PreOpChecklist() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Pre-Op Startup Checklist & Line Clearance
+            Pre-Op Checklist
           </h1>
         </div>
 

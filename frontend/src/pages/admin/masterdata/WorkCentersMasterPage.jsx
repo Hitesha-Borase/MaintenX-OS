@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Layers,
   Plus,
@@ -47,6 +48,9 @@ export function WorkCentersMasterPage() {
   } = masterData;
 
   const { addToast = () => {} } = useApp() || {};
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Trigger live GET /api/v1/master-data/lines, GET /api/v1/master-data/staff, and GET /api/v1/master-data/work-centers on mount
   React.useEffect(() => {
@@ -87,7 +91,7 @@ export function WorkCentersMasterPage() {
     lineCode: "",
     name: "",
     plantId: "PLT-01",
-    capacity: "40,000 BPH",
+    capacity: "300 Units/min",
     supervisorId: "",
     supervisorName: "",
     assignedAssetIds: []
@@ -99,7 +103,7 @@ export function WorkCentersMasterPage() {
     name: "",
     lineId: lines[0]?.lineId || "LIN-01",
     plantId: "PLT-01",
-    capacity: "35,000 BPH",
+    capacity: "300 Units/min",
     category: "PACKAGING"
   });
 
@@ -165,7 +169,7 @@ export function WorkCentersMasterPage() {
 
   // Metrics
   const activeLinesCount = useMemo(() => {
-    return safeLines.filter((l) => (l.status || "Active").toLowerCase() === "active").length;
+    return safeLines.filter((l) => (l.status || "Active").toLowerCase() !== "inactive" && l.isActive !== false).length;
   }, [safeLines]);
 
   const activeWCCount = useMemo(() => {
@@ -200,7 +204,7 @@ export function WorkCentersMasterPage() {
       lineCode: "",
       name: "",
       plantId: "PLT-01",
-      capacity: "40,000 BPH",
+      capacity: "300 Units/min",
       supervisorId: "",
       supervisorName: "",
       assignedAssetIds: []
@@ -249,7 +253,7 @@ export function WorkCentersMasterPage() {
       name: "",
       lineId: safeLines[0]?.lineId || "LIN-01",
       plantId: "PLT-01",
-      capacity: "35,000 BPH",
+      capacity: "300 Units/min",
       category: "PACKAGING"
     });
   };
@@ -274,10 +278,10 @@ export function WorkCentersMasterPage() {
             </div>
             <div>
               <h1 style={{ fontSize: "clamp(20px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", margin: 0, lineHeight: 1.2 }}>
-                Work Centers & Lines Master
+                Production Lines &amp; Stations
               </h1>
               <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
-                Enterprise plant layouts, manufacturing cells, production lines, and machine capacity allocations
+                Manage your plant&apos;s production lines, work stations, and assigned machines.
               </p>
             </div>
           </div>
@@ -301,7 +305,7 @@ export function WorkCentersMasterPage() {
                 boxShadow: activeTab === "lines" ? "0 2px 6px rgba(0,0,0,0.08)" : "none"
               }}
             >
-              Lines Master ({safeLines.length})
+              Production Lines ({safeLines.length})
             </button>
             <button
               onClick={() => setActiveTab("stations")}
@@ -318,17 +322,17 @@ export function WorkCentersMasterPage() {
                 boxShadow: activeTab === "stations" ? "0 2px 6px rgba(0,0,0,0.08)" : "none"
               }}
             >
-              Work Center Stations ({safeWorkCenters.length})
+              Work Stations ({safeWorkCenters.length})
             </button>
           </div>
 
           {activeTab === "lines" ? (
             <Button variant="primary" icon={Plus} onClick={() => setIsAddLineModalOpen(true)} style={{ fontSize: "12px", padding: "7px 14px" }}>
-              + Create Production Line
+              + Add Production Line
             </Button>
           ) : (
             <Button variant="primary" icon={Plus} onClick={() => setIsAddWCModalOpen(true)} style={{ fontSize: "12px", padding: "7px 14px" }}>
-              + Add Work Center Station
+              + Add Work Station
             </Button>
           )}
         </div>
@@ -351,31 +355,42 @@ export function WorkCentersMasterPage() {
           unit=""
           icon={Layers}
           colorVariant="emerald"
+          onClick={() => {
+            setActiveTab("lines");
+            scrollToTable();
+          }}
         />
         <StatCard
-          title="Work Center Stations"
+          title="Work Stations"
           value={activeWCCount.toString()}
           unit=""
           icon={Gauge}
           colorVariant="cyan"
+          onClick={() => {
+            setActiveTab("stations");
+            scrollToTable();
+          }}
         />
         <StatCard
-          title="Total Assigned Machines"
+          title="Assigned Machines"
           value={safeAssets.length.toString()}
           unit=""
           icon={Cpu}
           colorVariant="blue"
+          onClick={() => navigate("/master-data/machine-capability")}
         />
         <StatCard
-          title="Shift Supervisors & Leads"
+          title="Supervisors & Leads"
           value={supervisorsCount.toString()}
           unit=""
           icon={Users}
           colorVariant="amber"
+          onClick={() => navigate("/people/employees")}
         />
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -398,7 +413,7 @@ export function WorkCentersMasterPage() {
               className="form-input"
               style={{ height: "36px", fontSize: "12px", width: "170px", backgroundColor: "#FFFFFF" }}
             >
-              <option value="ALL">All Manufacturing Plants</option>
+              <option value="ALL">All Plants</option>
               {safePlants.map((p) => {
                 const pId = p.id || p.plantId || p.code || "PLT-01";
                 return (
@@ -437,9 +452,9 @@ export function WorkCentersMasterPage() {
               <thead>
                 <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
                   <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Line Code</th>
-                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Line / Work Centre Name</th>
-                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Plant Location</th>
-                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Rated Capacity</th>
+                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Line Name</th>
+                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Plant</th>
+                  <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Speed / Capacity</th>
                   <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Supervisor</th>
                   <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Assigned Machines</th>
                   <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Status</th>
@@ -457,7 +472,7 @@ export function WorkCentersMasterPage() {
                     const lineCode = line.lineCode || line.code || lId;
                     const lineName = line.name || line.lineName || "Production Line";
                     const plantName = line.plantName || line.plant_name || "—";
-                    const capacity = line.capacity || line.ratedSpeed || "38,000 BPH";
+                    const capacity = line.capacity || line.ratedSpeed || "—";
                     const supervisorName = line.supervisorName || line.supervisor_name || "—";
                     const status = line.status || "Active";
 
@@ -604,9 +619,9 @@ export function WorkCentersMasterPage() {
                     const wcId = wc.id || wc.workCenterId || wc.code;
                     const wcCode = wc.code || wc.workCenterCode || wcId;
                     const wcName = wc.name || "Work Center Cell";
-                    const lineName = wc.lineName || safeLines.find((l) => (l.lineId || l.id) === wc.lineId)?.name || "Line 1 — Bottling";
+                    const lineName = wc.lineName || safeLines.find((l) => (l.lineId || l.id) === wc.lineId)?.name || "—";
                     const category = wc.category || "PACKAGING";
-                    const capacity = wc.capacity || "35,000 BPH";
+                    const capacity = wc.capacity || "—";
                     const status = wc.status || "Active";
 
                     return (
@@ -704,6 +719,7 @@ export function WorkCentersMasterPage() {
           </div>
         )}
       </Card>
+      </div>
 
       {/* ========================================================================= */}
       {/* MODAL: CREATE PRODUCTION LINE                                            */}
@@ -754,7 +770,7 @@ export function WorkCentersMasterPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Line Code</label>
                   <input
                     type="text"
-                    placeholder="LINE-4"
+                    placeholder="LINE-05"
                     value={newLine.lineCode}
                     onChange={(e) => setNewLine({ ...newLine, lineCode: e.target.value })}
                     className="form-input"
@@ -766,7 +782,7 @@ export function WorkCentersMasterPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Aseptic Cartoning Line 4"
+                    placeholder="e.g. Smokehouse Line 2"
                     value={newLine.name}
                     onChange={(e) => setNewLine({ ...newLine, name: e.target.value })}
                     className="form-input"
@@ -802,7 +818,7 @@ export function WorkCentersMasterPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Capacity</label>
                   <input
                     type="text"
-                    placeholder="35,000 Units/Hr"
+                    placeholder="e.g. 400 Units/min"
                     value={newLine.capacity}
                     onChange={(e) => setNewLine({ ...newLine, capacity: e.target.value })}
                     className="form-input"
@@ -1212,7 +1228,7 @@ export function WorkCentersMasterPage() {
                   <input
                     type="text"
                     required
-                    placeholder="FILL-02"
+                    placeholder="SMK-02"
                     value={newWC.code}
                     onChange={(e) => setNewWC({ ...newWC, code: e.target.value })}
                     className="form-input"
@@ -1224,7 +1240,7 @@ export function WorkCentersMasterPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Ultra-Clean Isobaric Filler"
+                    placeholder="e.g. Smokehouse Oven #2"
                     value={newWC.name}
                     onChange={(e) => setNewWC({ ...newWC, name: e.target.value })}
                     className="form-input"
@@ -1273,7 +1289,7 @@ export function WorkCentersMasterPage() {
                 <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Rated Speed / Capacity</label>
                 <input
                   type="text"
-                  placeholder="38,000 BPH"
+                  placeholder="e.g. 400 Units/min"
                   value={newWC.capacity}
                   onChange={(e) => setNewWC({ ...newWC, capacity: e.target.value })}
                   className="form-input"

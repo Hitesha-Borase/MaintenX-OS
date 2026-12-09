@@ -45,7 +45,7 @@ export function VerifiedSolutions() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const defaultAsset = availableAssets[0] || { id: "AST-001", name: "Primary Production Equipment" };
+  const defaultAsset = availableAssets[0] || { id: "", name: "" };
 
   const [newSolution, setNewSolution] = useState({
     assetId: defaultAsset.id,
@@ -70,8 +70,8 @@ export function VerifiedSolutions() {
       verifiedBy: currentUser?.name || currentUser?.email || "Quality Engineering"
     });
     setNewSolution({
-      assetId: availableAssets[0]?.id || "AST-001",
-      assetName: availableAssets[0]?.name || "Primary Production Equipment",
+      assetId: availableAssets[0]?.id || "",
+      assetName: availableAssets[0]?.name || "",
       failureMode: "",
       symptom: "",
       rootCause: "",
@@ -154,27 +154,31 @@ export function VerifiedSolutions() {
           unit="Proven Fixes"
           icon={FileCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="First-Time-Fix Rate"
-          value={verifiedSolutions.length > 0 ? "98.2%" : "0%"}
-          unit="Remediation Quality"
+          title="Verified Status"
+          value={verifiedSolutions.length > 0 ? "100%" : "0%"}
+          unit="Approved Fixes"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Mean Time To Diagnose"
-          value={verifiedSolutions.length > 0 ? "8 min" : "0 min"}
-          unit="Standardized Flow"
+          title="Machines Covered"
+          value={new Set(verifiedSolutions.map((s) => s.assetId).filter(Boolean)).size.toString()}
+          unit="Assets"
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Knowledge Sharing"
           value={verifiedSolutions.length > 0 ? "Active" : "Standby"}
-          unit="Fleet Synchronized"
+          unit="Available"
           icon={BookOpen}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
@@ -353,7 +357,7 @@ export function VerifiedSolutions() {
                         </option>
                       ))
                     ) : (
-                      <option value="AST-001">AST-001 — Primary Plant Equipment</option>
+                      <option value="">Select Machine</option>
                     )}
                   </select>
                 </div>

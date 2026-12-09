@@ -164,6 +164,7 @@ export function Standards() {
           unit="Current SOPs"
           icon={BookOpen}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Engineering Specs"
@@ -171,6 +172,7 @@ export function Standards() {
           unit="Approved"
           icon={Layers}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="HACCP & CCP Limits"
@@ -178,6 +180,7 @@ export function Standards() {
           unit="Critical Controls"
           icon={ShieldCheck}
           colorVariant="rose"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Audit Readiness"
@@ -185,6 +188,7 @@ export function Standards() {
           unit="Controlled Revision"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

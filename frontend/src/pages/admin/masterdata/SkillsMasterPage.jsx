@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   Users,
   Plus,
@@ -36,6 +36,8 @@ export function SkillsMasterPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [skillLevelFilter, setSkillLevelFilter] = useState("ALL");
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -138,7 +140,11 @@ export function SkillsMasterPage() {
   const filteredEmployees = useMemo(() => {
     return displayEmployees.filter((e) => {
       const matchesDept = deptFilter === "ALL" || (e.department || "").toLowerCase().includes(deptFilter.toLowerCase());
-      const matchesLevel = skillLevelFilter === "ALL" || (e.skillLevel || "").toLowerCase().includes(skillLevelFilter.toLowerCase());
+      const matchesLevel =
+        skillLevelFilter === "ALL" ||
+        (skillLevelFilter === "L2_L3"
+          ? (e.skillLevel || "").toLowerCase().includes("level 2") || (e.skillLevel || "").toLowerCase().includes("level 3")
+          : (e.skillLevel || "").toLowerCase().includes(skillLevelFilter.toLowerCase()));
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -320,19 +326,31 @@ export function SkillsMasterPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Employee & Skill Qualification Matrix
+              Staff &amp; Skills
             </h1>
+            <Badge variant="cyan">{displayEmployees.length} Staff Members</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <Button
+            variant="secondary"
+            icon={RefreshCw}
+            onClick={fetchLiveStaff}
+            disabled={isLoading}
+            style={{ fontSize: "12px", padding: "7px 12px" }}
+            title="Reload live records from database"
+          >
+            {isLoading ? "Refreshing..." : "Refresh"}
+          </Button>
+
           <Button
             variant="primary"
             icon={Plus}
             onClick={() => setIsAddModalOpen(true)}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            + Onboard Employee & Skills
+            + Add Staff Member
           </Button>
         </div>
       </div>
@@ -348,30 +366,76 @@ export function SkillsMasterPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Master Level 4 Trainers"
-          value={level4Count.toString()}
-          unit=""
-          icon={Award}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Autonomous Operators (L2-L3)"
-          value={l2l3Count.toString()}
-          unit=""
-          icon={GraduationCap}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Certified Skill Competencies"
-          value={uniqueSkillsList.length.toString()}
-          unit=""
-          icon={ShieldCheck}
-          colorVariant="amber"
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: skillLevelFilter === "Level 4" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Level 4 Trainers"
+            value={level4Count.toString()}
+            unit="Trainers"
+            icon={Award}
+            colorVariant="emerald"
+            onClick={() => {
+              setSkillLevelFilter((prev) => (prev === "Level 4" ? "ALL" : "Level 4"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: skillLevelFilter === "L2_L3" ? "2px solid #06B6D4" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Trained Operators (L2–L3)"
+            value={l2l3Count.toString()}
+            unit="Operators"
+            icon={GraduationCap}
+            colorVariant="cyan"
+            onClick={() => {
+              setSkillLevelFilter((prev) => (prev === "L2_L3" ? "ALL" : "L2_L3"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Registered Skills"
+            value={uniqueSkillsList.length.toString()}
+            unit="Skills"
+            icon={ShieldCheck}
+            colorVariant="amber"
+            onClick={() => {
+              setSkillLevelFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Training Compliance"
+            value={`${complianceStats.pct}%`}
+            unit="Certified"
+            icon={CheckCircle2}
+            colorVariant="emerald"
+            onClick={() => {
+              setSkillLevelFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -408,6 +472,7 @@ export function SkillsMasterPage() {
               style={{ height: "36px", fontSize: "12px", width: "160px", backgroundColor: "#FFFFFF" }}
             >
               <option value="ALL">All Skill Levels</option>
+              <option value="L2_L3">Level 2 &amp; Level 3 (Trained)</option>
               <option value="Level 4">Level 4 (Master / Trainer)</option>
               <option value="Level 3">Level 3 (Senior)</option>
               <option value="Level 2">Level 2 (Autonomous)</option>
@@ -416,7 +481,7 @@ export function SkillsMasterPage() {
           </div>
 
           <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
-            Showing <strong>{filteredEmployees.length}</strong> of {displayEmployees.length} Certified Staff
+            Showing <strong>{filteredEmployees.length}</strong> of {displayEmployees.length} Staff
           </div>
         </div>
 
@@ -426,9 +491,9 @@ export function SkillsMasterPage() {
             <thead>
               <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Employee ID</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Employee Name & Role</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Name &amp; Role</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Department</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Plant Facility</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Plant</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Skill Qualification Level</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Key Certified Skills</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Status</th>
@@ -582,6 +647,7 @@ export function SkillsMasterPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* ONBOARD EMPLOYEE MODAL */}
       {isAddModalOpen && (

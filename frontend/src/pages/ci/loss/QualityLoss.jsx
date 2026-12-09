@@ -43,7 +43,7 @@ export function QualityLoss() {
     category: "Quality Loss",
     stage: "PROCESSING",
     assetId: "AST-002",
-    lineId: "LIN-01",
+    lineId: "",
     hoursLost: "0",
     unitsLost: "",
     financialImpactUSD: ""
@@ -113,7 +113,7 @@ export function QualityLoss() {
         category: "Quality Loss",
         stage: formData.stage,
         assetId: formData.assetId || "AST-002",
-        lineId: formData.lineId || "LIN-01",
+        lineId: formData.lineId || "",
         hoursLost: 0,
         unitsLost: Number(formData.unitsLost) || 0,
         financialImpactUSD: Number(formData.financialImpactUSD) || 0
@@ -124,7 +124,7 @@ export function QualityLoss() {
         category: "Quality Loss",
         stage: "PROCESSING",
         assetId: "AST-002",
-        lineId: "LIN-01",
+        lineId: "",
         hoursLost: "0",
         unitsLost: "",
         financialImpactUSD: ""
@@ -207,6 +207,7 @@ export function QualityLoss() {
           trend={{ value: qualityLosses.length > 0 ? "Under review / disposition" : "Zero non-conformances", isPositive: qualityLosses.length === 0, text: "" }}
           icon={AlertTriangle}
           colorVariant={qualityLosses.length > 0 ? "amber" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="First Pass Yield (FPY)"
@@ -215,6 +216,7 @@ export function QualityLoss() {
           trend={{ value: totalUnitsLost > 0 ? "Slight scrap/rework impact" : "100% Conformance", isPositive: totalUnitsLost === 0, text: "" }}
           icon={Percent}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Defective Units"
@@ -223,6 +225,7 @@ export function QualityLoss() {
           trend={{ value: totalUnitsLost > 0 ? "Quarantined material" : "Zero scrap", isPositive: totalUnitsLost === 0, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
@@ -416,7 +419,7 @@ export function QualityLoss() {
                     onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
-                    <option value="LIN-01">Line 1 — Production</option>
+                    <option value="">Select Line</option>
                     <option value="LIN-02">Line 2 — High Speed PET</option>
                   </select>
                 </div>

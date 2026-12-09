@@ -42,7 +42,7 @@ export function YieldLoss() {
     category: "Yield Loss",
     stage: "PROCESSING",
     assetId: "PROC-COOK-01",
-    lineId: "LIN-01",
+    lineId: "",
     hoursLost: "0",
     unitsLost: "",
     financialImpactUSD: ""
@@ -117,7 +117,7 @@ export function YieldLoss() {
         category: formData.category,
         stage: formData.stage,
         assetId: formData.assetId || "PROC-COOK-01",
-        lineId: formData.lineId || "LIN-01",
+        lineId: formData.lineId || "",
         hoursLost: 0,
         unitsLost: Number(formData.unitsLost) || 0,
         financialImpactUSD: Number(formData.financialImpactUSD) || 0
@@ -128,7 +128,7 @@ export function YieldLoss() {
         category: "Yield Loss",
         stage: "PROCESSING",
         assetId: "PROC-COOK-01",
-        lineId: "LIN-01",
+        lineId: "",
         hoursLost: "0",
         unitsLost: "",
         financialImpactUSD: ""
@@ -249,10 +249,11 @@ export function YieldLoss() {
         <StatCard
           title={selectedStage === "PROCESSING" ? "Processing Recipe Mass" : "Theoretical Mass Baseline"}
           value="100%"
-          unit="Stoichiometric"
+          unit="Target Baseline"
           trend={{ value: "Ideal mass conversion baseline", isPositive: true, text: "" }}
           icon={Scale}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title={selectedStage === "PROCESSING" ? "Batch Yield Achieved" : "Actual Material Yield"}
@@ -261,6 +262,7 @@ export function YieldLoss() {
           trend={{ value: totalYieldCost > 0 ? "Loss streams detected" : "100% Conversion", isPositive: totalYieldCost === 0, text: "" }}
           icon={Sparkles}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Mass-Balance Gap"
@@ -269,6 +271,7 @@ export function YieldLoss() {
           trend={{ value: `${totalUnitsLost.toLocaleString()} units logged`, isPositive: totalUnitsLost === 0, text: "" }}
           icon={Droplets}
           colorVariant={totalYieldCost > 0 ? "amber" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Yield Financial Loss"
@@ -277,6 +280,7 @@ export function YieldLoss() {
           trend={{ value: totalYieldCost > 0 ? "Recoverable ingredient value" : "Zero financial loss", isPositive: totalYieldCost === 0, text: "" }}
           icon={TrendingUp}
           colorVariant={totalYieldCost > 0 ? "rose" : "emerald"}
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

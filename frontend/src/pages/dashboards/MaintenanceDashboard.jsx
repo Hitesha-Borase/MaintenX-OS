@@ -199,7 +199,7 @@ export function MaintenanceDashboard() {
             />
             <div>
               <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-                Active IoT Stream: {assets.find((a) => a.assetCode === iotTelemetry?.assetCode || a.id === iotTelemetry?.assetId)?.name || assets[0]?.name || "Live Plant Machine"} ({iotTelemetry?.assetCode || assets[0]?.id || "STREAM"})
+                Live Machine Sensors: {assets.find((a) => a.assetCode === iotTelemetry?.assetCode || a.id === iotTelemetry?.assetId)?.name || assets[0]?.name || "Live Plant Machine"} ({iotTelemetry?.assetCode || assets[0]?.id || "STREAM"})
               </span>
               <span style={{ fontSize: "11px", color: "var(--text-muted)", marginLeft: "8px" }}>
                 Updated: {iotTelemetry.lastUpdated}
@@ -233,7 +233,7 @@ export function MaintenanceDashboard() {
               </span>
             </div>
             <Button variant="ghost" size="sm" icon={ExternalLink} onClick={() => navigate("/machine-iot")}>
-              Full IoT Center
+              All Sensors
             </Button>
           </div>
         </div>
@@ -245,9 +245,11 @@ export function MaintenanceDashboard() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Reliability Growth Trend (Monthly MTBF)
+              Machine Reliability Trend (MTBF)
             </h3>
-            <Badge variant="cyan">Target: 420h</Badge>
+            <Badge variant="cyan">
+              {reliabilityMetrics?.plantOverall?.mtbfHours ? `Avg: ${reliabilityMetrics.plantOverall.mtbfHours}h` : "Monthly Trend"}
+            </Badge>
           </div>
 
           <AreaChart
@@ -261,10 +263,10 @@ export function MaintenanceDashboard() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Top Breakdown Causes by Downtime (Pareto Analysis)
+              Top Breakdown Causes by Downtime
             </h3>
-            <Button variant="ghost" size="sm" icon={ExternalLink} onClick={() => navigate("/maintenance/breakdowns-overview")}>
-              Analysis
+            <Button variant="ghost" size="sm" icon={ExternalLink} onClick={() => navigate("/maintenance/breakdowns")}>
+              View Breakdowns
             </Button>
           </div>
 
@@ -356,10 +358,10 @@ export function MaintenanceDashboard() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Active Work Orders Dispatch Queue
+              Active Work Orders
             </h3>
             <Button variant="ghost" size="sm" icon={ExternalLink} onClick={() => navigate("/maintenance/work-orders")}>
-              All WOs ({workOrders.length})
+              All Orders ({workOrders.length})
             </Button>
           </div>
 
@@ -391,7 +393,7 @@ export function MaintenanceDashboard() {
                   const isP2 = wo.priority?.includes("P2");
 
                   return (
-                    <tr key={wo.id}>
+                    <tr key={wo.id} onClick={() => navigate(`/maintenance/work-orders/${wo.id}`)} style={{ cursor: "pointer" }}>
                       <td>
                         <div style={{ fontWeight: 800, color: "var(--text-primary)", fontSize: "12px", fontFamily: "var(--font-mono)" }}>
                           {wo.id}

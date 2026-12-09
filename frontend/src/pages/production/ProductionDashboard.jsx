@@ -68,9 +68,9 @@ export function ProductionDashboard() {
           lineId: m.lineId,
           name: m.name || m.machineCode || "Work Center",
           status: currentStatus,
-          speed: isRun ? Number(m.speedBph || m.speed || m.ratedSpeedBph || 600) : 0,
-          targetSpeed: Number(m.ratedSpeedBph || m.targetSpeed || 600),
-          speedUnit: m.speedUnit || "BPM",
+          speed: isRun ? Number(m.speedBph || m.speed || m.ratedSpeedBph || 0) : 0,
+          targetSpeed: Number(m.ratedSpeedBph || m.targetSpeed || 0),
+          speedUnit: m.speedUnit && m.speedUnit !== "BPM" ? m.speedUnit : "Units/min",
           targetCount: Number(m.targetCount || 0),
           producedCount: Number(m.producedCount || 0),
           scrapCount: Number(m.scrapCount || 0),
@@ -112,7 +112,7 @@ export function ProductionDashboard() {
 
         const currentStatus = localLineStatuses[lineKey] || (isOrderRunning ? "RUNNING" : (line.status || "IDLE").toUpperCase());
         const isRunning = currentStatus === "RUNNING";
-        const ratedSpeed = line.nominalSpeedBpm || (line.capacityPerHour ? Math.round(line.capacityPerHour / 60) : 633);
+        const ratedSpeed = line.nominalSpeedBpm || (line.capacityPerHour ? Math.round(line.capacityPerHour / 60) : 0);
         const scrap = Number(activeOrder?.scrapQuantity || activeOrder?.scrapQty || 0);
 
         return {
@@ -122,7 +122,7 @@ export function ProductionDashboard() {
           status: currentStatus,
           speed: isRunning ? ratedSpeed : 0,
           targetSpeed: ratedSpeed,
-          speedUnit: "BPM",
+          speedUnit: "Units/min",
           targetCount: target,
           producedCount: produced,
           scrapCount: scrap,
@@ -223,14 +223,14 @@ export function ProductionDashboard() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              MES Production Floor & Line Telemetry
+              Production Floor Dashboard
             </h1>
             <Badge variant={runningLinesCount > 0 ? "emerald" : "zinc"}>
               {runningLinesCount} OF {totalLinesCount} LINES RUNNING
             </Badge>
           </div>
           <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Live shop floor machine status, speeds, target vs actual counts, real-time downtime tracking, and batch controls.
+            Live line status, speeds, target vs produced counts, downtime tracking, and batch controls.
           </p>
         </div>
 
@@ -257,14 +257,14 @@ export function ProductionDashboard() {
             }}
           >
             <RefreshCw size={14} className={isLoading ? "spin-animate" : ""} />
-            {isLoading ? "Syncing..." : "Sync Live Data"}
+            {isLoading ? "Refreshing..." : "Refresh Data"}
           </button>
 
           <Button variant="secondary" icon={Users} onClick={() => setIsHandoffModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Shift Handoff Log
+            Shift Handoff
           </Button>
           <Button variant="primary" icon={Layers} onClick={() => navigate("/production/orders")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Production Orders
+            View Orders
           </Button>
         </div>
       </div>
@@ -281,9 +281,9 @@ export function ProductionDashboard() {
         }}
       >
         <StatCard
-          title="Total Output Today"
+          title="Total Output"
           value={totalProduced.toLocaleString()}
-          unit="Master Units"
+          unit="Units"
           trend={{
             value: totalTarget > 0 ? `${overallEfficiency}% Shift Target` : "No production scheduled",
             isPositive: overallEfficiency >= 80,
@@ -291,11 +291,12 @@ export function ProductionDashboard() {
           }}
           icon={TrendingUp}
           colorVariant="emerald"
+          onClick={() => navigate("/production/orders")}
         />
         <StatCard
-          title="Line 1 Velocity"
+          title="Line Speed"
           value={`${primarySpeed}`}
-          unit={`BPM (${primaryTargetSpeed} Target)`}
+          unit={`Units/min (${primaryTargetSpeed} Target)`}
           trend={{
             value: primaryTargetSpeed > 0
               ? `${Math.round((primarySpeed / primaryTargetSpeed) * 100)}% Speed Adherence`
@@ -305,9 +306,10 @@ export function ProductionDashboard() {
           }}
           icon={Gauge}
           colorVariant="cyan"
+          onClick={() => navigate("/master-data/work-centers")}
         />
         <StatCard
-          title="Floor Scrap Loss"
+          title="Scrap / Waste"
           value={totalScrap.toLocaleString()}
           unit="Units"
           trend={{
@@ -317,11 +319,12 @@ export function ProductionDashboard() {
           }}
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => navigate("/production/downtime-loss")}
         />
         <StatCard
           title="Active Batches"
           value={`${activeBatchesCount} ${activeBatchesCount === 1 ? "Batch" : "Batches"}`}
-          unit="Formulation & Pack"
+          unit="In Progress"
           trend={{
             value: activeBatchesCount > 0 ? "Active in-process runs" : "No active batches",
             isPositive: true,
@@ -329,6 +332,7 @@ export function ProductionDashboard() {
           }}
           icon={Layers}
           colorVariant="amber"
+          onClick={() => navigate("/production/batches")}
         />
       </div>
 
@@ -336,10 +340,10 @@ export function ProductionDashboard() {
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
           <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-            Active Production Floor Work Centers
+            Active Lines &amp; Machines
           </h2>
           <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-            Live shop floor gateway
+            Real-time line status
           </span>
         </div>
 

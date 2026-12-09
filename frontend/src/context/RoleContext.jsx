@@ -504,10 +504,10 @@ export const NAVIGATION_CONFIG = {
         { label: "Plants & Facilities", path: "/organization/plants", icon: "Building2" },
         { label: "SKUs Master", path: "/master-data/items", icon: "Package" },
         { label: "BOMs & Recipes", path: "/master-data/bom", icon: "FlaskConical" },
-        { label: "Lines Master", path: "/master-data/work-centers", icon: "Layers" },
-        { label: "Assets Master", path: "/master-data/machine-capability", icon: "Cpu" },
+        { label: "Production Lines", path: "/master-data/work-centers", icon: "Layers" },
+        { label: "Machines & Equipment", path: "/master-data/machine-capability", icon: "Cpu" },
         { label: "Staff & Skills", path: "/master-data/skills", icon: "Users" },
-        { label: "QA Specs", path: "/master-data/quality-specs", icon: "ShieldCheck" }
+        { label: "Quality Standards", path: "/master-data/quality-specs", icon: "ShieldCheck" }
       ]
     },
     {
@@ -518,7 +518,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Batches (eBR)", path: "/production/batches", icon: "Boxes" },
         { label: "Downtime & Loss", path: "/production/downtime-loss", icon: "AlertTriangle" },
         { label: "Shift Performance", path: "/production/shift-performance", icon: "Users" },
-        { label: "OEE Performance", path: "/performance/oee", icon: "Gauge" }
+        { label: "Machine Efficiency", path: "/performance/oee", icon: "Gauge" }
       ]
     },
     {

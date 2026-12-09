@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Package,
   Search,
@@ -38,6 +38,9 @@ export function WarehouseInventoryPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const [stockFilter, setStockFilter] = useState("ALL");
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formData, setFormData] = useState({
     materialName: "",
@@ -45,8 +48,8 @@ export function WarehouseInventoryPage() {
     category: "Raw Material",
     quantity: 1000,
     unit: "kg",
-    location: "Cold Storage Zone A - Rack R04-B2",
-    supplier: "Citrus Valley Farms Co.",
+    location: "Cold Storage Zone A",
+    supplier: "Great Canadian Meat Suppliers",
     costPerUnitUSD: 4.50
   });
 
@@ -89,10 +92,26 @@ export function WarehouseInventoryPage() {
     return typeof val === "string" ? val : String(val || "");
   };
   const getTotalQty = (l) => Number(l?.quantity !== undefined ? l.quantity : l?.currentQuantity !== undefined ? l.currentQuantity : 0);
-  const getReservedQty = (l) => Number(l?.reservedQuantity !== undefined ? l.reservedQuantity : Math.round(getTotalQty(l) * 0.1));
+  const getReservedQty = (l) => Number(l?.reservedQuantity !== undefined ? l.reservedQuantity : 0);
   const getAvailableQty = (l) => Math.max(0, getTotalQty(l) - getReservedQty(l));
   const getUOM = (l) => (typeof l?.unit === "string" ? l.unit : (typeof l?.uom === "string" ? l.uom : "units"));
-  const getExpiry = (l) => l?.expiryDate ? (typeof l.expiryDate === "string" ? l.expiryDate.split("T")[0] : new Date(l.expiryDate).toISOString().split("T")[0]) : "2027-12-31";
+  const getExpiry = (l) => l?.expiryDate ? (typeof l.expiryDate === "string" ? l.expiryDate.split("T")[0] : new Date(l.expiryDate).toISOString().split("T")[0]) : "—";
+  const getCategory = (l) => {
+    const raw = String(l?.category || l?.sku?.category || l?.lotType || "").toUpperCase();
+    if (raw.includes("FINISHED")) return "Finished Goods";
+    if (raw.includes("WIP")) return "WIP / In-Process";
+    if (raw.includes("PACK")) return "Packaging";
+    return "Raw Material";
+  };
+
+  const inStockCount = (lots || []).filter((l) => getTotalQty(l) > 0).length;
+  const outOfStockCount = (lots || []).filter((l) => getTotalQty(l) <= 0).length;
+  const stockAvailabilityPct = lots.length > 0 ? Math.round((inStockCount / lots.length) * 100) : 0;
+  const totalInventoryValue = (lots || []).reduce(
+    (sum, l) => sum + getTotalQty(l) * Number(l?.sku?.standardCost || l?.costPerUnitUSD || 0),
+    0
+  );
+  const uniqueLocationsCount = new Set((lots || []).map((l) => getLocation(l)).filter(Boolean)).size || zones.length || 0;
 
   const filteredLots = (lots || []).filter((l) => {
     if (!l) return false;
@@ -103,9 +122,12 @@ export function WarehouseInventoryPage() {
     const loc = String(getLocation(l) || "").toLowerCase();
 
     const matchesSearch = id.includes(q) || name.includes(q) || code.includes(q) || loc.includes(q);
-    const matchesCat = categoryFilter === "ALL" || (l.category || "") === categoryFilter;
+    const matchesCat = categoryFilter === "ALL" || getCategory(l) === categoryFilter;
+    const matchesStock =
+      stockFilter === "ALL" ||
+      (stockFilter === "IN_STOCK" ? getTotalQty(l) > 0 : getTotalQty(l) <= 0);
 
-    return matchesSearch && matchesCat;
+    return matchesSearch && matchesCat && matchesStock;
   });
 
   const handleDeleteLot = async (lot) => {
@@ -276,9 +298,9 @@ export function WarehouseInventoryPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Inventory & Material Stock Register
+              Inventory &amp; Stock
             </h1>
-            <Badge variant="cyan">{lots.length} TRACKED SKUS & LOTS</Badge>
+            <Badge variant="cyan">{lots.length} Stock Lots</Badge>
           </div>
         </div>
 
@@ -287,7 +309,7 @@ export function WarehouseInventoryPage() {
             Export CSV
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Receive Material Lot
+            + Add Stock Lot
           </Button>
         </div>
       </div>
@@ -303,41 +325,82 @@ export function WarehouseInventoryPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Stock Availability"
-          value="98.1%"
-          unit="In Stock"
-          trend={{ value: "All high-runner SKUs covered", isPositive: true, text: "" }}
-          icon={Package}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Active Storage Zones"
-          value={`${zones.length || 4} Zones`}
-          unit="A, B, C, D"
-          trend={{ value: "Cold & ambient storage", isPositive: true, text: "" }}
-          icon={Layers}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Total Inventory Value"
-          value="$124,500"
-          unit="Valuation"
-          trend={{ value: "Real-time FIFO pricing", isPositive: true, text: "" }}
-          icon={DollarSign}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Critical Shortages"
-          value="0 Items"
-          unit="Clear"
-          trend={{ value: "Safety stock maintained", isPositive: true, text: "" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: stockFilter === "IN_STOCK" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="In-Stock Lots"
+            value={`${stockAvailabilityPct}%`}
+            unit={`${inStockCount} / ${lots.length} Lots`}
+            trend={{ value: `${inStockCount} lots with stock`, isPositive: stockAvailabilityPct >= 80, text: "" }}
+            icon={Package}
+            colorVariant="emerald"
+            onClick={() => {
+              setStockFilter((prev) => (prev === "IN_STOCK" ? "ALL" : "IN_STOCK"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Storage Locations"
+            value={`${uniqueLocationsCount}`}
+            unit={uniqueLocationsCount === 1 ? "Location" : "Locations"}
+            trend={{ value: "Active warehouse bays", isPositive: true, text: "" }}
+            icon={Layers}
+            colorVariant="cyan"
+            onClick={() => {
+              setStockFilter("ALL");
+              setCategoryFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Total Stock Value"
+            value={`$${Math.round(totalInventoryValue).toLocaleString()}`}
+            unit="USD"
+            trend={{ value: "Based on SKU standard cost", isPositive: totalInventoryValue > 0, text: "" }}
+            icon={DollarSign}
+            colorVariant="emerald"
+            onClick={() => {
+              setStockFilter("ALL");
+              setCategoryFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: stockFilter === "OUT_OF_STOCK" ? "2px solid #DC2626" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Out of Stock"
+            value={`${outOfStockCount} ${outOfStockCount === 1 ? "Lot" : "Lots"}`}
+            unit={outOfStockCount === 0 ? "Clear" : "Zero Qty"}
+            trend={{ value: outOfStockCount === 0 ? "All lots stocked" : "Needs restock", isPositive: outOfStockCount === 0, text: "" }}
+            icon={outOfStockCount > 0 ? AlertTriangle : CheckCircle2}
+            colorVariant={outOfStockCount > 0 ? "rose" : "emerald"}
+            onClick={() => {
+              setStockFilter((prev) => (prev === "OUT_OF_STOCK" ? "ALL" : "OUT_OF_STOCK"));
+              scrollToTable();
+            }}
+          />
+        </div>
       </div>
 
       {/* Inventory Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
           <div style={{ position: "relative", minWidth: "220px", flex: 1 }}>
@@ -362,6 +425,7 @@ export function WarehouseInventoryPage() {
             >
               <option value="ALL">All Categories</option>
               <option value="Raw Material">Raw Material</option>
+              <option value="WIP / In-Process">WIP / In-Process</option>
               <option value="Packaging">Packaging</option>
               <option value="Finished Goods">Finished Goods</option>
             </select>
@@ -372,14 +436,14 @@ export function WarehouseInventoryPage() {
           <table className="data-table" style={{ width: "100%", minWidth: "1050px" }}>
             <thead>
               <tr>
-                <th style={{ whiteSpace: "nowrap" }}>Material Name</th>
-                <th style={{ whiteSpace: "nowrap" }}>Material Code / SKU</th>
+                <th style={{ whiteSpace: "nowrap" }}>Item Name</th>
+                <th style={{ whiteSpace: "nowrap" }}>Item Code</th>
                 <th style={{ whiteSpace: "nowrap" }}>Category</th>
                 <th style={{ whiteSpace: "nowrap" }}>Total Qty</th>
                 <th style={{ whiteSpace: "nowrap" }}>Available Qty</th>
                 <th style={{ whiteSpace: "nowrap" }}>Reserved Qty</th>
-                <th style={{ whiteSpace: "nowrap" }}>UOM</th>
-                <th style={{ whiteSpace: "nowrap" }}>Storage Location</th>
+                <th style={{ whiteSpace: "nowrap" }}>Unit</th>
+                <th style={{ whiteSpace: "nowrap" }}>Location</th>
                 <th style={{ whiteSpace: "nowrap" }}>Expiry Date</th>
                 <th style={{ whiteSpace: "nowrap" }}>Status</th>
                 <th style={{ whiteSpace: "nowrap", textAlign: "center" }}>Actions</th>
@@ -411,7 +475,7 @@ export function WarehouseInventoryPage() {
                         </span>
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>
-                        <Badge variant="cyan">{l.category || "Raw Material"}</Badge>
+                        <Badge variant="cyan">{getCategory(l)}</Badge>
                       </td>
                       <td style={{ whiteSpace: "nowrap" }}>
                         <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--text-primary)" }}>
@@ -493,6 +557,7 @@ export function WarehouseInventoryPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* RECEIVE LOT MODAL */}
       {isAddModalOpen && (

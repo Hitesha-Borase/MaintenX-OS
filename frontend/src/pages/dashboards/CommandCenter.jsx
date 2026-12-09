@@ -146,30 +146,30 @@ export function CommandCenter() {
     }
     return {
       processing: {
-        target: 20000,
-        actual: 20300,
-        variance: 300,
-        recoveryPace: "20,300 L bulk",
-        eodProjection: 20300,
-        status: "Ahead"
+        target: 0,
+        actual: 0,
+        variance: 0,
+        recoveryPace: "0 units/hr",
+        eodProjection: 0,
+        status: "Idle"
       },
       packaging: {
-        target: 30000,
-        actual: 30360,
-        variance: 360,
-        recoveryPace: "On Pace",
-        eodProjection: 30360,
-        status: "Ahead"
+        target: 0,
+        actual: 0,
+        variance: 0,
+        recoveryPace: "0 units/hr",
+        eodProjection: 0,
+        status: "Idle"
       },
       total: {
-        target: 50000,
-        actual: 50660,
-        variance: 660,
-        netVariance: 660,
-        recoveryPace: "101.3% Shift Pace",
-        shiftPacing: "101.3% Shift Pace",
-        eodProjection: 50660,
-        status: "Ahead"
+        target: 0,
+        actual: 0,
+        variance: 0,
+        netVariance: 0,
+        recoveryPace: "0.0% Shift Pace",
+        shiftPacing: "0.0% Shift Pace",
+        eodProjection: 0,
+        status: "Idle"
       }
     };
   }, [apiData]);
@@ -246,22 +246,22 @@ export function CommandCenter() {
       return apiData.pillars;
     }
     return {
-      hbPacing: { value: "50,660", unit: "/ 50,000 units", trend: "+660 units ahead of pace" },
-      oeeScore: { value: "86.4%", unit: "Overall", trend: "A: 92% • P: 95% • Q: 99%" },
-      productionOutput: { value: "50,660", unit: "Units Produced", trend: "Live production total from DB" },
-      qualityYield: { value: "99.4%", unit: "Pass Rate", trend: `${holds?.length || 0} active lot holds in DB` },
-      labourStaffing: { value: "100%", unit: "12 / 12 Present", trend: "Full shift allocation active" },
+      hbPacing: { value: "0", unit: "/ 0 units", trend: "No active shift target" },
+      oeeScore: { value: "0.0%", unit: "Overall", trend: "A: 0% • P: 0% • Q: 0%" },
+      productionOutput: { value: "0", unit: "Units Produced", trend: "Waiting for live DB telemetry" },
+      qualityYield: { value: "—", unit: "Pass Rate", trend: `${holds?.length || 0} active lot holds in DB` },
+      labourStaffing: { value: "0%", unit: "0 / 0 Present", trend: "No active staff logged" },
       maintenanceMtbf: {
-        value: "253.0",
+        value: "0.0",
         unit: "hrs MTBF",
         trend: liveProjectsList.length > 0
           ? `${liveProjectsList.length} CI Kaizens ($${totalRealizedSavings.toLocaleString()} Saved)`
           : liveLossList.length > 0
           ? `${liveLossList.length} Logged Losses ($${totalPlantLossUSD.toLocaleString()})`
-          : "Live fleet reliability index"
+          : "No active maintenance data"
       },
-      materialStockHealth: { value: "4 Lots", unit: "Active Lots", trend: "0 Stockout Alerts in DB" },
-      scheduleRecovery: { value: "On Schedule", unit: "Shift Status", trend: "Pacing nominal" },
+      materialStockHealth: { value: "0 Lots", unit: "Active Lots", trend: "Waiting for inventory data" },
+      scheduleRecovery: { value: "Idle", unit: "Shift Status", trend: "No active orders" },
       riskRadar: {
         value: (p1Exceptions.length > 0 || totalPlantLossUSD > 5000) ? "High Risk" : "Low / Guarded",
         unit: "Risk Level",
@@ -298,7 +298,7 @@ export function CommandCenter() {
             disabled={isSyncing}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            {isSyncing ? "Syncing..." : "Sync Telemetry"}
+            {isSyncing ? "Refreshing..." : "Refresh Data"}
           </Button>
           <Button
             variant="primary"
@@ -306,66 +306,10 @@ export function CommandCenter() {
             onClick={() => setIsQuickActionOpen(true)}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            Fast Action Dispatch
+            Quick Action
           </Button>
         </div>
       </div>
-
-      {/* ========================================================================= */}
-      {/* MASTER DATA QUICK-ACCESS LAUNCHER BAR (Milestone 1 Core Directives) */}
-      {/* ========================================================================= */}
-      <Card style={{ padding: "14px 18px", width: "100%", boxSizing: "border-box", backgroundColor: "var(--bg-card-subtle)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <Boxes size={16} color="#B27E33" />
-            <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Master Data Shortcuts:
-            </span>
-          </div>
-
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button onClick={() => navigate("/master-data/items")} style={quickBtnStyle}>
-              <Package size={13} color="#0284C7" /> SKUs ({skus.length})
-            </button>
-            <button onClick={() => navigate("/master-data/bom")} style={quickBtnStyle}>
-              <FlaskConical size={13} color="#059669" /> BOMs ({boms.length})
-            </button>
-            <button onClick={() => navigate("/master-data/work-centers")} style={quickBtnStyle}>
-              <Layers size={13} color="#8B5CF6" /> Lines ({lines.length})
-            </button>
-            <button onClick={() => navigate("/master-data/machine-capability")} style={quickBtnStyle}>
-              <Cpu size={13} color="#DC2626" /> Assets ({assets.length})
-            </button>
-            <button onClick={() => navigate("/master-data/skills")} style={quickBtnStyle}>
-              <Users size={13} color="#C89547" /> Staff ({employees.length})
-            </button>
-            <button onClick={() => navigate("/master-data/quality-specs")} style={quickBtnStyle}>
-              <ShieldCheck size={13} color="#059669" /> QA Specs ({qualitySpecs.length})
-            </button>
-            <button onClick={() => navigate("/ci/capa/corrective")} style={quickBtnStyle}>
-              <CheckCircle2 size={13} color="#C89547" /> Plant CAPAs ({liveCapaList.length})
-            </button>
-            <button onClick={() => navigate("/ci/loss/production")} style={quickBtnStyle}>
-              <AlertTriangle size={13} color="#DC2626" /> Plant Losses ({liveLossList.length})
-            </button>
-            <button onClick={() => navigate("/ci/projects/list")} style={quickBtnStyle}>
-              <Briefcase size={13} color="#0284C7" /> CI Projects ({liveProjectsList.length})
-            </button>
-            <button onClick={() => navigate("/ci/projects/savings")} style={quickBtnStyle}>
-              <DollarSign size={13} color="#059669" /> CI Savings (${totalRealizedSavings.toLocaleString()})
-            </button>
-            <button onClick={() => navigate("/ci/standards")} style={quickBtnStyle}>
-              <BookOpen size={13} color="#8B5CF6" /> Standards ({liveStandardsList.length})
-            </button>
-            <button onClick={() => navigate("/ci/engineering")} style={quickBtnStyle}>
-              <Zap size={13} color="#C89547" /> Capex Projects ({liveCapexList.length})
-            </button>
-            <button onClick={() => navigate("/ci/verified-solutions")} style={quickBtnStyle}>
-              <FileCheck size={13} color="#059669" /> Verified Fixes ({liveSolutionsList.length})
-            </button>
-          </div>
-        </div>
-      </Card>
 
       {/* Active Logged Losses Alert Banner */}
       {totalPlantLossUSD > 0 && (
@@ -428,15 +372,15 @@ export function CommandCenter() {
             </div>
             <div>
               <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Hour-by-Hour (H/B) Manufacturing Execution Hub
+                Hourly Production Summary (Processing &amp; Packaging)
               </h3>
               <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-                Formula: <strong style={{ color: "var(--text-primary)" }}>Processing H/B ({Number(hbTransactions.processing.actual).toLocaleString()} L) + Packaging H/B ({Number(hbTransactions.packaging.actual).toLocaleString()} Units) = Total Operations H/B ({Number(hbTransactions.total.actual).toLocaleString()})</strong>
+                Formula: <strong style={{ color: "var(--text-primary)" }}>Processing H/B ({Number(hbTransactions.processing.actual).toLocaleString()} Units) + Packaging H/B ({Number(hbTransactions.packaging.actual).toLocaleString()} Units) = Total Operations H/B ({Number(hbTransactions.total.actual).toLocaleString()})</strong>
               </div>
             </div>
           </div>
 
-          <Badge variant="cyan">TRANSACTION-BACKED TELEMETRY</Badge>
+          <Badge variant="cyan">LIVE DATA</Badge>
         </div>
 
         {/* 3 Balanced Sections: Processing, Packaging, Total */}
@@ -445,19 +389,19 @@ export function CommandCenter() {
           <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#0284C7", textTransform: "uppercase" }}>
-                1. Processing H/B (Bulk Liters / Batches)
+                1. Processing (Making Batch)
               </span>
               <Badge variant="amber">{hbTransactions.processing.status}</Badge>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-              <div>Target: <strong style={{ fontFamily: "var(--font-mono)" }}>{Number(hbTransactions.processing.target).toLocaleString()} L</strong></div>
-              <div>Actual: <strong style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>{Number(hbTransactions.processing.actual).toLocaleString()} L</strong></div>
-              <div>Variance: <strong style={{ color: Number(hbTransactions.processing.variance) >= 0 ? "#059669" : "#DC2626", fontFamily: "var(--font-mono)" }}>{Number(hbTransactions.processing.variance) > 0 ? `+${hbTransactions.processing.variance}` : hbTransactions.processing.variance} L</strong></div>
+              <div>Target: <strong style={{ fontFamily: "var(--font-mono)" }}>{Number(hbTransactions.processing.target).toLocaleString()} Units</strong></div>
+              <div>Actual: <strong style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>{Number(hbTransactions.processing.actual).toLocaleString()} Units</strong></div>
+              <div>Variance: <strong style={{ color: Number(hbTransactions.processing.variance) >= 0 ? "#059669" : "#DC2626", fontFamily: "var(--font-mono)" }}>{Number(hbTransactions.processing.variance) > 0 ? `+${hbTransactions.processing.variance}` : hbTransactions.processing.variance} Units</strong></div>
               <div>Recovery: <strong style={{ color: "#059669" }}>{hbTransactions.processing.recoveryPace}</strong></div>
             </div>
             <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "8px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "6px" }}>
-              EOD Projection: <strong>{Number(hbTransactions.processing.eodProjection).toLocaleString()} Liters Bulk</strong>
+              EOD Projection: <strong>{Number(hbTransactions.processing.eodProjection).toLocaleString()} Units Bulk</strong>
             </div>
           </div>
 
@@ -465,7 +409,7 @@ export function CommandCenter() {
           <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669", textTransform: "uppercase" }}>
-                2. Packaging H/B (Bottles / Units)
+                2. Packaging (Packing Units)
               </span>
               <Badge variant="emerald">{hbTransactions.packaging.status}</Badge>
             </div>
@@ -485,7 +429,7 @@ export function CommandCenter() {
           <div style={{ border: "1.5px solid #C89547", borderRadius: "10px", padding: "14px", backgroundColor: "rgba(200, 149, 71, 0.04)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#8C5B23", textTransform: "uppercase" }}>
-                3. Total Plant Operations H/B
+                3. Total Plant Output
               </span>
               <Badge variant="cyan">{hbTransactions.total.status}</Badge>
             </div>
@@ -497,15 +441,55 @@ export function CommandCenter() {
               <div>Shift Pacing: <strong style={{ color: "#059669" }}>{hbTransactions.total.shiftPacing || hbTransactions.total.recoveryPace}</strong></div>
             </div>
             <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "8px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "6px" }}>
-              Total Operations EOD: <strong>{Number(hbTransactions.total.eodProjection || 50660).toLocaleString()} Total Ops</strong>
+              Total Operations Today: <strong>{Number(hbTransactions.total.eodProjection || 0).toLocaleString()} Total Units</strong>
             </div>
           </div>
         </div>
       </Card>
 
       {/* ========================================================================= */}
+      {/* LIVE LINE-BY-LINE STATUS (1-GLANCE PLANT LINE OVERVIEW) */}
+      {/* ========================================================================= */}
+      {Array.isArray(apiData?.lineStatuses) && apiData.lineStatuses.length > 0 && (
+        <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <Layers size={18} color="#B27E33" />
+              <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                Production Lines Overview
+              </h3>
+            </div>
+            <Badge variant="cyan">{apiData.lineStatuses.length} Plant Lines</Badge>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "10px" }}>
+            {apiData.lineStatuses.map((ln) => {
+              const isRun = String(ln.status || "").toUpperCase() === "RUNNING";
+              const isPause = String(ln.status || "").toUpperCase().startsWith("PAUSE");
+              return (
+                <div
+                  key={ln.id}
+                  onClick={() => navigate("/production/orders")}
+                  style={{ border: "1px solid var(--border-subtle)", borderLeft: `4px solid ${isRun ? "#10B981" : isPause ? "#F59E0B" : "#CBD5E1"}`, borderRadius: "8px", padding: "10px 12px", backgroundColor: "var(--bg-card-subtle)", cursor: "pointer" }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
+                    <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>{ln.name}</span>
+                    <Badge variant={isRun ? "emerald" : isPause ? "amber" : "slate"}>{ln.status}</Badge>
+                  </div>
+                  <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "6px", display: "flex", justifyContent: "space-between" }}>
+                    <span>Order: <strong>{ln.activeOrder || "Idle"}</strong></span>
+                    <span>{ln.activeOrder ? `${ln.progressPct}%` : `${ln.targetSpeed} BPM`}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {/* ========================================================================= */}
       {/* REAL-TIME OPERATIONS FLOOR: PROCESSING HALL & PACKAGING LINES */}
       {/* ========================================================================= */}
+      {(processingMachines.length > 0 || packagingMachines.length > 0) && (
       <div style={{ display: "flex", flexDirection: "column", gap: "14px", width: "100%" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
           <div>
@@ -706,7 +690,7 @@ export function CommandCenter() {
                       <div style={{ backgroundColor: "rgba(220, 38, 38, 0.05)", padding: "6px 8px", borderRadius: "6px", border: "1px solid rgba(220, 38, 38, 0.15)" }}>
                         <div style={{ color: "var(--text-muted)" }}>Rejects / Scrap</div>
                         <div style={{ fontSize: "12px", fontWeight: 800, color: "#DC2626", fontFamily: "var(--font-mono)" }}>
-                          {m.scrapCount || 0} units ({params.rejectRatePct || 0.6}%)
+                          {m.scrapCount || 0} units ({params.rejectRatePct || 0}%)
                         </div>
                       </div>
 
@@ -720,7 +704,7 @@ export function CommandCenter() {
 
                     {/* Operator and Efficiency */}
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px", color: "var(--text-secondary)" }}>
-                      <span>Operator: <strong>{m.operator || "Sarah Jenkins"}</strong></span>
+                      <span>Operator: <strong>{m.operator || "Unassigned"}</strong></span>
                       <span>Efficiency: <strong style={{ color: "#059669", fontFamily: "var(--font-mono)" }}>{m.efficiencyPercent}%</strong></span>
                     </div>
                   </Card>
@@ -730,10 +714,12 @@ export function CommandCenter() {
           </div>
         )}
       </div>
+      )}
 
       {/* ========================================================================= */}
-      {/* HOLDING TANK & WIP BUFFER MONITORING GRID */}
+      {/* HOLDING TANK & WIP BUFFER MONITORING GRID (only when active vessels exist) */}
       {/* ========================================================================= */}
+      {holdingTanks.length > 0 && (
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -803,7 +789,7 @@ export function CommandCenter() {
 
                 {/* WIP Details & CIP Status */}
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--text-secondary)", borderTop: "1px dashed var(--border-subtle)", paddingTop: "6px" }}>
-                  <span>WIP Lot: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{tank.activeLot || "LOT-WIP-01"}</strong></span>
+                  <span>WIP Lot: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{tank.activeLot || "No Active Lot"}</strong></span>
                   <span>CIP: <strong style={{ color: "#059669" }}>{tank.cipStatus || "Cleaned"}</strong></span>
                 </div>
               </div>
@@ -811,9 +797,7 @@ export function CommandCenter() {
           })}
         </div>
       </Card>
-
-      {/* ========================================================================= */}
-      {/* 9 EXECUTIVE OPERATIONAL PILLARS - Responsive Grid */}
+      )}
       {/* ========================================================================= */}
       <div
         className="kpi-grid-responsive grid-3"
@@ -825,20 +809,20 @@ export function CommandCenter() {
           minWidth: 0
         }}
       >
-        {/* 1. H/B MANAGEMENT */}
+        {/* 1. TODAY'S SCRAP & DOWNTIME LOSS */}
         <StatCard
-          title="Operations H/B (Shift Target)"
-          value={pillarsData.hbPacing.value}
-          unit={pillarsData.hbPacing.unit}
-          trend={{ value: pillarsData.hbPacing.trend, isPositive: true, text: "" }}
-          icon={Clock}
-          colorVariant="cyan"
-          onClick={() => navigate("/performance/hb-management")}
+          title="Today's Scrap & Downtime"
+          value={`${Number(apiData?.todayLossSummary?.downtimeMins || 0).toLocaleString()} mins`}
+          unit={`• ${Number(apiData?.todayLossSummary?.scrapUnits || 0).toLocaleString()} Scrap`}
+          trend={{ value: "Live floor downtime & scrap", isPositive: (apiData?.todayLossSummary?.downtimeMins || 0) === 0, text: "" }}
+          icon={AlertTriangle}
+          colorVariant="amber"
+          onClick={() => navigate("/performance/oee")}
         />
 
         {/* 2. OEE */}
         <StatCard
-          title="Plant OEE Score"
+          title="Machine Efficiency (OEE)"
           value={pillarsData.oeeScore.value}
           unit={pillarsData.oeeScore.unit}
           trend={{ value: pillarsData.oeeScore.trend, isPositive: true, text: "" }}
@@ -849,7 +833,7 @@ export function CommandCenter() {
 
         {/* 3. PRODUCTION */}
         <StatCard
-          title="Production Output"
+          title="Total Produced"
           value={pillarsData.productionOutput.value}
           unit={pillarsData.productionOutput.unit}
           trend={{ value: pillarsData.productionOutput.trend, isPositive: true, text: "" }}
@@ -860,7 +844,7 @@ export function CommandCenter() {
 
         {/* 4. QUALITY */}
         <StatCard
-          title="Quality First-Pass Yield"
+          title="Quality Pass Rate"
           value={pillarsData.qualityYield.value}
           unit={pillarsData.qualityYield.unit}
           trend={{ value: pillarsData.qualityYield.trend, isPositive: true, text: "" }}
@@ -871,7 +855,7 @@ export function CommandCenter() {
 
         {/* 5. LABOUR */}
         <StatCard
-          title="Labour & Shift Staffing"
+          title="Staff Present Today"
           value={pillarsData.labourStaffing.value}
           unit={pillarsData.labourStaffing.unit}
           trend={{ value: pillarsData.labourStaffing.trend, isPositive: true, text: "" }}
@@ -882,7 +866,7 @@ export function CommandCenter() {
 
         {/* 6. MAINTENANCE */}
         <StatCard
-          title="Maintenance & MTBF"
+          title="Machine Reliability & Repairs"
           value={pillarsData.maintenanceMtbf.value}
           unit={pillarsData.maintenanceMtbf.unit}
           trend={{ value: pillarsData.maintenanceMtbf.trend, isPositive: true, text: "" }}
@@ -893,7 +877,7 @@ export function CommandCenter() {
 
         {/* 7. MATERIAL & WAREHOUSE */}
         <StatCard
-          title="Material Stock Health"
+          title="Warehouse Stock Lots"
           value={pillarsData.materialStockHealth.value}
           unit={pillarsData.materialStockHealth.unit}
           trend={{ value: pillarsData.materialStockHealth.trend, isPositive: true, text: "" }}
@@ -904,7 +888,7 @@ export function CommandCenter() {
 
         {/* 8. RECOVERY */}
         <StatCard
-          title="Schedule Recovery"
+          title="Schedule Status"
           value={pillarsData.scheduleRecovery.value}
           unit={pillarsData.scheduleRecovery.unit}
           trend={{ value: pillarsData.scheduleRecovery.trend, isPositive: true, text: "" }}
@@ -915,12 +899,12 @@ export function CommandCenter() {
 
         {/* 9. RISKS */}
         <StatCard
-          title="Operational Risk Radar"
-          value={pillarsData.riskRadar.value}
+          title="Plant Risk Alert"
+          value={allExceptions.filter((e) => e.severity === "P1").length > 0 ? "High Risk" : pillarsData.riskRadar.value}
           unit={pillarsData.riskRadar.unit}
-          trend={{ value: pillarsData.riskRadar.trend, isPositive: pillarsData.riskRadar.value.includes("Low"), text: "" }}
+          trend={{ value: `${allExceptions.filter((e) => e.severity === "P1").length} Active P1 Alerts`, isPositive: allExceptions.filter((e) => e.severity === "P1").length === 0, text: "" }}
           icon={AlertTriangle}
-          colorVariant={pillarsData.riskRadar.value.includes("High") ? "rose" : "amber"}
+          colorVariant={allExceptions.filter((e) => e.severity === "P1").length > 0 ? "rose" : "amber"}
           onClick={() => navigate("/exception-control-tower")}
         />
       </div>
@@ -933,8 +917,8 @@ export function CommandCenter() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <AlertTriangle size={18} color="#DC2626" />
             <div>
-              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Stage-Wise Live Operational Exceptions & Alarms
+                <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                Active Breakdowns &amp; Alerts
               </h3>
               <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
                 Active deviations classified by Processing Hall vs Packaging Lines
@@ -1003,11 +987,13 @@ export function CommandCenter() {
               return (
                 <div
                   key={ex.id}
+                  onClick={() => navigate("/exception-control-tower")}
                   style={{
                     border: `1px solid ${isP1 ? "#FECACA" : "var(--border-subtle)"}`,
                     borderLeft: `4px solid ${isP1 ? "#DC2626" : isProcessing ? "#0284C7" : "#059669"}`,
                     borderRadius: "6px",
                     padding: "10px 14px",
+                    cursor: "pointer",
                     backgroundColor: isP1 ? "rgba(220, 38, 38, 0.02)" : "var(--bg-card-subtle)",
                     display: "flex",
                     justifyContent: "space-between",
@@ -1025,10 +1011,22 @@ export function CommandCenter() {
                     </Badge>
                     <div>
                       <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-                        {ex.title}
+                        {(() => {
+                          const raw = String(ex.title || "");
+                          const uuidMatch = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+                          if (!uuidMatch) return raw;
+                          const matched = assets.find((a) => a.id === uuidMatch[0] || a.dbId === uuidMatch[0]);
+                          return matched ? raw.replace(uuidMatch[0], matched.name) : raw;
+                        })()}
                       </div>
                       <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
-                        {ex.impactDescription}
+                        {(() => {
+                          const raw = String(ex.impactDescription || "");
+                          const uuidMatch = raw.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+                          if (!uuidMatch) return raw;
+                          const matched = assets.find((a) => a.id === uuidMatch[0] || a.dbId === uuidMatch[0]);
+                          return matched ? raw.replace(uuidMatch[0], matched.name) : raw;
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -1049,12 +1047,13 @@ export function CommandCenter() {
         </div>
       </Card>
 
-      {/* HOURLY TIME-WINDOW PACING BREAKDOWN & THROUGHPUT CHART */}
+      {/* HOURLY TIME-WINDOW PACING BREAKDOWN & THROUGHPUT CHART (only when data exists) */}
+      {(hourlyPace.length > 0 || chartData.length > 0) && (
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Shift Time-Window Pacing Ledger
+              Shift Time-Window Log (Target vs Actual)
             </h3>
             <Button variant="secondary" size="sm" onClick={() => navigate("/performance/hb-management")} style={{ fontSize: "11px", padding: "5px 10px" }}>
               Detailed Logs
@@ -1113,7 +1112,7 @@ export function CommandCenter() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Live Telemetry Throughput Curve
+              Live Output Trend
             </h3>
             <Badge variant="cyan">Real-time Stream</Badge>
           </div>
@@ -1132,6 +1131,7 @@ export function CommandCenter() {
           )}
         </Card>
       </div>
+      )}
     </div>
   );
 }
