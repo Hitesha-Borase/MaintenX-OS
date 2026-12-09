@@ -441,7 +441,7 @@ export function AdminDashboard() {
           <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-                Provision New Enterprise User
+                Add User
               </h2>
               <button onClick={() => setIsProvisionModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
@@ -463,7 +463,7 @@ export function AdminDashboard() {
               </div>
 
               <div>
-                <label className="form-label">Enterprise Email *</label>
+                <label className="form-label">Email Address *</label>
                 <input
                   type="email"
                   required

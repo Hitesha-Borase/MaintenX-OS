@@ -658,7 +658,7 @@ export function MachineCapabilityPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Settings size={18} color="#B27E33" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Asset Categories Master (PostgreSQL DB)
+                  Machine Categories
                 </h3>
               </div>
               <button onClick={() => setIsTypesModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>
@@ -806,7 +806,7 @@ export function MachineCapabilityPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <ShieldCheck size={18} color="#B27E33" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Criticality Ratings Master (PostgreSQL DB: public.criticality_levels)
+                  Machine Priority Levels
                 </h3>
               </div>
               <button onClick={() => setIsCritModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>
@@ -954,7 +954,7 @@ export function MachineCapabilityPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Cpu size={18} color="#B27E33" />
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Register Machine Asset in Master Catalog
+                  Add New Machine
                 </h3>
               </div>
               <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}>

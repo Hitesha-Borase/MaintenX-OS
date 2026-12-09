@@ -157,14 +157,6 @@ export function DuplicatesPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button
-            variant="secondary"
-            icon={RotateCcw}
-            onClick={fetchDuplicates}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            Re-run Fuzzy Match
-          </Button>
-          <Button
             variant="primary"
             icon={Plus}
             onClick={() => setIsAddModalOpen(true)}
@@ -186,21 +178,6 @@ export function DuplicatesPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Fuzzy Uniqueness"
-          value={
-            duplicates.length > 0
-              ? `${Math.round(
-                  (duplicates.filter((d) => !String(d.status || "").includes("Duplicate")).length /
-                    duplicates.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Master Rate"
-          icon={Copy}
-          colorVariant="emerald"
-        />
         <StatCard
           title="Detected Duplicates"
           value={pendingCount.toString()}

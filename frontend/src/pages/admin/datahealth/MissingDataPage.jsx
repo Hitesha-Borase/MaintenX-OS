@@ -159,23 +159,12 @@ export function MissingDataPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Data Health: Missing Attributes Radar
+              Missing Info
             </h1>
-            <Badge variant={openCount > 0 ? "amber" : "emerald"}>
-              {openCount > 0 ? `${openCount} INCOMPLETE RECORDS` : "ALL HEALTHY"}
-            </Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="secondary"
-            icon={RotateCcw}
-            onClick={fetchRecords}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            Re-scan Schema
-          </Button>
           <Button
             variant="primary"
             icon={Plus}
@@ -184,16 +173,6 @@ export function MissingDataPage() {
           >
             + Add Missing Record
           </Button>
-          {openCount > 0 && (
-            <Button
-              variant="secondary"
-              icon={Wrench}
-              onClick={handleAutoFixAll}
-              style={{ fontSize: "12px", padding: "7px 12px" }}
-            >
-              Auto-Remediate All
-            </Button>
-          )}
         </div>
       </div>
 
