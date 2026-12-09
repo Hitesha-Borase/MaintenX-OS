@@ -156,30 +156,34 @@ export function Engineering() {
         <StatCard
           title="Total Capex Budget"
           value={`$${totalBudget.toLocaleString()}`}
-          unit="Approved Allocation"
+          unit="Approved Budget"
           icon={DollarSign}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Committed / Spent"
           value={`$${totalActual.toLocaleString()}`}
-          unit="Actual Incurred"
+          unit="Actual Spent"
           icon={TrendingUp}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Active Redesigns"
           value={openCapexCount.toString()}
-          unit="In Engineering Review"
+          unit="In Review"
           icon={Zap}
           colorVariant="amber"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="P&ID Dossiers"
-          value={capexProjects.length > 0 ? "100%" : "0%"}
-          unit="Engineering Approved"
+          title="Engineering Dossiers"
+          value={capexProjects.length.toString()}
+          unit="Projects"
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

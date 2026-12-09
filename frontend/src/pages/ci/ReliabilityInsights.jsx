@@ -145,6 +145,7 @@ export function ReliabilityInsights() {
           trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Heavy Thermal / Agitators" : "High-Speed Rotary", isPositive: true, text: "" } : undefined}
           icon={Gauge}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title={stageFilter === "PROCESSING" ? "Processing MTTR" : stageFilter === "PACKAGING" ? "Packaging MTTR" : "Fleet MTTR"}
@@ -153,14 +154,16 @@ export function ReliabilityInsights() {
           trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Sanitary Seals / Valves" : "Pneumatic / Capper", isPositive: true, text: "" } : undefined}
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Bad Actor Assets"
+          title="Bad Actor Machines"
           value={`${stageStats.badActors} Machines`}
-          unit="Threshold: >= 2 Failures"
+          unit=">= 2 Failures"
           trend={stageStats.badActors > 0 ? { value: "RCA Required", isPositive: false, text: "" } : undefined}
           icon={AlertOctagon}
           colorVariant={stageStats.badActors > 0 ? "rose" : "emerald"}
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
           title="Reliability Rate"
@@ -169,6 +172,7 @@ export function ReliabilityInsights() {
           trend={reliabilityRecords.length > 0 ? { value: "Continuous Monitoring", isPositive: true, text: "" } : undefined}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 

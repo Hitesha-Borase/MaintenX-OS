@@ -153,36 +153,36 @@ export function EscapeCause() {
         }}
       >
         <StatCard
-          title="Escape Point Barrier"
-          value="Inspection Gap"
-          unit="Systemic"
-          trend={{ value: "Failed detection gate identified", isPositive: false, text: "" }}
+          title="Escape Analysis"
+          value={currentInv ? (escapeStatement ? "Documented" : "Pending") : "No Active Case"}
+          unit={currentInv?.id || "—"}
           icon={AlertOctagon}
           colorVariant="rose"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Defensive Barriers"
-          value="3 Audited"
-          unit="SCADA + QA"
-          trend={{ value: "2 bypassed, 1 uncodified", isPositive: false, text: "" }}
+          title="Detection Barriers"
+          value={String(barriers.length)}
+          unit="Checked"
           icon={EyeOff}
           colorVariant="amber"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Systemic Vulnerability"
-          value="SOP Metrology"
-          unit="Unverified"
-          trend={{ value: "No secondary cross-check in place", isPositive: false, text: "" }}
+          title="Active Asset"
+          value={currentInv?.assetName ? (currentInv.assetName.length > 14 ? currentInv.assetName.substring(0, 14) + "..." : currentInv.assetName) : "None Selected"}
+          unit={currentInv?.assetId || "No Asset"}
           icon={ShieldAlert}
           colorVariant="rose"
+          onClick={() => navigate("/ci/rca/occurrence")}
         />
         <StatCard
           title="Preventive CAPA"
-          value="Required"
-          unit="Triggered"
-          trend={{ value: "Mandatory mistake-proofing", isPositive: true, text: "" }}
+          value={isConfirmed ? "Verified" : (currentInv ? "Required" : "None")}
+          unit={currentInv?.currentPhase || "—"}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/capa/preventive")}
         />
       </div>
 

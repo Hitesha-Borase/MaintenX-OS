@@ -189,16 +189,18 @@ export function PreventiveActions() {
         <StatCard
           title="Open Preventive Controls"
           value={preventiveList.filter((a) => a.status === "Open" || a.status === "In Progress").length.toString()}
-          unit="In Implementation"
+          unit="In Progress"
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => { setStatusFilter("Open"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Poka-Yoke Safeguards"
+          title="Completion Rate"
           value={preventiveList.length > 0 ? `${Math.round((preventiveList.filter((a) => a.status === "Completed" || a.status === "Verified" || a.status === "Closed").length / preventiveList.length) * 100)}%` : "0%"}
-          unit="System Safeguard"
+          unit="Implemented"
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
           title="Implemented & Verified"
@@ -206,13 +208,15 @@ export function PreventiveActions() {
           unit="Active Controls"
           icon={CheckCircle2}
           colorVariant="emerald"
+          onClick={() => { setStatusFilter("Verified"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Recurrence Defense"
-          value="Zero"
-          unit="Defect Recurrence"
+          title="Total Controls"
+          value={preventiveList.length.toString()}
+          unit="Logged"
           icon={Lock}
           colorVariant="emerald"
+          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
       </div>
 

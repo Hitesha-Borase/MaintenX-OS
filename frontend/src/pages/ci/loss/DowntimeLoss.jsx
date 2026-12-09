@@ -48,8 +48,8 @@ export function DowntimeLoss() {
     eventName: "",
     category: "Downtime Loss",
     stage: "PACKAGING",
-    assetId: "AST-001",
-    lineId: "LIN-01",
+    assetId: "",
+    lineId: "",
     hoursLost: "",
     unitsLost: "",
     financialImpactUSD: ""
@@ -112,8 +112,8 @@ export function DowntimeLoss() {
         eventName: formData.eventName.trim(),
         category: "Downtime Loss",
         stage: formData.stage,
-        assetId: formData.assetId || "AST-001",
-        lineId: formData.lineId || "LIN-01",
+        assetId: formData.assetId || "",
+        lineId: formData.lineId || "",
         hoursLost: Number(formData.hoursLost) || 0,
         unitsLost: Number(formData.unitsLost) || 0,
         financialImpactUSD: Number(formData.financialImpactUSD) || 0
@@ -197,6 +197,7 @@ export function DowntimeLoss() {
           trend={{ value: totalDowntimeHours > 0 ? "Production stoppage logged" : "Zero downtime recorded", isPositive: totalDowntimeHours === 0, text: "" }}
           icon={Clock}
           colorVariant="cyan"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="Financial Loss"
@@ -205,6 +206,7 @@ export function DowntimeLoss() {
           trend={{ value: totalFinancialLoss > 0 ? "Direct stoppage impact" : "Zero financial impact", isPositive: totalFinancialLoss === 0, text: "" }}
           icon={DollarSign}
           colorVariant="rose"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
           title="OEE Availability"
@@ -213,6 +215,7 @@ export function DowntimeLoss() {
           trend={{ value: totalDowntimeHours > 0 ? "Target: > 95%" : "100% Operational", isPositive: parseFloat(availability) >= 95, text: "" }}
           icon={Activity}
           colorVariant={parseFloat(availability) >= 95 ? "emerald" : "amber"}
+          onClick={() => navigate("/ci/reliability")}
         />
         <StatCard
           title="Active Investigations"
@@ -221,6 +224,7 @@ export function DowntimeLoss() {
           trend={{ value: "Root cause linked", isPositive: true, text: "" }}
           icon={SearchCode}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
       </div>
 
@@ -460,7 +464,7 @@ export function DowntimeLoss() {
                     onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
-                    <option value="LIN-01">Line 1 — Production</option>
+                    <option value="">Select Line</option>
                     <option value="LIN-02">Line 2 — High Speed PET</option>
                   </select>
                 </div>
@@ -475,7 +479,7 @@ export function DowntimeLoss() {
                   onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
                   style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                 >
-                  <option value="AST-001">AST-001 (High-Shear Batch Mixer)</option>
+                  <option value="">Select Machine</option>
                   <option value="AST-002">AST-002 (HTST Pasteurizer Unit)</option>
                   <option value="AST-003">AST-003 (Vacuum Deaerator & Cooker)</option>
                   <option value="AST-004">AST-004 (Rotary Aseptic Filler)</option>

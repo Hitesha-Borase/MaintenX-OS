@@ -203,27 +203,31 @@ export function Reports() {
           unit="Current Performance"
           icon={Gauge}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/reliability")}
         />
         <StatCard
           title="Realized YTD Savings"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
-          unit="Audited Financial Benefit"
+          unit="Verified Savings"
           icon={DollarSign}
           colorVariant="emerald"
+          onClick={() => navigate("/ci/projects/savings")}
         />
         <StatCard
           title="Active RCAs & CAPA"
           value={`${investigations.length} RCA / ${capaActions.length} CAPA`}
-          unit="In Flight"
+          unit="In Progress"
           icon={CheckCircle2}
           colorVariant="cyan"
+          onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Data Export Engines"
-          value="Live CSV & PDF"
-          unit="Real-time"
+          title="Export Formats"
+          value="CSV & PDF"
+          unit="Ready to Export"
           icon={FileSpreadsheet}
           colorVariant="emerald"
+          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
