@@ -123,9 +123,6 @@ export function PlanningReports() {
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
             Supply Chain & Production Planning Reports
           </h1>
-          <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "var(--text-secondary)" }}>
-            Download live operational and compliance reports across Demand, Forecast, MRP, and APS Schedules.
-          </p>
         </div>
       </div>
 

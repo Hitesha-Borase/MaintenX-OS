@@ -99,7 +99,7 @@ export function ScheduleVersions() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              Master Schedule Versioning & Revision History
+              Schedule History & Versions
             </h1>
             <span style={{
               fontSize: "11px",

@@ -324,13 +324,10 @@ export function NetRequirements() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              MRP Net Material Requirements & Bill of Materials Explosion
+              Material Requirements (MRP)
             </h1>
             <Badge variant={criticalItems > 0 ? "rose" : "emerald"}>{criticalItems} SHORTAGE RISKS</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Deterministic net requirements calculation, safety stock buffering, lead time offsetting, and automated purchase generation.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>

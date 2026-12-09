@@ -241,7 +241,7 @@ export function PromotionsUplift() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              Commercial Promotions & Demand Uplift Events
+              Sales Promotions & Events
             </h1>
             <span style={{
               fontSize: "11px",
@@ -256,9 +256,6 @@ export function PromotionsUplift() {
               INCREMENTAL LIFT
             </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Register retail flyers, discount promotions, and seasonal uplifts to adjust statistical forecasts.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

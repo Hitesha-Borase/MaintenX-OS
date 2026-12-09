@@ -155,7 +155,7 @@ export function PublishSchedule() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              Master Schedule Shop-Floor Publication & HMI Dispatch
+              Publish Production Schedule
             </h1>
             <span style={{
               fontSize: "11px",
@@ -170,9 +170,6 @@ export function PublishSchedule() {
               BROADCAST COMMAND
             </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Authorize and broadcast validated production schedule baselines directly to plant line HMI terminals.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
