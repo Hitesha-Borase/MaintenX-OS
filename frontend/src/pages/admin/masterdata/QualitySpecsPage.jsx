@@ -223,7 +223,6 @@ export function QualitySpecsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Quality Specification & Parameter Master
             </h1>
-            <Badge variant="cyan">{qualitySpecs.length} SPECIFICATIONS</Badge>
           </div>
         </div>
 
@@ -247,14 +246,14 @@ export function QualitySpecsPage() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
-            padding: "8px 16px",
+            gap: "6px",
+            padding: "6px 12px",
             borderRadius: "8px",
-            border: "none",
-            backgroundColor: activeTab === "specs" ? "#8C5B23" : "transparent",
-            color: activeTab === "specs" ? "#FFFFFF" : "var(--text-secondary)",
+            border: activeTab === "specs" ? "1px solid #C89547" : "1px solid transparent",
+            backgroundColor: activeTab === "specs" ? "#F5EDE0" : "transparent",
+            color: activeTab === "specs" ? "#8C5B23" : "var(--text-secondary)",
             fontWeight: 700,
-            fontSize: "13px",
+            fontSize: "12px",
             cursor: "pointer",
             transition: "all 0.15s ease"
           }}
@@ -303,42 +302,23 @@ export function QualitySpecsPage() {
         <StatCard
           title="Active Approved Specs"
           value={qualitySpecs.filter((s) => s.approvalStatus === "Approved").length.toString()}
-          unit="Certified"
-          trend={{ value: "HACCP & food safety locked", isPositive: true, text: "" }}
+          unit=""
           icon={ShieldCheck}
           colorVariant="emerald"
         />
         <StatCard
           title="Critical CCP Parameters"
           value={qualitySpecs.filter((s) => s.criticality?.includes("CCP")).length.toString()}
-          unit="Critical Limits"
-          trend={{ value: "Automated alert triggers", isPositive: true, text: "" }}
+          unit=""
           icon={AlertTriangle}
           colorVariant="rose"
         />
         <StatCard
           title="Toleranced Products"
           value={skus.filter((s) => s.category === "Finished Goods").length.toString()}
-          unit="SKUs Covered"
-          trend={{ value: "100% finished product QA scope", isPositive: true, text: "" }}
+          unit=""
           icon={FlaskConical}
           colorVariant="cyan"
-        />
-        <StatCard
-          title="Audit Trail Versioning"
-          value={
-            qualitySpecs.length > 0
-              ? `${Math.round(
-                  (qualitySpecs.filter((s) => Boolean(s.revision)).length /
-                    qualitySpecs.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Part 11 Validated"
-          trend={{ value: "Dual revision verification", isPositive: true, text: "" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
         />
       </div>
 

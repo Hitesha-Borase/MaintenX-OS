@@ -227,13 +227,6 @@ export function LineTargetsPage() {
           icon={TrendingUp}
           colorVariant="amber"
         />
-        <StatCard
-          title="Governance Compliance"
-          value={lineTargets.length > 0 ? "100%" : "0%"}
-          unit=""
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
       </div>
 
       {/* Main Table Card */}

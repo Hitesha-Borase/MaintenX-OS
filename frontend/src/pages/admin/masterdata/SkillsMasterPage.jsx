@@ -26,7 +26,7 @@ import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
 
 export function SkillsMasterPage() {
-  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], activePlantId } = useMasterData();
+  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], departments = [], activePlantId } = useMasterData();
   const { addToast } = useApp();
 
   const [liveEmployees, setLiveEmployees] = useState([]);
@@ -322,22 +322,10 @@ export function SkillsMasterPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Employee & Skill Qualification Matrix
             </h1>
-            <Badge variant="cyan">{displayEmployees.length} CERTIFIED WORKFORCE</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="secondary"
-            icon={RefreshCw}
-            onClick={fetchLiveStaff}
-            disabled={isLoading}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-            title="Reload live records from database"
-          >
-            {isLoading ? "Syncing..." : "Sync DB"}
-          </Button>
-
           <Button
             variant="primary"
             icon={Plus}
@@ -363,50 +351,23 @@ export function SkillsMasterPage() {
         <StatCard
           title="Master Level 4 Trainers"
           value={level4Count.toString()}
-          unit="Certified SME"
-          trend={{
-            value: level4Count > 0 ? `${level4Count} Active SMEs` : "0 cross-functional leads",
-            isPositive: level4Count > 0,
-            text: ""
-          }}
+          unit=""
           icon={Award}
           colorVariant="emerald"
         />
         <StatCard
           title="Autonomous Operators (L2-L3)"
           value={l2l3Count.toString()}
-          unit="Certified"
-          trend={{
-            value: l2l3Count > 0 ? `${l2l3Count} Shopfloor operators` : "0 shopfloor operators",
-            isPositive: l2l3Count > 0,
-            text: ""
-          }}
+          unit=""
           icon={GraduationCap}
           colorVariant="cyan"
         />
         <StatCard
           title="Certified Skill Competencies"
           value={uniqueSkillsList.length.toString()}
-          unit="Skills"
-          trend={{
-            value: uniqueSkillsList.length > 0 ? `${uniqueSkillsList.length} distinct skills` : "0 skills registered",
-            isPositive: uniqueSkillsList.length > 0,
-            text: ""
-          }}
+          unit=""
           icon={ShieldCheck}
           colorVariant="amber"
-        />
-        <StatCard
-          title="Compliance Audit Readiness"
-          value={`${complianceStats.pct}%`}
-          unit="OSHA / ISO"
-          trend={{
-            value: complianceStats.total > 0 ? `${complianceStats.compliant} of ${complianceStats.total} fully certified` : "No staff onboarded",
-            isPositive: complianceStats.pct >= 80,
-            text: ""
-          }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
         />
       </div>
 
@@ -693,10 +654,20 @@ export function SkillsMasterPage() {
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="Maintenance & Reliability">Maintenance & Reliability</option>
-                    <option value="Production Operations">Production Operations</option>
-                    <option value="Quality Assurance">Quality Assurance</option>
-                    <option value="Plant Operations">Plant Operations</option>
+                    {departments && departments.length > 0 ? (
+                      departments.map((d) => (
+                        <option key={d.id || d.code || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="Maintenance & Reliability">Maintenance & Reliability</option>
+                        <option value="Production Operations">Production Operations</option>
+                        <option value="Quality Assurance">Quality Assurance</option>
+                        <option value="Plant Operations">Plant Operations</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
@@ -1072,10 +1043,20 @@ export function SkillsMasterPage() {
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="Maintenance & Reliability">Maintenance & Reliability</option>
-                    <option value="Production Operations">Production Operations</option>
-                    <option value="Quality Assurance">Quality Assurance</option>
-                    <option value="Plant Operations">Plant Operations</option>
+                    {departments && departments.length > 0 ? (
+                      departments.map((d) => (
+                        <option key={d.id || d.code || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="Maintenance & Reliability">Maintenance & Reliability</option>
+                        <option value="Production Operations">Production Operations</option>
+                        <option value="Quality Assurance">Quality Assurance</option>
+                        <option value="Plant Operations">Plant Operations</option>
+                      </>
+                    )}
                   </select>
                 </div>
 

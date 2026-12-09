@@ -185,9 +185,8 @@ export function ChangeoverMatrixPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Changeover Matrix & SMED Standards
+              Setup & Cleaning Time
             </h1>
-            <Badge variant="cyan">{changeoverMatrix.length} TRANSITION RULES</Badge>
           </div>
         </div>
 
@@ -210,14 +209,14 @@ export function ChangeoverMatrixPage() {
         }}
       >
         <StatCard
-          title="Active Transition Rules"
+          title="Active Switch Rules"
           value={changeoverMatrix.length.toString()}
           unit=""
           icon={Shuffle}
           colorVariant="emerald"
         />
         <StatCard
-          title="Average SMED Time"
+          title="Average Setup Time"
           value={changeoverMatrix.length > 0 ? `${Math.round(changeoverMatrix.reduce((sum, c) => sum + (Number(c.changeoverDurationMin) || 0), 0) / changeoverMatrix.length)} mins` : "0 mins"}
           unit=""
           icon={Clock}
@@ -229,13 +228,6 @@ export function ChangeoverMatrixPage() {
           unit=""
           icon={ShieldCheck}
           colorVariant="amber"
-        />
-        <StatCard
-          title="Same-Family Optimization"
-          value={changeoverMatrix.length > 0 ? `${changeoverMatrix.filter(c => (c.fromFamily && c.toFamily && c.fromFamily === c.toFamily) || Number(c.changeoverDurationMin) <= 15).length} Rules` : "0 Rules"}
-          unit=""
-          icon={Zap}
-          colorVariant="emerald"
         />
       </div>
 

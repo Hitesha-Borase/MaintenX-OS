@@ -5,6 +5,9 @@ import { eq, and, or, sql, desc, asc, ilike, isNull } from "drizzle-orm";
 import { CreateSkuInput, CreateBomInput } from "./masterData.schema.js";
 import { NotFoundError, BusinessRuleError } from "../../shared/errors/AppError.js";
 
+const isUuidValue = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+
 // In-Memory Persistent Store synced with database records
 export interface CompanyEntity {
   id: string;

@@ -144,8 +144,7 @@ export function BarcodeIntegrationPage() {
         <StatCard
           title="Active Formats"
           value={formats.length.toString()}
-          unit="Engines"
-          trend={{ value: "GS1, 2D DataMatrix, QR", isPositive: true, text: "" }}
+          unit=""
           icon={ScanBarcode}
           colorVariant="emerald"
         />
@@ -156,8 +155,7 @@ export function BarcodeIntegrationPage() {
               ? formats[0].standardFormat || formats[0].format || "Configured"
               : "None"
           }
-          unit="DataMatrix"
-          trend={{ value: "Sub-millimeter laser etch", isPositive: true, text: "" }}
+          unit=""
           icon={QrCode}
           colorVariant="cyan"
         />
@@ -172,8 +170,7 @@ export function BarcodeIntegrationPage() {
                 ).toFixed(1)}%`
               : "0.0%"
           }
-          unit="Scanners"
-          trend={{ value: "Cognex & Keyence camera feed", isPositive: true, text: "" }}
+          unit=""
           icon={Zap}
           colorVariant="amber"
         />

@@ -147,11 +147,8 @@ export function AdminDashboard() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              {companyName ? `${companyName} — Command Dashboard` : "System Administrator Command Dashboard"}
+              {companyName ? `${companyName} — Admin Dashboard` : "System Administrator Dashboard"}
             </h1>
-            <Badge variant="emerald" dot>
-              SYSTEM HEALTH 99.98%
-            </Badge>
           </div>
         </div>
 
@@ -163,7 +160,7 @@ export function AdminDashboard() {
             disabled={isAuditing}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            {isAuditing ? "Auditing Systems..." : "Run Health Audit"}
+            {isAuditing ? "Checking..." : "Check Status"}
           </Button>
           <Button
             variant="primary"
@@ -187,9 +184,9 @@ export function AdminDashboard() {
           minWidth: 0
         }}
       >
-        {/* 1. Active Users & RBAC */}
+        {/* 1. Active Users */}
         <StatCard
-          title="Active Users & RBAC"
+          title="Active Users"
           value={liveMetrics?.totalUsers != null ? liveMetrics.totalUsers.toString() : users.length.toString()}
           unit="Accounts"
           icon={Users}
@@ -272,9 +269,8 @@ export function AdminDashboard() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-              System Governance Direct Actions
+              Quick Actions
             </h3>
-            <Badge variant="cyan">6 DIRECT TILES</Badge>
           </div>
 
           <div
