@@ -228,38 +228,10 @@ export function ShipmentsDemand() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
               Outbound Shipping & Freight Allocation
             </h1>
-            <span style={{
-              fontSize: "11px",
-              fontWeight: 800,
-              letterSpacing: "0.05em",
-              background: "rgba(200, 149, 71, 0.18)",
-              color: "#2B1D11",
-              padding: "4px 10px",
-              borderRadius: "6px",
-              border: "1px solid rgba(200, 149, 71, 0.35)"
-            }}>
-              LOGISTICS DOCK COMMAND
-            </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Coordinate outbound carrier freight bookings, pallet payloads, and cold chain dock allocation connected to Customer Orders.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button 
-            variant="outline" 
-            icon={RefreshCw} 
-            onClick={() => {
-              fetchShipments();
-              addToast("Outbound shipments refreshed from live backend API", "success");
-            }} 
-            loading={loading}
-            style={{ fontSize: "13px" }}
-          >
-            Refresh
-          </Button>
-
           <Button 
             variant="outline" 
             icon={Download} 
@@ -287,7 +259,7 @@ export function ShipmentsDemand() {
             }}
           >
             <Plus size={16} />
-            + Book Freight Trailer
+            New Shipment
           </button>
         </div>
       </div>
@@ -304,30 +276,30 @@ export function ShipmentsDemand() {
         }}
       >
         <StatCard
-          title="Active Freight Bookings"
+          title="Scheduled Shipments"
           value={shipments.length.toString()}
-          unit="Trailers Required"
+          unit="Total Shipments"
           icon={Truck}
           colorVariant="cyan"
         />
         <StatCard
-          title="Staged at Dock"
+          title="Ready to Ship"
           value={stagedCount.toString()}
           unit="Ready for Loading"
           icon={Package}
           colorVariant="amber"
         />
         <StatCard
-          title="Total Pallet Payload"
+          title="Total Pallets"
           value={totalPallets.toString()}
-          unit="Standard GMA Pallets"
+          unit="Pallets"
           icon={MapPin}
           colorVariant="amber"
         />
         <StatCard
-          title="Dock Utilization"
+          title="Loading Bay Usage"
           value={shipments.length === 0 ? "0%" : `${Math.round((activeDoorsCount / 4) * 100)}%`}
-          unit={`${activeDoorsCount} of 4 Doors Active`}
+          unit={`${activeDoorsCount} of 4 Bays Active`}
           icon={Clock}
           colorVariant="amber"
         />
@@ -445,7 +417,7 @@ export function ShipmentsDemand() {
                 No Outbound Shipments Found
               </div>
               <div style={{ fontSize: "12px", maxWidth: "400px" }}>
-                Create customer orders in the <strong>Customer Orders</strong> menu to automatically generate real outbound freight shipments, or click <strong>+ Book Freight Trailer</strong>.
+                Create customer orders in the <strong>Customer Orders</strong> menu to automatically generate real outbound shipments, or click <strong>New Shipment</strong>.
               </div>
             </div>
           )}

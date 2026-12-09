@@ -49,14 +49,15 @@ export function QualitySpecifications() {
   }, []);
 
   const totalCount = specs.length;
-  const ccpCount = specs.filter(s => s.ccp && s.ccp.startsWith("Yes")).length;
+  const ccpCount = specs.filter(s => Boolean(s.ccp && String(s.ccp).startsWith("Yes"))).length;
   const standardCount = totalCount - ccpCount;
 
   const handleToggleCcp = async (id, currentCcp, paramName) => {
-    const nextCcp = currentCcp.startsWith("Yes") ? "No" : "Yes (CCP)";
+    const isCurrentlyCcp = Boolean(currentCcp && String(currentCcp).startsWith("Yes"));
+    const nextCcp = isCurrentlyCcp ? "No" : "Yes (CCP)";
 
     try {
-      const res = await qualityService.toggleQualitySpecCcp({ specId: id, parameter: paramName, ccp: currentCcp });
+      const res = await qualityService.toggleQualitySpecCcp({ specId: id, parameter: paramName, ccp: currentCcp || "No" });
       const list = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data?.data?.data) ? res.data.data.data : null;
       if (list) {
         setSpecs(list);
@@ -68,7 +69,7 @@ export function QualitySpecifications() {
       await fetchSpecs();
     }
 
-    if (currentCcp.startsWith("Yes")) {
+    if (isCurrentlyCcp) {
       addToast(`${paramName} changed to Standard Quality Spec.`, "info");
     } else {
       addToast(`${paramName} elevated to CRITICAL CONTROL POINT (CCP).`, "warning");
@@ -115,7 +116,7 @@ export function QualitySpecifications() {
 
     const headers = "ID,Parameter Name,Target Limit Range,Applicable SKUs,Critical CCP,UOM\n";
     const rows = specs
-      .map(s => `"${s.id}","${s.parameter}","${s.range}","${s.sku}","${s.ccp}","${s.uom}"`)
+      .map(s => `"${s.id}","${s.parameter || ""}","${s.range || ""}","${s.sku || ""}","${s.ccp || ""}","${s.uom || ""}"`)
       .join("\n");
 
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -133,20 +134,9 @@ export function QualitySpecifications() {
       {/* Header Section */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "11px", fontWeight: 800, color: "#B27E33", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-              Quality Master Data & Analytical Specifications
-            </span>
-            <span style={{ fontSize: "11px", fontWeight: 750, color: "#8B6914", background: "rgba(200, 149, 71, 0.15)", padding: "2px 8px", borderRadius: "12px", border: "1px solid rgba(200, 149, 71, 0.3)" }}>
-              {ccpCount} Critical CCP Gates
-            </span>
-          </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
             Product Specifications Limits & Critical CCP Thresholds
           </h1>
-          <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
-            Master threshold definitions for Brix, thermal kill limits, fill volumes, dissolved CO2, and foreign object reject criteria.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
@@ -295,7 +285,7 @@ export function QualitySpecifications() {
             </thead>
             <tbody>
               {specs.map((s) => {
-                const isCcpActive = s.ccp.startsWith("Yes");
+                const isCcpActive = Boolean(s.ccp && String(s.ccp).startsWith("Yes"));
 
                 return (
                   <tr 
@@ -328,14 +318,14 @@ export function QualitySpecifications() {
                         fontSize: "12.5px", 
                         fontWeight: 800 
                       }}>
-                        {s.range}
+                        {s.range || "—"}
                       </div>
                     </td>
 
                     {/* Applicable SKUs */}
                     <td style={{ padding: "16px 18px", verticalAlign: "middle" }}>
                       <div style={{ padding: "8px 12px", backgroundColor: "#F8F5F0", borderRadius: "8px", border: "1px solid #E8DDCF", fontSize: "12px", color: "#2B1D11", fontWeight: 650 }}>
-                        {s.sku}
+                        {s.sku || "All Lines"}
                       </div>
                     </td>
 

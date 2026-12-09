@@ -16,7 +16,7 @@ export function ForecastRun() {
 
   const [isRunning, setIsRunning] = useState(false);
   const [horizon, setHorizon] = useState("4");
-  const [modelType, setModelType] = useState("Triple Exponential Smoothing (Holt-Winters)");
+  const [modelType, setModelType] = useState("Seasonal & Trend Forecast");
   const [alpha, setAlpha] = useState(0.25);
   const [includePromotions, setIncludePromotions] = useState(true);
   const [promoUpliftPercent, setPromoUpliftPercent] = useState(12);
@@ -172,22 +172,7 @@ export function ForecastRun() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
               Statistical Demand Forecasting Engine
             </h1>
-            <span style={{
-              fontSize: "11px",
-              fontWeight: 800,
-              letterSpacing: "0.05em",
-              background: "rgba(200, 149, 71, 0.18)",
-              color: "#2B1D11",
-              padding: "4px 10px",
-              borderRadius: "6px",
-              border: "1px solid rgba(200, 149, 71, 0.35)"
-            }}>
-              AI / ML TIME-SERIES ENGINE
-            </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Automated machine learning & statistical time-series projection for Master Production Scheduling (MPS) based on live Customer Orders.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
@@ -227,30 +212,36 @@ export function ForecastRun() {
         }}
       >
         <StatCard
-          title="ACTIVE MODEL"
-          value="Holt-Winters"
-          unit="Triple Exponential"
+          title="FORECAST METHOD"
+          value={
+            modelType === "Seasonal & Trend Forecast"
+              ? "Seasonal & Trend"
+              : modelType === "4-Week Recent Average"
+              ? "4-Week Average"
+              : "Growth Trend"
+          }
+          unit="Active Method"
           icon={Cpu}
           colorVariant="cyan"
         />
         <StatCard
-          title="FORECAST HORIZON"
+          title="FORECAST PERIOD"
           value={`${horizon} Weeks`}
-          unit="Multi-Period Projection"
+          unit="Planning Window"
           icon={TrendingUp}
           colorVariant="amber"
         />
         <StatCard
-          title="MODEL CONFIDENCE"
+          title="FORECAST ACCURACY"
           value={lastRunStats?.mapeAccuracy || "0.0%"}
-          unit="R² Correlation Fit"
+          unit="Accuracy Score"
           icon={CheckCircle2}
           colorVariant="amber"
         />
         <StatCard
           title="STATUS"
           value={isRunning ? "RUNNING" : "READY"}
-          unit={isRunning ? "Processing Batches" : "Standby for Run"}
+          unit={isRunning ? "Running Forecast..." : "Ready to Run"}
           icon={AlertCircle}
           colorVariant={isRunning ? "amber" : "cyan"}
         />
@@ -274,9 +265,9 @@ export function ForecastRun() {
                 className="form-input"
                 style={{ width: "100%", height: "38px", fontSize: "13px", backgroundColor: "#FAF8F5", border: "1px solid #D1C7BA", borderRadius: "8px", outline: "none" }}
               >
-                <option value="Triple Exponential Smoothing (Holt-Winters)">Triple Exponential Smoothing (Holt-Winters)</option>
-                <option value="Moving Average (4-Week Weighted)">Moving Average (4-Week Weighted)</option>
-                <option value="Linear Trend Regression with Seasonality">Linear Trend Regression with Seasonality</option>
+                <option value="Seasonal & Trend Forecast">Seasonal & Trend Forecast</option>
+                <option value="4-Week Recent Average">4-Week Recent Average</option>
+                <option value="Growth Trend & Seasonality">Growth Trend & Seasonality</option>
               </select>
             </div>
 

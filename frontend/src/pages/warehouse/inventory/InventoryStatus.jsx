@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ShieldAlert, RefreshCw } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
 import { useApp } from "../../../context/AppContext";
@@ -69,26 +69,6 @@ export function InventoryStatus() {
         <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.01em" }}>
           Inventory Buffers & Safety Status
         </h1>
-        <button
-          onClick={fetchStatus}
-          disabled={loading}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "6px",
-            padding: "8px 14px",
-            background: "rgba(200, 149, 71, 0.12)",
-            border: "1px solid rgba(200, 149, 71, 0.25)",
-            borderRadius: "8px",
-            color: "#C89547",
-            fontWeight: 600,
-            fontSize: "13px",
-            cursor: "pointer"
-          }}
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          {loading ? "Syncing..." : "Sync Buffer Status"}
-        </button>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>

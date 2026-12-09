@@ -2258,20 +2258,54 @@ class QualityService {
         const client = await database_js_1.pool.connect();
         try {
             const res = await client.query(`
-        SELECT 
-          id, 
-          parameter, 
-          range, 
-          sku, 
-          ccp, 
-          uom, 
-          min, 
-          max, 
-          status, 
-          criticality
-        FROM public.quality_specs
-        WHERE tenant_id = $1
-        ORDER BY created_at ASC, id ASC;
+        SELECT * FROM (
+          SELECT 
+            qs.id, 
+            COALESCE(NULLIF(qs.parameter, ''), qs.parameter_name, qs.specification_title) AS parameter, 
+            COALESCE(
+              NULLIF(qs.range, ''),
+              CASE
+                WHEN qs.min_tolerance IS NOT NULL AND qs.max_tolerance IS NOT NULL
+                  THEN qs.min_tolerance::text || ' - ' || qs.max_tolerance::text || COALESCE(' ' || NULLIF(qs.uom, ''), '')
+                WHEN qs.target_value IS NOT NULL
+                  THEN qs.target_value::text || COALESCE(' ' || NULLIF(qs.uom, ''), '')
+                WHEN NULLIF(qs.min, '') IS NOT NULL AND NULLIF(qs.max, '') IS NOT NULL
+                  THEN qs.min || ' - ' || qs.max || COALESCE(' ' || NULLIF(qs.uom, ''), '')
+                WHEN NULLIF(qs.critical_limit, '') IS NOT NULL
+                  THEN qs.critical_limit
+                ELSE NULL
+              END
+            ) AS range, 
+            COALESCE(
+              NULLIF(qs.sku, ''),
+              CASE
+                WHEN s.name IS NOT NULL THEN s.name || COALESCE(' (' || NULLIF(s.sku_code, '') || ')', '')
+                WHEN NULLIF(qs.sku_name, '') IS NOT NULL THEN qs.sku_name
+                ELSE NULL
+              END
+            ) AS sku, 
+            COALESCE(
+              NULLIF(qs.ccp, ''),
+              CASE
+                WHEN qs.is_ccp = true OR qs.criticality ILIKE '%CCP%' OR qs.criticality ILIKE '%CRITICAL%'
+                  THEN 'Yes (CCP)'
+                ELSE 'No'
+              END
+            ) AS ccp, 
+            qs.uom, 
+            COALESCE(NULLIF(qs.min, ''), qs.min_tolerance::text) AS min, 
+            COALESCE(NULLIF(qs.max, ''), qs.max_tolerance::text) AS max, 
+            qs.status, 
+            qs.criticality,
+            qs.created_at
+          FROM public.quality_specs qs
+          LEFT JOIN public.skus s ON s.id = qs.sku_id
+          WHERE qs.tenant_id = $1
+        ) specs
+        WHERE specs.parameter IS NOT NULL
+          AND specs.range IS NOT NULL
+          AND specs.sku IS NOT NULL
+        ORDER BY specs.created_at ASC, specs.id ASC;
       `, [tenantId]);
             return res.rows;
         }

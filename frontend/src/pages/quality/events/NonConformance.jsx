@@ -158,9 +158,6 @@ export function NonConformance() {
               Non-Conformance Reports (NCR)
             </h1>
           </div>
-          <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            Manage supplier material discrepancies, packaging defects, and QA quarantine disposition
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -188,9 +185,6 @@ export function NonConformance() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {totalNcrs}
           </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Incoming raw materials & packaging
-          </div>
         </Card>
 
         <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
@@ -202,9 +196,6 @@ export function NonConformance() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {pendingReview}
-          </div>
-          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Awaiting disposition decision
           </div>
         </Card>
 
@@ -218,9 +209,6 @@ export function NonConformance() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {reviewedNcrs}
           </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Returned to vendor or conditional
-          </div>
         </Card>
 
         <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
@@ -232,9 +220,6 @@ export function NonConformance() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {criticalNcrs}
-          </div>
-          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Requires Supplier CAPA
           </div>
         </Card>
       </div>

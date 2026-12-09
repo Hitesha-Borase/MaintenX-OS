@@ -18,7 +18,6 @@ import {
   Plus,
   Edit2,
   Trash2,
-  RefreshCw,
   Check
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
@@ -286,11 +285,7 @@ export function FinishedGoods() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Finished Goods Inventory & Pallet Staging
             </h1>
-            <Badge variant="emerald">100% LOT & BATCH TRACEABLE</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Real-time warehouse tracking of released finished product batches, pallet serials, and outbound shipment allocation connected directly to PostgreSQL.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -318,25 +313,6 @@ export function FinishedGoods() {
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "8px 14px" }}>
             Export CSV
           </Button>
-
-          <button
-            onClick={fetchFinishedGoods}
-            title="Refresh database records"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "36px",
-              height: "36px",
-              backgroundColor: "#FFFFFF",
-              border: "1px solid var(--border-subtle, #E8DDCF)",
-              borderRadius: "8px",
-              cursor: "pointer",
-              color: "var(--text-secondary)"
-            }}
-          >
-            <RefreshCw size={15} className={isLoading ? "animate-spin" : ""} />
-          </button>
         </div>
       </div>
 
@@ -352,34 +328,30 @@ export function FinishedGoods() {
         }}
       >
         <StatCard
-          title="Total Finished Pallets"
+          title="Finished Stock Pallets"
           value={metrics.totalFinishedPallets}
-          unit="In Warehouse Storage"
-          trend={{ value: `${finishedGoodsList.length} Finished SKUs`, isPositive: true, text: "" }}
+          unit="In Storage"
           icon={Boxes}
           colorVariant="blue"
         />
         <StatCard
-          title="Ready For Dispatch"
+          title="Ready to Ship"
           value={metrics.readyForDispatch}
-          unit="Ready to Ship"
-          trend={{ value: finishedGoodsList.length > 0 ? "Customer orders confirmed" : "No orders scheduled", isPositive: true, text: "" }}
+          unit="Pallets Ready"
           icon={Truck}
           colorVariant="emerald"
         />
         <StatCard
-          title="QA Release Rate"
+          title="Quality Approval Rate"
           value={finishedGoodsList.length > 0 ? metrics.qaReleaseRate : "0%"}
-          unit="CoA Verified"
-          trend={{ value: finishedGoodsList.length > 0 ? "Database Validated" : "No lots evaluated", isPositive: true, text: "" }}
+          unit="Approved Lots"
           icon={CheckCircle2}
           colorVariant="cyan"
         />
         <StatCard
-          title="High-Bay Occupancy"
+          title="Storage Space Used"
           value={metrics.highBayOccupancy}
           unit="Capacity"
-          trend={{ value: finishedGoodsList.length > 0 ? "Active storage" : "0% utilized", isPositive: true, text: "" }}
           icon={Layers}
           colorVariant="amber"
         />
