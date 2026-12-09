@@ -188,13 +188,9 @@ export function AuditLogsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Master Data & Governance Audit Trail
+              Activity History
             </h1>
-            <Badge variant="emerald">21 CFR PART 11 COMPLIANT</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px", margin: 0 }}>
-            Live PostgreSQL audit registry tracking all master data creations, updates, and removals.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -226,32 +222,21 @@ export function AuditLogsPage() {
         <StatCard
           title="Recorded Audit Events"
           value={allLogs.length.toString()}
-          unit="Transactions"
-          trend={{ value: "Live PostgreSQL trace", isPositive: true, text: "" }}
+          unit=""
           icon={History}
           colorVariant="emerald"
         />
         <StatCard
           title="Cryptographic Hash Integrity"
           value="SHA-256"
-          unit="Tamper Proof"
-          trend={{ value: "Immutable ledger structure", isPositive: true, text: "" }}
+          unit=""
           icon={Lock}
           colorVariant="cyan"
         />
         <StatCard
-          title="Regulated Approvals"
-          value={allLogs.filter((l) => l.action?.toLowerCase() === "approved").length.toString()}
-          unit="Sign-Offs"
-          trend={{ value: "Quality & Plant approval gates", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
-        <StatCard
           title="Active System Actors"
           value={`${new Set(allLogs.map(l => l.user).filter(Boolean)).size || 1} Users`}
-          unit="Audited"
-          trend={{ value: "Zero anonymous writes", isPositive: true, text: "" }}
+          unit=""
           icon={UserCheck}
           colorVariant="amber"
         />

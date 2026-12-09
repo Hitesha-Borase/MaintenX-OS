@@ -28,4 +28,5 @@
 - **Changeover Matrix**: Ek SKU se doosre SKU par switch karne me kitna setup/washout time lagega (e.g., *Chicken se Beef par switch karne me 45 mins*).
 - **Sanitation / Allergens**: Allergen cleaning aur CIP washout rules set karne ke liye.
 - **Skills & Qualifications**: Kaun sa operator kis machine/line ke liye certified hai, wo record karne ke liye.
-- **Quality Specifications**: QA checks ke pass/fail limits set karne ke liye (e.g., *Temp 72°C, Weight 500g ± 5g*).
+- **Quality Checks**: QA checks ke pass/fail limits set karne ke liye (e.g., *Temp 72°C, Weight 500g ± 5g*).
+- **Food Safety Limits**: Production ke critical safety rules set karne ke liye (e.g., *Pasteurization Temp >= 72°C, Metal Detector Check*).

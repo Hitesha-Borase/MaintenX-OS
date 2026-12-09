@@ -23,7 +23,8 @@
 - **Changeover Matrix**: Planner (APS) me ek SKU se doosre SKU par switch karne ka time nikalne ke liye.
 - **Sanitation / Allergens**: Planner (CIP washout blocks), QA, aur Line Lead ke liye.
 - **Skills & Qualifications**: Line Lead (certified operator assign karne) ke liye.
-- **Quality Specifications**: QA aur Operator dashboard me pass/fail limits check karne ke liye.
+- **Quality Checks**: QA aur Operator dashboard me pass/fail limits check karne ke liye.
+- **Food Safety Limits**: QA aur Operator dashboard me critical food safety checks verify karne ke liye.
 
 ## 4. Floor Execution Flow
 1. **Planner**: Customer Order banata hai -> MRP check karta hai -> Schedule Publish karta hai.

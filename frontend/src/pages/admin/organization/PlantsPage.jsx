@@ -209,7 +209,7 @@ export function PlantsPage() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Provision Plant
+            + Add Plant
           </Button>
         </div>
       </div>
@@ -600,7 +600,7 @@ export function PlantsPage() {
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit">
-                  Provision Plant
+                  Add Plant
                 </Button>
               </div>
             </form>

@@ -671,7 +671,7 @@ export function Sidebar() {
                         <span>Quality Checks</span>
                       </NavLink>
                       <NavLink to="/master-data/ccp-limits" end style={subNavItemStyle}>
-                        <span>Safety Limits (CCP)</span>
+                        <span>Food Safety Limits</span>
                       </NavLink>
                       <NavLink to="/master-data/machine-capability" end style={subNavItemStyle}>
                         <span>Machines & Assets</span>
@@ -718,7 +718,7 @@ export function Sidebar() {
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                       <HeartPulse size={18} color="#EF4444" style={{ flexShrink: 0 }} />
-                      {!sidebarCollapsed && <span>7. Data Health</span>}
+                      {!sidebarCollapsed && <span>7. Data Check</span>}
                     </div>
                     {!sidebarCollapsed && (
                       openGroups.dataHealth ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
