@@ -333,7 +333,6 @@ export function MachineCapabilityPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Machine & Asset Master Management
             </h1>
-            <Badge variant="cyan">{effectiveAssets.length} PHYSICAL ASSETS</Badge>
           </div>
         </div>
 
@@ -375,24 +374,21 @@ export function MachineCapabilityPage() {
         <StatCard
           title="Class A Critical Assets"
           value={effectiveAssets.filter((a) => a.criticality?.includes("Class A")).length.toString()}
-          unit="High Priority"
-          trend={{ value: "24/7 condition telemetry", isPositive: true, text: "" }}
+          unit=""
           icon={AlertTriangle}
           colorVariant="rose"
         />
         <StatCard
           title="Operational Equipments"
           value={effectiveAssets.filter((a) => a.status === "Operational").length.toString()}
-          unit="Online"
-          trend={{ value: "Connected to plant telemetry", isPositive: true, text: "" }}
+          unit=""
           icon={Cpu}
           colorVariant="emerald"
         />
         <StatCard
           title="Connected Lines"
           value={lines.length.toString()}
-          unit="Work Centers"
-          trend={{ value: "100% allocation across lines", isPositive: true, text: "" }}
+          unit=""
           icon={Layers}
           colorVariant="cyan"
         />

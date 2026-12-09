@@ -137,24 +137,21 @@ export function ERPIntegrationPage() {
         <StatCard
           title="ERP Connector Health"
           value={erpInfo.connectorHealth || "100%"}
-          unit="Active"
-          trend={{ value: syncStatus, isPositive: true, text: "" }}
+          unit=""
           icon={Server}
           colorVariant="emerald"
         />
         <StatCard
           title="Sync Frequency"
           value={erpInfo.syncFrequency || "15 Mins"}
-          unit="Interval"
-          trend={{ value: "Next automated poll in 13m", isPositive: true, text: "" }}
+          unit=""
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="Sync Error Queue"
           value={erpInfo.errorQueue || "0 Errors"}
-          unit="Clean"
-          trend={{ value: "Zero payload drops", isPositive: true, text: "" }}
+          unit=""
           icon={CheckCircle2}
           colorVariant="emerald"
         />

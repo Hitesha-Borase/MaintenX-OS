@@ -194,7 +194,6 @@ export function UserInvitationsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Pending User Onboarding Invitations
             </h1>
-            <Badge variant="cyan">{invitations.length} PENDING INVITES</Badge>
           </div>
         </div>
 
@@ -219,21 +218,21 @@ export function UserInvitationsPage() {
         <StatCard
           title="Pending Invitations"
           value={invitations.length.toString()}
-          unit="Awaiting Signup"
+          unit=""
           icon={Mail}
           colorVariant="amber"
         />
         <StatCard
           title="Avg Acceptance Time"
           value="4.2 hrs"
-          unit="Onboarding SLA"
+          unit=""
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
           title="Invite Deliverability"
           value="100%"
-          unit="Delivered"
+          unit=""
           icon={CheckCircle2}
           colorVariant="emerald"
         />

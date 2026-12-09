@@ -259,12 +259,7 @@ export function RoutingsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Standard Manufacturing Routings
             </h1>
-            <Badge variant="cyan">{routings.length} ROUTING SEQUENCES</Badge>
-            <Badge variant="emerald">PostgreSQL Live</Badge>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "var(--text-secondary)" }}>
-            Standard operating speeds, setup times, yields, and step-by-step Quality Gate operations per SKU.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>

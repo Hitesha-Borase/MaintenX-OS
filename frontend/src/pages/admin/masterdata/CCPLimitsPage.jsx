@@ -130,7 +130,6 @@ export function CCPLimitsPage() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               HACCP Critical Control Point (CCP) Limits
             </h1>
-            <Badge variant="rose">{ccps.length} MANDATORY CCPS</Badge>
           </div>
         </div>
 
@@ -155,7 +154,7 @@ export function CCPLimitsPage() {
         <StatCard
           title="Mandatory CCP Limits"
           value={ccps.length.toString()}
-          unit="Hard Interlocks"
+          unit=""
           icon={Flame}
           colorVariant="rose"
         />
@@ -170,31 +169,16 @@ export function CCPLimitsPage() {
                 )}%`
               : "0%"
           }
-          unit="PLC Interlocked"
+          unit=""
           icon={Zap}
           colorVariant="emerald"
         />
         <StatCard
           title="Active Quality Specs"
           value={qualitySpecs.length.toString()}
-          unit="Parameters"
+          unit=""
           icon={ShieldCheck}
           colorVariant="cyan"
-        />
-        <StatCard
-          title="Audit Compliance"
-          value={
-            ccpLimits.length > 0
-              ? `${Math.round(
-                  (ccpLimits.filter((c) => (c.status || "Active").toLowerCase() !== "inactive").length /
-                    ccpLimits.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="FSMA / GFSI"
-          icon={CheckCircle2}
-          colorVariant="emerald"
         />
       </div>
 

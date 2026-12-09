@@ -288,21 +288,21 @@ export function UsersPage() {
         <StatCard
           title="Active Accounts"
           value={users.filter((u) => u.status === "Active").length.toString()}
-          unit="Users"
+          unit=""
           icon={Users}
           colorVariant="emerald"
         />
         <StatCard
           title="System Administrators"
           value={users.filter((u) => u.role?.includes("Admin")).length.toString()}
-          unit="Admins"
+          unit=""
           icon={ShieldCheck}
           colorVariant="cyan"
         />
         <StatCard
           title="Pending Invites"
           value="0"
-          unit="Cleared"
+          unit=""
           icon={Clock}
           colorVariant="amber"
         />
@@ -599,17 +599,36 @@ export function UsersPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="form-label">Initial Status</label>
-                <select
-                  value={formData.status || "Active"}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="form-input"
-                  style={{ backgroundColor: "#FFFFFF" }}
-                >
-                  <option value="Active">Active</option>
-                  <option value="Pending Invite">Pending Invite</option>
-                </select>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Department</label>
+                  <select
+                    value={formData.department || ""}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="">-- Select Department --</option>
+                    {departments.map((d) => (
+                      <option key={d.id || d.code || d.name} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">Initial Status</label>
+                  <select
+                    value={formData.status || "Active"}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Pending Invite">Pending Invite</option>
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -897,17 +916,36 @@ export function UsersPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="form-label">Initial Status</label>
-                <select
-                  value={formData.status || "Active"}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="form-input"
-                  style={{ backgroundColor: "#FFFFFF" }}
-                >
-                  <option value="Active">Active</option>
-                  <option value="Pending Invite">Pending Invite</option>
-                </select>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Department</label>
+                  <select
+                    value={formData.department || ""}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="">-- Select Department --</option>
+                    {departments.map((d) => (
+                      <option key={d.id || d.code || d.name} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">Initial Status</label>
+                  <select
+                    value={formData.status || "Active"}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Pending Invite">Pending Invite</option>
+                  </select>
+                </div>
               </div>
 
               <div>

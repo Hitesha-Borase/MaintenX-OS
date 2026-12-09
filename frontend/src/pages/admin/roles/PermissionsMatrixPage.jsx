@@ -203,14 +203,14 @@ export function PermissionsMatrixPage() {
         <StatCard
           title="Governed Modules"
           value={MODULES_LIST.length.toString()}
-          unit="Functional Areas"
+          unit=""
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
           title="Action Control Scopes"
           value="5 Actions"
-          unit="View / Create / Edit / Del / Approve"
+          unit=""
           icon={Lock}
           colorVariant="amber"
         />

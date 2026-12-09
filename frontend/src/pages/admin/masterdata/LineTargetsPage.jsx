@@ -209,30 +209,23 @@ export function LineTargetsPage() {
         <StatCard
           title="Target Baselines"
           value={lineTargets.length.toString()}
-          unit="Line Shifts"
+          unit=""
           icon={Gauge}
           colorVariant="emerald"
         />
         <StatCard
           title="Average OEE Benchmark"
           value={lineTargets.length > 0 ? `${(lineTargets.reduce((sum, t) => sum + (Number(t.plannedOEE || t.oeeTargetPct) || 0), 0) / lineTargets.length).toFixed(1)}%` : "0.0%"}
-          unit="Target"
+          unit=""
           icon={Percent}
           colorVariant="cyan"
         />
         <StatCard
           title="Total Shift Volume"
           value={lineTargets.length > 0 ? `${Math.round(lineTargets.reduce((sum, t) => sum + (Number(t.targetQuantity) || 0), 0) / 1000)}k` : "0k"}
-          unit="Units/Day"
+          unit=""
           icon={TrendingUp}
           colorVariant="amber"
-        />
-        <StatCard
-          title="Governance Compliance"
-          value={lineTargets.length > 0 ? "100%" : "0%"}
-          unit="Locked"
-          icon={ShieldCheck}
-          colorVariant="emerald"
         />
       </div>
 
