@@ -329,10 +329,13 @@ export function Header() {
                   <button
                     key={r.id}
                     onClick={() => {
-                      setRoleById(r.id);
+                      const targetRoute = r.id === "admin" ? "/dashboard" : r.defaultRoute;
                       setShowRoleSubmenu(false);
+                      React.startTransition(() => {
+                        setRoleById(r.id);
+                        navigate(targetRoute, { replace: true });
+                      });
                       addToast(`Switched to ${r.label}`, "success");
-                      navigate(r.id === "admin" ? "/dashboard" : r.defaultRoute);
                     }}
                     style={{
                       width: "100%",

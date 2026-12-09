@@ -135,7 +135,7 @@ export function QualitySpecifications() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Product Specifications Limits & Critical CCP Thresholds
+            Quality Standards & Limits
           </h1>
         </div>
 

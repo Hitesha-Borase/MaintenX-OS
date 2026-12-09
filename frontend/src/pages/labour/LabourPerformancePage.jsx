@@ -109,18 +109,7 @@ export function LabourPerformancePage() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Workforce Labour Productivity
             </h1>
-            <Badge variant="emerald">{metrics.overallUnitsPerHour} Units / Labor Hour</Badge>
-            <Badge variant="cyan">{metrics.averageProductivity} Overall Efficiency</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Operator and technician productivity metrics, direct labor utilization, shift efficiency, and output targets.
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-          <Button variant="secondary" icon={Download} onClick={handleExportCSV}>
-            Export Productivity Report
-          </Button>
         </div>
       </div>
 
@@ -128,62 +117,36 @@ export function LabourPerformancePage() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
         {/* Labour Utilization */}
         <StatCard
-          title="Labour Utilization"
+          title="Work Efficiency"
           value={metrics.labourUtilization}
           unit="Efficiency"
-          trend={{
-            value: employees.length > 0 ? "Target: > 92%" : "No workforce telemetry",
-            isPositive: parseFloat(metrics.labourUtilization || 0) >= 92,
-            text: ""
-          }}
           icon={CheckCircle2}
           colorVariant="indigo"
         />
 
         {/* Target vs Actual */}
         <StatCard
-          title="Target vs Actual Pacing"
+          title="Target vs Actual"
           value={`${metrics.overallUnitsPerHour} / ${metrics.targetUnitsPerHour}`}
           unit="Units / Labor Hr"
-          trend={{
-            value: metrics.overallUnitsPerHour > 0 && metrics.targetUnitsPerHour > 0
-              ? `${metrics.overallUnitsPerHour >= metrics.targetUnitsPerHour ? "+" : ""}${(((metrics.overallUnitsPerHour - metrics.targetUnitsPerHour) / metrics.targetUnitsPerHour) * 100).toFixed(1)}% vs engineering rate`
-              : "No pacing data logged",
-            isPositive: metrics.overallUnitsPerHour >= metrics.targetUnitsPerHour && metrics.overallUnitsPerHour > 0,
-            text: ""
-          }}
           icon={Target}
           colorVariant="emerald"
         />
 
         {/* Total Hours Worked */}
         <StatCard
-          title="Hours Worked (MTD)"
+          title="Total Hours Worked"
           value={(metrics.totalHoursWorked ?? metrics.hoursWorkedMTD ?? 0).toLocaleString()}
           unit="Labor Hours"
-          trend={{
-            value: employees.length > 0
-              ? `${employees.filter((e) => e.status === "Active" || e.status === "On Shift").length} active operators logged`
-              : "0 hours logged",
-            isPositive: (metrics.totalHoursWorked ?? metrics.hoursWorkedMTD ?? 0) > 0,
-            text: ""
-          }}
           icon={Clock}
           colorVariant="blue"
         />
 
         {/* Output */}
         <StatCard
-          title="Gross Factory Output"
+          title="Total Units Produced"
           value={(metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0).toLocaleString()}
           unit="Finished Units"
-          trend={{
-            value: (metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0) > 0
-              ? "Calculated from operator UPH"
-              : "No output recorded",
-            isPositive: (metrics.totalOutputUnits ?? metrics.grossFactoryOutput ?? 0) > 0,
-            text: ""
-          }}
           icon={TrendingUp}
           colorVariant="emerald"
         />

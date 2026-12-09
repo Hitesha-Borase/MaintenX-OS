@@ -282,12 +282,7 @@ export function Workforce() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Employee / Operator List
             </h1>
-            <Badge variant="cyan">{employees.length} Total Headcount</Badge>
-            <Badge variant="emerald">{employees.filter((e) => e.status === "On Shift").length} On Shift Now</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Comprehensive directory of shopfloor technicians, certified machine operators, and shift specialists.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -306,13 +301,6 @@ export function Workforce() {
           title="Active On Shift"
           value={employees.filter((e) => e.status === "On Shift").length}
           unit="Operators"
-          trend={{
-            value: employees.length > 0
-              ? `${Math.round((employees.filter((e) => e.status === "On Shift").length / employees.length) * 100)}% Active Attendance`
-              : "No active roster",
-            isPositive: employees.some((e) => e.status === "On Shift"),
-            text: ""
-          }}
           icon={Users}
           colorVariant="emerald"
         />
@@ -322,11 +310,6 @@ export function Workforce() {
             ? `${Math.round((employees.filter((e) => e.trainingStatus === "Up to Date").length / employees.length) * 100)}%`
             : "0%"}
           unit="Up to Date"
-          trend={{
-            value: `${employees.filter((e) => e.trainingStatus !== "Up to Date").length} Due for Re-test`,
-            isPositive: employees.filter((e) => e.trainingStatus !== "Up to Date").length === 0,
-            text: ""
-          }}
           icon={BookOpen}
           colorVariant="cyan"
         />
@@ -334,11 +317,6 @@ export function Workforce() {
           title="Fully Qualified"
           value={employees.filter((e) => e.qualificationStatus === "Fully Qualified").length}
           unit="Level 3 / Expert"
-          trend={{
-            value: `${employees.filter((e) => e.qualificationStatus === "Fully Qualified").length} of ${employees.length} Certified`,
-            isPositive: true,
-            text: ""
-          }}
           icon={Award}
           colorVariant="indigo"
         />
@@ -348,11 +326,6 @@ export function Workforce() {
             ? `${(employees.reduce((sum, e) => sum + Number(e.productivityScore || 0), 0) / employees.length).toFixed(1)}%`
             : "0%"}
           unit="Efficiency"
-          trend={{
-            value: employees.length > 0 ? "Live workforce average" : "No telemetry recorded",
-            isPositive: employees.length > 0,
-            text: ""
-          }}
           icon={LineChart}
           colorVariant="emerald"
         />

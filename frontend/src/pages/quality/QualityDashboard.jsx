@@ -84,12 +84,6 @@ export function QualityDashboard() {
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
             Quality Assurance Control Center
           </h1>
-          {lastUpdated && (
-            <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "4px", fontSize: "11px", color: "var(--text-muted)" }}>
-              <Clock size={11} />
-              Live data — Last updated: {lastUpdated.toLocaleTimeString()}
-            </div>
-          )}
         </div>
         <button
           onClick={() => { fetchSummary(); fetchPendingReleaseQueue(); }}

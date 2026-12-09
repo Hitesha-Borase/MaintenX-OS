@@ -166,12 +166,7 @@ export function Training() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Training & Certification Programs
             </h1>
-            <Badge variant="cyan">{trainings.length} Active Tracks</Badge>
-            <Badge variant="emerald">{trainings.filter((t) => t.status === "Completed").length} Certified</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Mandatory safety, SOP refresher programs, technical machine qualifications, and trainer sign-offs.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -187,34 +182,30 @@ export function Training() {
       {/* KPI Tickers */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
         <StatCard
-          title="Completed Certifications"
+          title="Completed Training"
           value={trainings.filter((t) => t.status === "Completed").length}
           unit="Certified"
-          trend={{ value: "Audit-ready compliance", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
-          title="In Progress"
+          title="Ongoing Training"
           value={trainings.filter((t) => t.status === "In Progress").length}
           unit="Employees"
-          trend={{ value: "Active coursework / practicals", isPositive: true, text: "" }}
           icon={Clock}
           colorVariant="cyan"
         />
         <StatCard
-          title="Not Started"
+          title="Pending Training"
           value={trainings.filter((t) => t.status === "Not Started").length}
           unit="Scheduled"
-          trend={{ value: "Upcoming Q3 sessions", isPositive: true, text: "" }}
           icon={BookOpen}
           colorVariant="indigo"
         />
         <StatCard
-          title="Expired / Due for Refresh"
+          title="Renewal Due"
           value={trainings.filter((t) => t.status === "Expired").length}
           unit="Urgent Action"
-          trend={{ value: "Re-test required within 14 days", isPositive: false, text: "" }}
           icon={AlertTriangle}
           colorVariant="amber"
         />
