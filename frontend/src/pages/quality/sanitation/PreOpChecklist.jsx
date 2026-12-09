@@ -36,7 +36,7 @@ export function PreOpChecklist() {
   const [selectedLine, setSelectedLine] = useState("");
   const [selectedBatch, setSelectedBatch] = useState("");
   const [inspectorName, setInspectorName] = useState(
-    currentRole?.user?.name || currentRole?.name || "Alex Morgan (Plant Manager)"
+    currentRole?.user?.name || currentRole?.name || "Plant Manager"
   );
   const [items, setItems] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -284,7 +284,7 @@ export function PreOpChecklist() {
             </span>
           </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Pre-Op Startup Checklist & Line Clearance
+            Pre-Op Checklist
           </h1>
           <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
             Mandatory sanitation clearance, ATP swab validation, and mechanical pre-flight verification prior to batch execution.

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Gauge,
   TrendingUp,
@@ -17,6 +18,9 @@ import productionService from "../../services/productionService";
 
 export function OEEPage() {
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   const [oeeData, setOeeData] = useState(null);
   const [lossViewMode, setLossViewMode] = useState("bars"); // "bars" | "list"
 
@@ -29,10 +33,7 @@ export function OEEPage() {
         const payload = res?.data !== undefined ? res.data : res;
         setOeeData(payload);
       })
-      .catch((err) => console.warn("OEE load:", err.message))
-      .finally(() => {
-        if (mounted) setLoading(false);
-      });
+      .catch((err) => console.warn("OEE load:", err.message));
     return () => {
       mounted = false;
     };
@@ -79,15 +80,15 @@ export function OEEPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Overall Equipment Effectiveness (OEE)
+              Machine Efficiency
             </h1>
-            <Badge variant="emerald">WORLD-CLASS: 85%+</Badge>
+            <Badge variant="emerald">Target: 85%+</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Export OEE Deck
+            Export CSV
           </Button>
         </div>
       </div>
@@ -104,47 +105,51 @@ export function OEEPage() {
         }}
       >
         <StatCard
-          title="Overall Plant OEE"
+          title="Overall Efficiency"
           value={`${oeeData?.overallOEE ?? 0}%`}
-          unit="Aggregate"
-          trend={{ value: oeeData?.overallOEE ? "Live monthly benchmark" : "No live telemetry", isPositive: true, text: "" }}
+          unit="Overall"
+          trend={{ value: oeeData?.overallOEE ? "Live plant efficiency" : "No live telemetry", isPositive: true, text: "" }}
           icon={Gauge}
           colorVariant="emerald"
+          onClick={scrollToTable}
         />
         <StatCard
-          title="Availability Rate"
+          title="Machine Uptime"
           value={`${oeeData?.availability ?? 0}%`}
-          unit="Uptime"
+          unit="Running Time"
           trend={{ value: lineOEE[0]?.line ? `Line: ${lineOEE[0].line}` : "0 downtime logged", isPositive: (oeeData?.availability ?? 0) > 0, text: "" }}
           icon={Activity}
           colorVariant="cyan"
+          onClick={() => navigate("/production/downtime-loss")}
         />
         <StatCard
-          title="Performance Rate"
+          title="Production Speed"
           value={`${oeeData?.performance ?? 0}%`}
-          unit="Speed Efficiency"
-          trend={{ value: "Rated vs Operating speed", isPositive: true, text: "" }}
+          unit="Speed"
+          trend={{ value: "Target vs Actual speed", isPositive: true, text: "" }}
           icon={TrendingUp}
           colorVariant="cyan"
+          onClick={() => navigate("/production")}
         />
         <StatCard
-          title="Quality Rate"
+          title="Good Quality Output"
           value={`${oeeData?.qualityRate ?? 0}%`}
-          unit="First-Pass Yield"
+          unit="Pass Rate"
           trend={{ value: "Scrap & Rejects tracking", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
+          onClick={() => navigate("/quality/ccp-checks")}
         />
       </div>
 
       {/* Main Grid: Line-by-Line Breakdown & Six Big Losses */}
-      <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>
+      <div ref={tableRef} className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0, scrollMarginTop: "16px" }}>
         {/* Line by Line OEE Table */}
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <div>
               <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-                Line-by-Line OEE Breakdown
+                Line-by-Line Efficiency
               </h3>
               <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
                 Live telemetry from Master Lines

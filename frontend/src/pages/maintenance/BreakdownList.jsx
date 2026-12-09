@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
@@ -49,6 +49,10 @@ export function BreakdownList() {
   } = useCMMS();
   const { addToast } = useApp();
   const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => {
+    setTimeout(() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   React.useEffect(() => {
     const fetchBDs = async () => {
@@ -150,12 +154,25 @@ export function BreakdownList() {
     downtimeMinutes: 45
   });
 
+  const formatDuration = (totalMinutes) => {
+    const mins = Math.round(Number(totalMinutes) || 0);
+    if (mins <= 0) return "0m";
+    const days = Math.floor(mins / 1440);
+    const hours = Math.floor((mins % 1440) / 60);
+    const remMins = mins % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    if (hours > 0) parts.push(`${hours}h`);
+    if (remMins > 0 || parts.length === 0) parts.push(`${remMins}m`);
+    return parts.join(" ");
+  };
+
   // Active Count & Metrics
   const activeCount = breakdowns.filter((b) => b.status !== "Resolved" && b.status !== "Closed").length;
   const resolvedBreakdowns = breakdowns.filter((b) => b.status === "Resolved" || b.status === "Closed");
-  const avgMttrHours = resolvedBreakdowns.length > 0
-    ? (resolvedBreakdowns.reduce((sum, b) => sum + (Number(b.durationMinutes) || 0), 0) / resolvedBreakdowns.length / 60).toFixed(1)
-    : "0.0";
+  const avgMttrMin = resolvedBreakdowns.length > 0
+    ? Math.round(resolvedBreakdowns.reduce((sum, b) => sum + (Number(b.durationMinutes) || 0), 0) / resolvedBreakdowns.length)
+    : 0;
   const totalDowntimeMin = breakdowns.reduce((sum, b) => sum + (b.durationMinutes || 0), 0);
   const totalCostUSD = breakdowns.reduce((sum, b) => sum + (b.impact?.downtimeCostUSD || 0), 0);
   const processingBdCount = breakdowns.filter((b) => getBreakdownStage(b) === "PROCESSING").length;
@@ -196,9 +213,9 @@ export function BreakdownList() {
     }
   };
 
-  // Live Downtime Calculator (calculates elapsed minutes from startTime for open breakdowns)
+  // Live Downtime Calculator (calculates elapsed time from startTime for open breakdowns)
   const getDowntimeDisplay = (row) => {
-    if (!row) return "0 mins";
+    if (!row) return "0m";
     const isClosed = row.status === "Resolved" || row.status === "Closed";
     let mins = Number(row.durationMinutes) || 0;
     if (!isClosed && row.startTime) {
@@ -215,11 +232,11 @@ export function BreakdownList() {
         }
         if (!isNaN(start.getTime())) {
           const elapsed = Math.max(1, Math.floor((Date.now() - start.getTime()) / 60000));
-          return `${elapsed} mins`;
+          return formatDuration(elapsed);
         }
       } catch (_) {}
     }
-    return `${mins} mins`;
+    return formatDuration(mins);
   };
 
   // Filtered Breakdowns
@@ -250,15 +267,15 @@ export function BreakdownList() {
   // Handlers
   const handleOpenReportModal = () => {
     setNewForm({
-      assetId: assets[0]?.id || "FM-001",
+      assetId: assets[0]?.id || "",
       symptom: "",
       failureCategory: "Mechanical",
-      failureCode: "MEC-004",
+      failureCode: "",
       severity: "Critical",
-      reportedBy: "Operator John Smith",
-      technician: "Marcus Vance",
-      productionLossUnits: 3000,
-      downtimeCostUSD: 4500
+      reportedBy: "",
+      technician: "",
+      productionLossUnits: 0,
+      downtimeCostUSD: 0
     });
     setIsReportModalOpen(true);
   };
@@ -275,9 +292,9 @@ export function BreakdownList() {
     const newBD = await reportBreakdown({
       assetId: resolvedAssetId,
       assetName: asset?.name || newForm.assetId,
-      plant: asset?.plant || "Plant 1 - North Facility",
-      department: asset?.department || "Packaging",
-      line: asset?.line || "Line 1",
+      plant: asset?.plant || "",
+      department: asset?.department || "",
+      line: asset?.line || "",
       failureCode: newForm.failureCode,
       failureCategory: newForm.failureCategory,
       symptom: newForm.symptom,
@@ -286,13 +303,13 @@ export function BreakdownList() {
       reportedBy: newForm.reportedBy,
       technician: newForm.technician,
       durationMinutes: Number(newForm.durationMinutes) || 0,
-      productionLossUnits: parseInt(newForm.productionLossUnits) || 2500,
-      downtimeCostUSD: parseInt(newForm.downtimeCostUSD) || (Number(newForm.durationMinutes) ? Number(newForm.durationMinutes) * 45 : 3500),
+      productionLossUnits: parseInt(newForm.productionLossUnits) || 0,
+      downtimeCostUSD: parseInt(newForm.downtimeCostUSD) || 0,
       impact: {
-        productionLossUnits: parseInt(newForm.productionLossUnits) || 2500,
-        downtimeCostUSD: parseInt(newForm.downtimeCostUSD) || (Number(newForm.durationMinutes) ? Number(newForm.durationMinutes) * 45 : 3500),
+        productionLossUnits: parseInt(newForm.productionLossUnits) || 0,
+        downtimeCostUSD: parseInt(newForm.downtimeCostUSD) || 0,
         safetyRisk: newForm.severity,
-        scrapRatePercent: 2.5
+        scrapRatePercent: 0
       }
     });
 
@@ -310,10 +327,10 @@ export function BreakdownList() {
     setEditForm({
       symptom: bd.symptom || "",
       failureCategory: bd.failureCategory || "Mechanical",
-      failureCode: bd.failureCode || "MEC-004",
+      failureCode: bd.failureCode || "",
       severity: getSeverity(bd),
       status: bd.status || "Open",
-      technician: bd.technician || "Marcus Vance",
+      technician: bd.technician || "",
       reportedBy: getReportedBy(bd),
       durationMinutes: bd.durationMinutes !== undefined ? bd.durationMinutes : 0
     });
@@ -392,7 +409,7 @@ export function BreakdownList() {
     setResolveForm({
       resolutionNotes: bd.repairAction || "Replaced worn component, recalibrated and ran test cycle.",
       rootCause: bd.rootCause || "Mechanical wear under continuous high-speed operating cycle.",
-      partsReplaced: "Viton Seal #45, Ceramic Bearing #6208",
+      partsReplaced: "",
       downtimeMinutes: bd.durationMinutes || 45
     });
     setIsResolveModalOpen(true);
@@ -757,32 +774,38 @@ export function BreakdownList() {
         }}
       >
         <StatCard
-          title="Active Breakdowns"
+          title="Open Breakdowns"
           value={activeCount.toString()}
-          unit="machines"
+          unit="active"
           icon={AlertOctagon}
           colorVariant="rose"
+          style={statusFilter === "Open" ? { border: "2px solid #DC2626" } : undefined}
+          onClick={() => { setStatusFilter((prev) => (prev === "Open" ? "ALL" : "Open")); scrollToTable(); }}
         />
         <StatCard
           title="Total Downtime"
-          value={`${totalDowntimeMin}`}
-          unit="mins"
+          value={formatDuration(totalDowntimeMin)}
+          unit=""
           icon={Clock}
           colorVariant="amber"
+          onClick={() => { setStatusFilter("ALL"); setSeverityFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Financial Loss"
+          title="Downtime Cost"
           value={`$${totalCostUSD.toLocaleString()}`}
           unit="USD"
           icon={DollarSign}
           colorVariant="rose"
+          onClick={() => { setStatusFilter("ALL"); setSeverityFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Avg Restoration (MTTR)"
-          value={avgMttrHours}
-          unit="hrs"
+          title="Avg Repair Time"
+          value={formatDuration(avgMttrMin)}
+          unit=""
           icon={CheckCircle2}
           colorVariant="cyan"
+          style={statusFilter === "Resolved" ? { border: "2px solid #0284C7" } : undefined}
+          onClick={() => { setStatusFilter((prev) => (prev === "Resolved" ? "ALL" : "Resolved")); scrollToTable(); }}
         />
       </div>
 
@@ -803,7 +826,7 @@ export function BreakdownList() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>STATUS:</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Status:</span>
               <select
                 className="form-select"
                 value={statusFilter}
@@ -821,7 +844,7 @@ export function BreakdownList() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>SEVERITY:</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Severity:</span>
               <select
                 className="form-select"
                 value={severityFilter}
@@ -836,7 +859,7 @@ export function BreakdownList() {
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>STAGE:</span>
+              <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Area:</span>
               <select
                 className="form-select"
                 value={stageFilter}
@@ -870,9 +893,10 @@ export function BreakdownList() {
       </Card>
 
       {/* Main DataTable */}
+      <div ref={tableRef}>
       <Card style={{ padding: "16px 20px" }}>
         <DataTable
-          title="Breakdown Log & Response Register"
+          title="Breakdown Records"
           columns={columns}
           data={filteredBreakdowns}
           searchPlaceholder="Search breakdown ID, asset, failure code, technician..."
@@ -880,6 +904,7 @@ export function BreakdownList() {
           exportFilename="maintenx_breakdown_register.csv"
         />
       </Card>
+      </div>
 
       {/* 1. Report Breakdown Modal */}
       <Modal

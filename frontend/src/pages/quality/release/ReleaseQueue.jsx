@@ -109,11 +109,11 @@ export function ReleaseQueue() {
               <Clock size={20} color="#C89547" />
             </div>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "#2B1D11", margin: 0 }}>
-              QA Human Release Queue
+              QA Release Queue
             </h1>
           </div>
           <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            Final 21 CFR Part 11 authorized gatekeeper review for manufactured lots before warehouse release
+            Review and approve completed batches before releasing them to warehouse stock
           </p>
         </div>
 
@@ -129,9 +129,9 @@ export function ReleaseQueue() {
 
       {/* KPI Overview Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => document.getElementById("qa-release-table")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Batches Pending Sign-Off</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Batches Pending Approval</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
               Queue
             </div>
@@ -144,7 +144,7 @@ export function ReleaseQueue() {
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => navigate("/quality/checks/ccp")} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>CCP Clearances</span>
             <div style={{ 
@@ -166,7 +166,7 @@ export function ReleaseQueue() {
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => document.getElementById("qa-release-table")?.scrollIntoView({ behavior: "smooth", block: "start" })} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Avg QA Cycle Time</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
@@ -198,7 +198,7 @@ export function ReleaseQueue() {
 
       {/* Structured Table Card */}
       <Card style={{ padding: "0", borderRadius: "16px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF", overflow: "hidden" }}>
-        <div style={{ padding: "18px 24px", borderBottom: "1px solid #E8DDCF" }}>
+        <div id="qa-release-table" style={{ padding: "18px 24px", borderBottom: "1px solid #E8DDCF", scrollMarginTop: "16px" }}>
           <h3 style={{ fontSize: "16px", fontWeight: 700, color: "#2B1D11", margin: 0 }}>
             Batches Ready for QA Disposition ({filteredQueue.length})
           </h3>

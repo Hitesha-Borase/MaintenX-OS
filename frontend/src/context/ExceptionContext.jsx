@@ -26,7 +26,7 @@ export function ExceptionProvider({ children }) {
             title: e.title,
             severity: e.severity,
             category: e.category,
-            stage: e.stage || (e.title?.toLowerCase().includes("pasteurizer") || e.title?.toLowerCase().includes("mixer") ? "PROCESSING" : "PACKAGING"),
+            stage: e.stage || (e.title?.toLowerCase().includes("smokehouse") || e.title?.toLowerCase().includes("mixer") ? "PROCESSING" : "PACKAGING"),
             assetOrOrder: e.assetOrOrder || e.asset_or_order || "N/A",
             description: e.impactDescription || e.impact_description || e.description || e.title,
             impact: e.impactDescription || e.impact_description || e.description || e.title,
@@ -36,8 +36,7 @@ export function ExceptionProvider({ children }) {
             resolutionNotes: e.resolutionNotes || e.resolution_notes || "",
             resolvedAt: e.resolvedAt || e.resolved_at || null,
             createdAt: e.createdAt || e.created_at || new Date().toISOString(),
-            discoveredAt: e.createdAt ? new Date(e.createdAt).toISOString().replace("T", " ").substring(0, 16) : "Just now",
-            timeOpenMinutes: 12
+            discoveredAt: e.createdAt ? new Date(e.createdAt).toISOString().replace("T", " ").substring(0, 16) : "Just now"
           }));
           setExceptions(mapped);
         } else if (isMounted) {

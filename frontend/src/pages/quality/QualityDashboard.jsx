@@ -82,7 +82,7 @@ export function QualityDashboard() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-            Quality Assurance Control Center
+            Quality Dashboard
           </h1>
           {lastUpdated && (
             <div style={{ display: "flex", alignItems: "center", gap: "5px", marginTop: "4px", fontSize: "11px", color: "var(--text-muted)" }}>
@@ -115,7 +115,7 @@ export function QualityDashboard() {
       <div className="kpi-grid-responsive grid-4">
         <div onClick={() => navigate("/quality/checks/product")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Pending Quality Checks"
+            title="Pending Checks"
             value={summary.pendingChecks}
             description={summary.failedChecks > 0 ? `${summary.failedChecks} Failed Checks` : "All clear"}
             icon={ClipboardCheck}
@@ -125,9 +125,9 @@ export function QualityDashboard() {
 
         <div onClick={() => navigate("/quality/events/holds")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Active QA Holds"
+            title="Active Holds"
             value={summary.activeHolds}
-            description={summary.activeHolds > 0 ? "Pending Disposition" : "No active holds"}
+            description={summary.activeHolds > 0 ? "Needs review" : "No active holds"}
             icon={AlertOctagon}
             color={summary.activeHolds > 0 ? "#EF4444" : "#B27E33"}
           />
@@ -135,7 +135,7 @@ export function QualityDashboard() {
 
         <div onClick={() => navigate("/quality/events/deviations")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Open Deviations"
+            title="Open Issues (Deviations)"
             value={summary.openDeviations}
             description={summary.openInvestigations > 0 ? `${summary.openInvestigations} active investigations` : "0 active investigations"}
             icon={SearchCode}
@@ -145,7 +145,7 @@ export function QualityDashboard() {
 
         <div onClick={() => navigate("/quality/release/queue")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Pending QA Release"
+            title="Ready for Release"
             value={summary.pendingReleases}
             description={summary.pendingReleases > 0 ? "Batches awaiting review" : "All batches reviewed"}
             icon={ShieldCheck}
@@ -186,7 +186,7 @@ export function QualityDashboard() {
         {/* Pre-Op & Sanitation Card */}
         <Card style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <h3 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-            Pre-Op & Clean Readiness
+            Pre-Op Cleaning
           </h3>
           <div style={{ fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -210,7 +210,7 @@ export function QualityDashboard() {
         {/* Quality Checks & CCP Status */}
         <Card style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <h3 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-            CCP & Process Checks
+            Safety &amp; CCP Checks
           </h3>
           <div style={{ fontSize: "13px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ color: "var(--text-secondary)" }}>
@@ -225,7 +225,7 @@ export function QualityDashboard() {
         {/* Pending QA Release Queue — Live Batches */}
         <Card style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <h3 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>
-            Pending Release Queue
+            Release Queue
           </h3>
           <div style={{ fontSize: "12px", display: "flex", flexDirection: "column", gap: "6px" }}>
             {pendingBatches.length === 0 ? (

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import {
   Layers,
   Search,
@@ -916,16 +916,17 @@ export function ProductionOrdersPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1280px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
+      <div ref={useRef(null)} style={{ display: "none" }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Production Orders & Execution Structure
+              Production Orders
             </h1>
-            <Badge variant="cyan">{productionOrders.length} ORDERS IN DB</Badge>
+            <Badge variant="cyan">{productionOrders.length} Total Orders</Badge>
           </div>
           <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--text-muted)" }}>
-            Manage Processing & Packaging production orders linked to Company, Plant, SKU and shop floor lines.
+            Create and track Processing &amp; Packaging orders across your plant lines.
           </p>
         </div>
 
@@ -937,7 +938,7 @@ export function ProductionOrdersPage() {
             Export CSV
           </Button>
           <Button variant="primary" icon={Plus} onClick={handleOpenAddModal} style={{ fontSize: "12px", padding: "7px 14px", fontWeight: 700 }}>
-            + Create Production Order
+            + New Production Order
           </Button>
         </div>
       </div>
@@ -953,57 +954,107 @@ export function ProductionOrdersPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Processing Orders"
-          value={processingCount.toString()}
-          unit="Formulation & Bulk"
-          trend={{
-            value: `${processingCount} processing orders configured`,
-            isPositive: true,
-            text: ""
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: orderTypeFilter === "PROCESSING" ? "2px solid #8B5CF6" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
           }}
-          icon={Layers}
-          colorVariant="purple"
-        />
-        <StatCard
-          title="Packaging Orders"
-          value={packagingCount.toString()}
-          unit="Filling & Boxing"
-          trend={{
-            value: `${packagingCount} packaging runs scheduled`,
-            isPositive: true,
-            text: ""
+        >
+          <StatCard
+            title="Processing Orders"
+            value={processingCount.toString()}
+            unit="Batch Prep"
+            trend={{
+              value: `${processingCount} processing orders`,
+              isPositive: true,
+              text: ""
+            }}
+            icon={Layers}
+            colorVariant="purple"
+            onClick={() => {
+              setStatusFilter("ALL");
+              setOrderTypeFilter((prev) => (prev === "PROCESSING" ? "ALL" : "PROCESSING"));
+              document.getElementById("pm-orders-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: orderTypeFilter === "PACKAGING" ? "2px solid #D97706" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
           }}
-          icon={Boxes}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="Active Runs"
-          value={runningCount.toString()}
-          unit="Floor Running"
-          trend={{
-            value: runningCount > 0 ? `${runningCount} orders in progress` : `${inQueueCount} queued/planned`,
-            isPositive: runningCount > 0,
-            text: ""
+        >
+          <StatCard
+            title="Packaging Orders"
+            value={packagingCount.toString()}
+            unit="Packing"
+            trend={{
+              value: `${packagingCount} packaging orders`,
+              isPositive: true,
+              text: ""
+            }}
+            icon={Boxes}
+            colorVariant="amber"
+            onClick={() => {
+              setStatusFilter("ALL");
+              setOrderTypeFilter((prev) => (prev === "PACKAGING" ? "ALL" : "PACKAGING"));
+              document.getElementById("pm-orders-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: statusFilter === "RUNNING" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
           }}
-          icon={TrendingUp}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Shift Volume"
-          value={totalVolume.toLocaleString()}
-          unit="Units Produced"
-          trend={{
-            value: `Target: ${totalTargetVolume.toLocaleString()} units`,
-            isPositive: totalVolume > 0,
-            text: ""
-          }}
-          icon={CheckCircle2}
-          colorVariant="cyan"
-        />
+        >
+          <StatCard
+            title="Active Runs"
+            value={runningCount.toString()}
+            unit="Running Now"
+            trend={{
+              value: runningCount > 0 ? `${runningCount} orders in progress` : `${inQueueCount} queued/planned`,
+              isPositive: runningCount > 0,
+              text: ""
+            }}
+            icon={TrendingUp}
+            colorVariant="emerald"
+            onClick={() => {
+              setOrderTypeFilter("ALL");
+              setStatusFilter((prev) => (prev === "RUNNING" ? "ALL" : "RUNNING"));
+              document.getElementById("pm-orders-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Total Output"
+            value={totalVolume.toLocaleString()}
+            unit="Units Produced"
+            trend={{
+              value: `Target: ${totalTargetVolume.toLocaleString()} units`,
+              isPositive: totalVolume > 0,
+              text: ""
+            }}
+            icon={CheckCircle2}
+            colorVariant="cyan"
+            onClick={() => {
+              setOrderTypeFilter("ALL");
+              setStatusFilter("ALL");
+              document.getElementById("pm-orders-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
       </div>
 
       {/* Main Table Card */}
+      <div id="pm-orders-table" style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center", marginBottom: "16px", justifyContent: "space-between" }}>
           {/* Search */}
@@ -1355,6 +1406,7 @@ export function ProductionOrdersPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* CREATE PRODUCTION ORDER MODAL */}
       {isAddModalOpen && (
@@ -1693,7 +1745,7 @@ export function ProductionOrdersPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Liters, kg, Units, Cases, Packs"
+                    placeholder="e.g. lbs, kg, Units, Cases, Packs"
                     value={formData.uom}
                     onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
                     className="form-input"

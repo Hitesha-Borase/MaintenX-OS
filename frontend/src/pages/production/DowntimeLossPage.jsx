@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   AlertOctagon,
   Clock,
@@ -25,6 +25,8 @@ export function DowntimeLossPage() {
   const { addToast } = useApp();
   const { lines = [] } = useMasterData();
   const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const [downtimeEvents, setDowntimeEvents] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -45,9 +47,25 @@ export function DowntimeLossPage() {
       .catch((err) => console.warn("Downtime load:", err.message));
   }, []);
 
+  const formatDuration = (totalMins) => {
+    const m = Math.max(0, Math.round(Number(totalMins) || 0));
+    if (m < 60) return `${m} min`;
+    const days = Math.floor(m / 1440);
+    const hrs = Math.floor((m % 1440) / 60);
+    const remMins = m % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}d`);
+    if (hrs > 0) parts.push(`${hrs}h`);
+    if (remMins > 0) parts.push(`${remMins}m`);
+    return `${parts.join(" ")} (${m} min)`;
+  };
+
   const totalDowntimeMins = downtimeEvents.reduce((s, d) => s + Number(d.durationMins || d.durationMinutes || 0), 0);
   const totalFinancialLoss = downtimeEvents.reduce((s, d) => s + Number(d.costUSD || (Number(d.durationMins || d.durationMinutes || 0) * 58.33)), 0);
   const mttr = downtimeEvents.length > 0 ? Math.round(totalDowntimeMins / downtimeEvents.length) : 0;
+  const availabilityPct = totalDowntimeMins > 0
+    ? `${Math.max(0, 100 - (totalDowntimeMins / 480) * 100).toFixed(1)}%`
+    : "100%";
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
@@ -101,10 +119,10 @@ export function DowntimeLossPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Production Downtime & Stoppage Loss Log
+              Downtime &amp; Loss
             </h1>
             <Badge variant={downtimeEvents.length > 0 ? "rose" : "zinc"}>
-              {downtimeEvents.length} STOPPAGE EVENTS
+              {downtimeEvents.length} Events
             </Badge>
           </div>
         </div>
@@ -114,7 +132,7 @@ export function DowntimeLossPage() {
             Export CSV
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Log Stoppage
+            + Log Downtime
           </Button>
         </div>
       </div>
@@ -132,7 +150,7 @@ export function DowntimeLossPage() {
       >
         <StatCard
           title="Total Downtime"
-          value={`${totalDowntimeMins} mins`}
+          value={formatDuration(totalDowntimeMins)}
           unit="Shift Total"
           trend={{
             value: `${downtimeEvents.length} Events logged`,
@@ -141,22 +159,24 @@ export function DowntimeLossPage() {
           }}
           icon={Clock}
           colorVariant="rose"
+          onClick={scrollToTable}
         />
         <StatCard
-          title="Direct Financial Loss"
+          title="Estimated Loss"
           value={`$${Math.round(totalFinancialLoss).toLocaleString()}`}
           unit="USD"
           trend={{
-            value: totalFinancialLoss > 0 ? "Capacity loss impact" : "Zero stoppage loss",
+            value: totalFinancialLoss > 0 ? "Downtime cost impact" : "Zero stoppage loss",
             isPositive: totalFinancialLoss === 0,
             text: ""
           }}
           icon={DollarSign}
           colorVariant="rose"
+          onClick={scrollToTable}
         />
         <StatCard
-          title="OEE Availability"
-          value={downtimeEvents.length > 0 ? "91.2%" : "100%"}
+          title="Line Availability"
+          value={availabilityPct}
           unit="Availability"
           trend={{
             value: downtimeEvents.length > 0 ? "Target: 95.0%" : "Zero unplanned downtime",
@@ -165,11 +185,12 @@ export function DowntimeLossPage() {
           }}
           icon={TrendingDown}
           colorVariant="amber"
+          onClick={() => navigate("/performance/oee")}
         />
         <StatCard
-          title="Mean Time to Repair"
-          value={`${mttr} min`}
-          unit="MTTR"
+          title="Avg Repair Time"
+          value={formatDuration(mttr)}
+          unit="Per Event"
           trend={{
             value: mttr > 0 ? "Average stoppage duration" : "No stoppage events",
             isPositive: true,
@@ -177,16 +198,18 @@ export function DowntimeLossPage() {
           }}
           icon={AlertOctagon}
           colorVariant="emerald"
+          onClick={scrollToTable}
         />
       </div>
 
       {/* Downtime Events Table */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
           <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Logged Stoppage Records & Root Causes
+            Downtime Events &amp; Reasons
           </h3>
-          <Badge variant="cyan">{downtimeEvents.length} INCIDENTS</Badge>
+          <Badge variant="cyan">{downtimeEvents.length} Events</Badge>
         </div>
 
         <div className="data-table-container" style={{ width: "100%", overflowX: "auto", WebkitOverflowScrolling: "touch", display: "block" }}>
@@ -196,7 +219,7 @@ export function DowntimeLossPage() {
                 <th>Event ID</th>
                 <th>Line / Machine</th>
                 <th>Stoppage Reason</th>
-                <th>Duration (Mins)</th>
+                <th>Duration</th>
                 <th>Financial Loss</th>
                 <th>Status</th>
                 <th>Action</th>
@@ -213,7 +236,9 @@ export function DowntimeLossPage() {
                 downtimeEvents.map((d) => (
                   <tr key={d.id}>
                     <td>
-                      <span style={{ fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)" }}>{d.id}</span>
+                      <span style={{ fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)" }}>
+                        {String(d.id || "").length > 14 ? `DT-${String(d.id).slice(0, 6).toUpperCase()}` : d.id}
+                      </span>
                     </td>
                     <td>
                       <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{d.line || "Line 1"}</span>
@@ -222,7 +247,7 @@ export function DowntimeLossPage() {
                       <span style={{ fontSize: "13px", color: "var(--text-primary)", fontWeight: 600 }}>{d.reason}</span>
                     </td>
                     <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626" }}>
-                      {d.durationMins || d.durationMinutes || 0} min
+                      {formatDuration(d.durationMins || d.durationMinutes || 0)}
                     </td>
                     <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626" }}>
                       ${Math.round(Number(d.costUSD || ((d.durationMins || d.durationMinutes || 0) * 58.33))).toLocaleString()}
@@ -234,7 +259,7 @@ export function DowntimeLossPage() {
                     </td>
                     <td>
                       <button
-                        onClick={() => navigate("/ci/rca/investigations")}
+                        onClick={() => navigate("/exception-control-tower")}
                         style={{
                           padding: "4px 10px",
                           borderRadius: "6px",
@@ -249,7 +274,7 @@ export function DowntimeLossPage() {
                           gap: "4px"
                         }}
                       >
-                        <span>RCA 8D</span>
+                        <span>View Alerts</span>
                         <ArrowRight size={12} />
                       </button>
                     </td>
@@ -260,6 +285,7 @@ export function DowntimeLossPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* Modal */}
       {isModalOpen && (

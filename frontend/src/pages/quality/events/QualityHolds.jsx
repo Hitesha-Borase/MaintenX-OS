@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   AlertOctagon, Plus, Search, ShieldAlert, FileSpreadsheet, 
   RefreshCw, X, Info, CheckCircle2, ShieldCheck, ArrowRight, Trash2
@@ -21,6 +21,8 @@ export function QualityHolds() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedHold, setSelectedHold] = useState(null);
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Form State
   const [formBatch, setFormBatch] = useState("");
@@ -58,8 +60,8 @@ export function QualityHolds() {
     setSubmitting(true);
     try {
       const payload = {
-        lotNumber: formLot || `LOT-ORD2511-${Math.floor(100 + Math.random() * 900)}`,
-        batchId: formBatch || "BAT-2026-ORD2511",
+        lotNumber: formLot.trim() || `LOT-${Date.now().toString().slice(-4)}`,
+        batchId: formBatch.trim() || "",
         reason: formReason,
         severity: formSeverity
       };
@@ -103,7 +105,7 @@ export function QualityHolds() {
       }
 
       await fetchHolds();
-      addToast(`Hold ${selectedHold.id} updated: ${nextStatus}.`, "success");
+      addToast(`Hold ${selectedHold.id} updated: ${isRelease ? "Released" : reviewAction}.`, "success");
       setShowReviewModal(false);
       setSelectedHold(null);
     } catch (err) {
@@ -135,7 +137,13 @@ export function QualityHolds() {
                           (h.batch || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
                           (h.lotNumber || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
                           (h.reason || "").toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesStatus = statusFilter === "ALL" || (statusFilter === "ACTIVE" ? (h.status === "Active" || h.status === "ACTIVE_HOLD") : h.status === statusFilter);
+    const matchesStatus =
+      statusFilter === "ALL" ||
+      (statusFilter === "ACTIVE"
+        ? h.status === "Active" || h.status === "ACTIVE_HOLD"
+        : statusFilter === "RELEASED"
+        ? h.status === "RELEASED" || h.status === "Released"
+        : h.status === statusFilter);
     return matchesSearch && matchesStatus;
   });
 
@@ -154,47 +162,47 @@ export function QualityHolds() {
               <ShieldAlert size={20} color="#C89547" />
             </div>
             <h1 style={{ fontSize: "24px", fontWeight: 800, color: "#2B1D11", margin: 0 }}>
-              Quality Quarantine Holds
+              Quarantine Holds
             </h1>
           </div>
           <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            Immediate containment, digital lockouts, and disposition authorizations for out-of-spec lots
+            Track held batches, quarantine reasons, and release approvals
           </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
           <Button variant="outline" icon={FileSpreadsheet} onClick={handleExportCSV}>
-            Export Holds
+            Export CSV
           </Button>
           <Button variant="outline" icon={RefreshCw} onClick={fetchHolds}>
             Refresh
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setShowCreateModal(true)}>
-            Create Hold
+            + Add Hold
           </Button>
         </div>
       </div>
 
       {/* KPI Overview Cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => { setStatusFilter("ALL"); scrollToTable(); }} style={{ padding: "18px 20px", borderRadius: "14px", border: statusFilter === "ALL" ? "2px solid #C89547" : "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Total Quarantine Holds</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Total Holds</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              Audit Vault
+              All Records
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {totalHolds}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Total lots quarantined
+            Total lots on hold
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => { setStatusFilter("ACTIVE"); scrollToTable(); }} style={{ padding: "18px 20px", borderRadius: "14px", border: statusFilter === "ACTIVE" ? "2px solid #DC2626" : "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Active Lockouts</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Active Holds</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(239, 68, 68, 0.12)", color: "#B91C1C", fontSize: "12px", fontWeight: 700 }}>
               Quarantined
             </div>
@@ -203,13 +211,13 @@ export function QualityHolds() {
             {activeHolds}
           </div>
           <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Locked from release & warehouse
+            Blocked from shipping
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => { setStatusFilter("RELEASED"); scrollToTable(); }} style={{ padding: "18px 20px", borderRadius: "14px", border: statusFilter === "RELEASED" ? "2px solid #059669" : "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Released & Cleared</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>Released Holds</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
               Cleared
             </div>
@@ -222,23 +230,24 @@ export function QualityHolds() {
           </div>
         </Card>
 
-        <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
+        <Card interactive onClick={() => { setStatusFilter("ALL"); scrollToTable(); }} style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>High Severity</span>
+            <span style={{ fontSize: "13px", color: "#6B5B4E", fontWeight: 600 }}>High / Critical Holds</span>
             <div style={{ padding: "6px 10px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", color: "#8B6914", fontSize: "12px", fontWeight: 700 }}>
-              Thermal / Contam
+              Priority
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {criticalHolds}
           </div>
           <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Requires CAPA review
+            Needs QA review
           </div>
         </Card>
       </div>
 
       {/* Search & Filter Bar */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}></div>
       <Card style={{ padding: "16px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flex: 1, minWidth: "260px", maxWidth: "450px", backgroundColor: "#FAF8F5", border: "1px solid #E8DDCF", borderRadius: "10px", padding: "8px 14px" }}>
           <Search size={18} color="#6B5B4E" />

@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Cpu,
   Plus,
@@ -199,9 +200,26 @@ export function MachineCapabilityPage() {
     serialNumber: ""
   });
 
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const isCriticalAsset = (a) => {
+    const c = (a.criticality || "").toUpperCase();
+    return c.includes("P1") || c.includes("CLASS A") || c.includes("CRITICAL");
+  };
+
   const filteredAssets = useMemo(() => {
     return effectiveAssets.filter((a) => {
-      const matchesCrit = criticalityFilter === "ALL" || (a.criticality && a.criticality.includes(criticalityFilter));
+      const matchesCrit =
+        criticalityFilter === "ALL" ||
+        (criticalityFilter === "CRITICAL"
+          ? isCriticalAsset(a)
+          : criticalityFilter === "OPERATIONAL"
+          ? a.status === "Operational"
+          : criticalityFilter === "IMPORTANT"
+          ? (a.criticality || "").toUpperCase().includes("IMPORTANT") || (a.criticality || "").toUpperCase().includes("CLASS B") || (a.criticality || "").toUpperCase().includes("P2")
+          : a.criticality && a.criticality.includes(criticalityFilter));
       const matchesLine = lineFilter === "ALL" || a.lineId === lineFilter;
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
@@ -229,8 +247,8 @@ export function MachineCapabilityPage() {
         type: newAsset.type || (displayTypes[0]?.name || "Packaging / Filling"),
         lineId: newAsset.lineId || null,
         plantId: newAsset.plantId || plants[0]?.id || plants[0]?.plantId || null,
-        criticality: newAsset.criticality || (criticalityLevels[0]?.name || "Critical (Class A)"),
-        manufacturer: (newAsset.manufacturer || "").trim() || "Krones AG",
+        criticality: newAsset.criticality || (criticalityLevels[0]?.name || "P1"),
+        manufacturer: (newAsset.manufacturer || "").trim(),
         serialNumber: (newAsset.serialNumber || "").trim() || `SN-${Math.floor(1000 + Math.random() * 9000)}`,
         status: "Operational"
       };
@@ -331,31 +349,15 @@ export function MachineCapabilityPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Machine & Asset Master Management
+              Machines &amp; Equipment
             </h1>
-            <Badge variant="cyan">{effectiveAssets.length} PHYSICAL ASSETS</Badge>
+            <Badge variant="cyan">{effectiveAssets.length} {effectiveAssets.length === 1 ? "Machine" : "Machines"}</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="secondary"
-            icon={Settings}
-            onClick={() => setIsTypesModalOpen(true)}
-            style={{ fontSize: "12px", padding: "7px 12px", background: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}
-          >
-            ⚙️ Manage Asset Types ({displayTypes.length})
-          </Button>
-          <Button
-            variant="secondary"
-            icon={ShieldCheck}
-            onClick={() => setIsCritModalOpen(true)}
-            style={{ fontSize: "12px", padding: "7px 12px", background: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}
-          >
-            🛡️ Manage Criticality ({criticalityLevels.length})
-          </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Register New Machine Asset
+            + Add Machine
           </Button>
         </div>
       </div>
@@ -372,33 +374,66 @@ export function MachineCapabilityPage() {
         }}
       >
 
-        <StatCard
-          title="Class A Critical Assets"
-          value={effectiveAssets.filter((a) => a.criticality?.includes("Class A")).length.toString()}
-          unit="High Priority"
-          trend={{ value: "24/7 condition telemetry", isPositive: true, text: "" }}
-          icon={AlertTriangle}
-          colorVariant="rose"
-        />
-        <StatCard
-          title="Operational Equipments"
-          value={effectiveAssets.filter((a) => a.status === "Operational").length.toString()}
-          unit="Online"
-          trend={{ value: "Connected to plant telemetry", isPositive: true, text: "" }}
-          icon={Cpu}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Connected Lines"
-          value={lines.length.toString()}
-          unit="Work Centers"
-          trend={{ value: "100% allocation across lines", isPositive: true, text: "" }}
-          icon={Layers}
-          colorVariant="cyan"
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: criticalityFilter === "CRITICAL" ? "2px solid #DC2626" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Critical Machines (P1)"
+            value={effectiveAssets.filter(isCriticalAsset).length.toString()}
+            unit="High Priority"
+            icon={AlertTriangle}
+            colorVariant="rose"
+            onClick={() => {
+              setCriticalityFilter((prev) => (prev === "CRITICAL" ? "ALL" : "CRITICAL"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: criticalityFilter === "OPERATIONAL" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Running / Online"
+            value={effectiveAssets.filter((a) => a.status === "Operational").length.toString()}
+            unit="Online"
+            icon={Cpu}
+            colorVariant="emerald"
+            onClick={() => {
+              setCriticalityFilter((prev) => (prev === "OPERATIONAL" ? "ALL" : "OPERATIONAL"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: "2px solid transparent",
+            outlineOffset: "2px"
+          }}
+        >
+          <StatCard
+            title="Production Lines"
+            value={lines.length.toString()}
+            unit="Lines"
+            icon={Layers}
+            colorVariant="cyan"
+            onClick={() => navigate("/master-data/work-centers")}
+          />
+        </div>
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -407,7 +442,7 @@ export function MachineCapabilityPage() {
               <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
               <input
                 type="text"
-                placeholder=""
+                placeholder="Search machine ID, name, type, or OEM..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="form-input"
@@ -421,9 +456,10 @@ export function MachineCapabilityPage() {
               className="form-input"
               style={{ height: "36px", fontSize: "12px", width: "170px", backgroundColor: "#FFFFFF" }}
             >
-              <option value="ALL">All Criticalities</option>
-              <option value="Class A">Class A (Critical)</option>
-              <option value="Class B">Class B (High)</option>
+              <option value="ALL">All Priorities</option>
+              <option value="CRITICAL">Critical (P1 / Class A)</option>
+              <option value="IMPORTANT">Important (P2 / Class B)</option>
+              <option value="OPERATIONAL">Running / Online Only</option>
             </select>
 
             <select
@@ -449,12 +485,12 @@ export function MachineCapabilityPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", minWidth: "980px" }}>
             <thead>
               <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Asset ID</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Machine / Asset Name</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Type / Functional Area</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Line / Work Centre</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Criticality</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Maintenance State</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Machine ID</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Machine Name</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Machine Type</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Production Line</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Priority</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Maintenance</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 14px", textAlign: "right", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Actions</th>
               </tr>
@@ -587,6 +623,7 @@ export function MachineCapabilityPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* ASSET TYPES / CATEGORIES MASTER MODAL */}
       {isTypesModalOpen && (
@@ -931,7 +968,7 @@ export function MachineCapabilityPage() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Arol Rotary Capper Euro-PK"
+                  placeholder="e.g. N & N Mixer 450 EF"
                   value={newAsset.name}
                   onChange={(e) => setNewAsset({ ...newAsset, name: e.target.value })}
                   className="form-input"
@@ -1009,7 +1046,7 @@ export function MachineCapabilityPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Manufacturer OEM</label>
                   <input
                     type="text"
-                    placeholder="e.g. Sidel / Krones"
+                    placeholder="e.g. Handtmann / Variovac"
                     value={newAsset.manufacturer}
                     onChange={(e) => setNewAsset({ ...newAsset, manufacturer: e.target.value })}
                     className="form-input"
@@ -1138,7 +1175,7 @@ export function MachineCapabilityPage() {
                   </div>
 
                   <div style={{ fontSize: "13px", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                    This asset is commissioned with 24/7 condition vibration and temperature edge telemetry. Integrated into PM recurrence schedules and automatic Work Order generation.
+                    Live machine record from plant asset register. Integrated with maintenance work orders and breakdown alerts.
                   </div>
                 </div>
               )}
@@ -1223,7 +1260,7 @@ export function MachineCapabilityPage() {
                   ) : (
                     <div style={{ backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", padding: "10px", fontSize: "12px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between" }}>
-                        <strong>Commissioned into Asset Register by Sarah Jenkins</strong>
+                        <strong>Added to Machine Register</strong>
                         <span style={{ color: "var(--text-muted)" }}>{viewingAsset.installDate || "2024-03-15"}</span>
                       </div>
                     </div>

@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   Plus,
@@ -111,6 +112,10 @@ export function QualitySpecsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [skuFilter, setSkuFilter] = useState("ALL");
   const [approvalFilter, setApprovalFilter] = useState("ALL");
+  const [ccpOnly, setCcpOnly] = useState(false);
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -148,6 +153,7 @@ export function QualitySpecsPage() {
     return qualitySpecs.filter((s) => {
       const matchesSku = skuFilter === "ALL" || s.skuId === skuFilter;
       const matchesApproval = approvalFilter === "ALL" || s.approvalStatus === approvalFilter;
+      const matchesCcp = !ccpOnly || s.criticality?.includes("CCP");
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
         !q ||
@@ -157,9 +163,9 @@ export function QualitySpecsPage() {
         s.specificationTitle?.toLowerCase().includes(q) ||
         s.criticality?.toLowerCase().includes(q);
 
-      return matchesSku && matchesApproval && matchesSearch;
+      return matchesSku && matchesApproval && matchesCcp && matchesSearch;
     });
-  }, [qualitySpecs, skuFilter, approvalFilter, searchQuery]);
+  }, [qualitySpecs, skuFilter, approvalFilter, ccpOnly, searchQuery]);
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
@@ -221,20 +227,20 @@ export function QualitySpecsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Quality Specification & Parameter Master
+              Quality Standards
             </h1>
-            <Badge variant="cyan">{qualitySpecs.length} SPECIFICATIONS</Badge>
+            <Badge variant="cyan">{qualitySpecs.length} {qualitySpecs.length === 1 ? "Standard" : "Standards"}</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           {activeTab === "specs" ? (
             <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-              + Create Quality Spec
+              + Add Quality Standard
             </Button>
           ) : (
             <Button variant="primary" icon={Plus} onClick={() => setIsCatModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-              + Add Deviation Category
+              + Add Defect Type
             </Button>
           )}
         </div>
@@ -260,7 +266,7 @@ export function QualitySpecsPage() {
           }}
         >
           <FlaskConical size={16} />
-          Quality Parameter Specifications
+          Product Quality Standards
           <Badge variant={activeTab === "specs" ? "neutral" : "cyan"}>{qualitySpecs.length}</Badge>
         </button>
 
@@ -282,7 +288,7 @@ export function QualitySpecsPage() {
           }}
         >
           <AlertTriangle size={16} />
-          Deviation Categories Master
+          Defect / Issue Types
           <Badge variant={activeTab === "deviations" ? "neutral" : "amber"}>{deviationCategories.length}</Badge>
         </button>
       </div>
@@ -300,49 +306,84 @@ export function QualitySpecsPage() {
           minWidth: 0
         }}
       >
-        <StatCard
-          title="Active Approved Specs"
-          value={qualitySpecs.filter((s) => s.approvalStatus === "Approved").length.toString()}
-          unit="Certified"
-          trend={{ value: "HACCP & food safety locked", isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Critical CCP Parameters"
-          value={qualitySpecs.filter((s) => s.criticality?.includes("CCP")).length.toString()}
-          unit="Critical Limits"
-          trend={{ value: "Automated alert triggers", isPositive: true, text: "" }}
-          icon={AlertTriangle}
-          colorVariant="rose"
-        />
-        <StatCard
-          title="Toleranced Products"
-          value={skus.filter((s) => s.category === "Finished Goods").length.toString()}
-          unit="SKUs Covered"
-          trend={{ value: "100% finished product QA scope", isPositive: true, text: "" }}
-          icon={FlaskConical}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Audit Trail Versioning"
-          value={
-            qualitySpecs.length > 0
-              ? `${Math.round(
-                  (qualitySpecs.filter((s) => Boolean(s.revision)).length /
-                    qualitySpecs.length) *
-                    100
-                )}%`
-              : "0%"
-          }
-          unit="Part 11 Validated"
-          trend={{ value: "Dual revision verification", isPositive: true, text: "" }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: !ccpOnly && approvalFilter === "Approved" ? "2px solid #059669" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Approved Standards"
+            value={qualitySpecs.filter((s) => s.approvalStatus === "Approved").length.toString()}
+            unit="Approved"
+            icon={ShieldCheck}
+            colorVariant="emerald"
+            onClick={() => {
+              setCcpOnly(false);
+              setApprovalFilter((prev) => (prev === "Approved" ? "ALL" : "Approved"));
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div
+          style={{
+            borderRadius: "10px",
+            outline: ccpOnly ? "2px solid #DC2626" : "2px solid transparent",
+            outlineOffset: "2px",
+            transition: "outline-color 0.15s ease"
+          }}
+        >
+          <StatCard
+            title="Critical Limits (CCP)"
+            value={qualitySpecs.filter((s) => s.criticality?.includes("CCP")).length.toString()}
+            unit="Critical Limits"
+            icon={AlertTriangle}
+            colorVariant="rose"
+            onClick={() => {
+              setApprovalFilter("ALL");
+              setCcpOnly((prev) => !prev);
+              scrollToTable();
+            }}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Products Covered"
+            value={skus.filter((s) => s.category === "Finished Goods").length.toString()}
+            unit="Products"
+            icon={FlaskConical}
+            colorVariant="cyan"
+            onClick={() => navigate("/master-data/items")}
+          />
+        </div>
+        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
+          <StatCard
+            title="Versioned Standards"
+            value={
+              qualitySpecs.length > 0
+                ? `${Math.round(
+                    (qualitySpecs.filter((s) => Boolean(s.revision)).length /
+                      qualitySpecs.length) *
+                      100
+                  )}%`
+                : "0%"
+            }
+            unit="Tracked"
+            icon={CheckCircle2}
+            colorVariant="emerald"
+            onClick={() => {
+              setCcpOnly(false);
+              setApprovalFilter("ALL");
+              scrollToTable();
+            }}
+          />
+        </div>
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box", minWidth: 0 }}>
         {/* Table Toolbar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
@@ -351,7 +392,7 @@ export function QualitySpecsPage() {
               <Search size={15} color="var(--text-muted)" style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }} />
               <input
                 type="text"
-                placeholder=""
+                placeholder="Search standard ID, product, or test..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="form-input"
@@ -365,7 +406,7 @@ export function QualitySpecsPage() {
               className="form-input"
               style={{ height: "36px", fontSize: "12px", width: "180px", backgroundColor: "#FFFFFF" }}
             >
-              <option value="ALL">All Linked SKUs</option>
+              <option value="ALL">All Products</option>
               {skus.filter((s) => s.category === "Finished Goods").map((s) => (
                 <option key={s.skuId} value={s.skuId}>{s.skuCode} — {s.name.split(" ")[0]}</option>
               ))}
@@ -395,12 +436,12 @@ export function QualitySpecsPage() {
             <thead>
               <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1.5px solid var(--border-subtle)" }}>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Spec ID</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Target Finished SKU</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Product Name</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Parameter Tested</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Target Value</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Tolerances [Min - Max]</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>UOM</th>
-                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Rev</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Allowed Range [Min - Max]</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Unit</th>
+                <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Version</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Criticality</th>
                 <th style={{ padding: "12px 14px", textAlign: "left", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Approval</th>
                 <th style={{ padding: "12px 14px", textAlign: "right", fontSize: "11px", fontWeight: 800, color: "var(--text-secondary)", letterSpacing: "0.05em", textTransform: "uppercase" }}>Actions</th>
@@ -526,6 +567,7 @@ export function QualitySpecsPage() {
           </table>
         </div>
       </Card>
+      </div>
         </>
       )}
 
@@ -680,7 +722,7 @@ export function QualitySpecsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="Enter parameter name (e.g. Moisture, Viscosity)"
+                    placeholder="e.g. Internal Core Temp, Water Activity (Aw), pH"
                     value={newSpec.parameter}
                     onChange={(e) => setNewSpec({ ...newSpec, parameter: e.target.value })}
                     className="form-input"
@@ -692,7 +734,7 @@ export function QualitySpecsPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>UOM *</label>
                   <input
                     type="text"
-                    placeholder="e.g. %, °Bx, pH, mm, kg"
+                    placeholder="e.g. °C, Aw, pH, Pass/Fail"
                     value={newSpec.uom}
                     onChange={(e) => setNewSpec({ ...newSpec, uom: e.target.value })}
                     className="form-input"
@@ -708,7 +750,7 @@ export function QualitySpecsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 10.5"
+                    placeholder="e.g. 58.0"
                     value={newSpec.target}
                     onChange={(e) => setNewSpec({ ...newSpec, target: e.target.value })}
                     className="form-input"
@@ -721,7 +763,7 @@ export function QualitySpecsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 10.3"
+                    placeholder="e.g. 57.8"
                     value={newSpec.min}
                     onChange={(e) => setNewSpec({ ...newSpec, min: e.target.value })}
                     className="form-input"
@@ -734,7 +776,7 @@ export function QualitySpecsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 10.7"
+                    placeholder="e.g. 75.0"
                     value={newSpec.max}
                     onChange={(e) => setNewSpec({ ...newSpec, max: e.target.value })}
                     className="form-input"
@@ -762,7 +804,7 @@ export function QualitySpecsPage() {
                   <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Test Method / Device</label>
                   <input
                     type="text"
-                    placeholder="e.g. Digital Refractometer, Vernier Caliper"
+                    placeholder="e.g. Digital Probe Thermometer, Aw Meter"
                     value={newSpec.testMethod}
                     onChange={(e) => setNewSpec({ ...newSpec, testMethod: e.target.value })}
                     className="form-input"

@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Building2,
   Plus,
@@ -9,8 +10,6 @@ import {
   Edit2,
   Trash2,
   Eye,
-  ShieldCheck,
-  CheckCircle2,
   Clock,
   Calendar,
   Globe,
@@ -25,8 +24,10 @@ import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
 
 export function PlantsPage() {
-  const { plants: contextPlants = [], setPlants: setContextPlants, addPlant, updatePlant, deletePlant, togglePlantStatus, lines = [], activePlantId, setActivePlantId } = useMasterData();
+  const { plants: contextPlants = [], setPlants: setContextPlants, updatePlant, deletePlant, lines = [], activePlantId } = useMasterData();
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
 
   const [localPlants, setLocalPlants] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -60,9 +61,9 @@ export function PlantsPage() {
     name: "",
     city: "",
     state: "",
-    country: "India",
-    timezone: "Asia/Kolkata (IST)",
-    dailyCapacity: "350,000 Units / Day",
+    country: "Canada",
+    timezone: "America/Toronto (EST)",
+    dailyCapacity: "",
     status: "Active"
   });
 
@@ -80,14 +81,6 @@ export function PlantsPage() {
     return sum.toString();
   }, [plants]);
 
-  const siteAvailability = useMemo(() => {
-    if (plants.length === 0) return "0%";
-    const activeCount = plants.filter(
-      (p) => (p.status || "Active").toLowerCase() === "active"
-    ).length;
-    return `${Math.round((activeCount / plants.length) * 100)}%`;
-  }, [plants]);
-
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     if (!newPlant.name.trim() || !newPlant.code.trim()) {
@@ -96,28 +89,28 @@ export function PlantsPage() {
     }
 
     setIsSubmitting(true);
-    const loc = `${newPlant.city || ""}${newPlant.state ? `, ${newPlant.state}` : ""}${newPlant.country ? `, ${newPlant.country}` : ""}`.replace(/^,\s*/, "") || newPlant.location || "Primary Facility";
+    const loc = `${newPlant.city || ""}${newPlant.state ? `, ${newPlant.state}` : ""}${newPlant.country ? `, ${newPlant.country}` : ""}`.replace(/^,\s*/, "") || newPlant.location || "";
     const plantPayload = {
       ...newPlant,
       code: newPlant.code.trim().toUpperCase(),
       name: newPlant.name.trim(),
-      city: newPlant.city.trim() || "Demo City",
-      state: (newPlant.state || "Ontario").trim(),
-      country: (newPlant.country || "Canada").trim(),
+      city: newPlant.city.trim(),
+      state: newPlant.state.trim(),
+      country: newPlant.country.trim(),
       location: loc
     };
     try {
       await masterDataService.createPlant(plantPayload);
-      addToast(`Plant "${plantPayload.name}" registered successfully!`, "success");
+      addToast(`Plant "${plantPayload.name}" added successfully!`, "success");
       setIsModalOpen(false);
       setNewPlant({
         code: "",
         name: "",
         city: "",
         state: "",
-        country: "India",
-        timezone: "Asia/Kolkata (IST)",
-        dailyCapacity: "350,000 Units / Day",
+        country: "Canada",
+        timezone: "America/Toronto (EST)",
+        dailyCapacity: "",
         status: "Active"
       });
       await fetchPlants();
@@ -136,18 +129,14 @@ export function PlantsPage() {
     }
 
     setIsSubmitting(true);
-    const loc = `${editingPlant.city || ""}${editingPlant.state ? `, ${editingPlant.state}` : ""}${editingPlant.country ? `, ${editingPlant.country}` : ""}`.replace(/^,\s*/, "") || editingPlant.city || editingPlant.location || "Primary Facility";
+    const loc = `${editingPlant.city || ""}${editingPlant.state ? `, ${editingPlant.state}` : ""}${editingPlant.country ? `, ${editingPlant.country}` : ""}`.replace(/^,\s*/, "") || editingPlant.city || editingPlant.location || "";
     const targetId = editingPlant.id || editingPlant.plantId || editingPlant.code;
     const updatePayload = {
       ...editingPlant,
       location: loc
     };
     try {
-      try {
-        await masterDataService.updatePlant(targetId, updatePayload);
-      } catch (apiErr) {
-        console.warn("API updatePlant fallback:", apiErr);
-      }
+      await masterDataService.updatePlant(targetId, updatePayload);
       if (typeof updatePlant === "function") {
         updatePlant(targetId, updatePayload);
       }
@@ -189,7 +178,7 @@ export function PlantsPage() {
       ...plant,
       city: plant.city || (plant.location ? plant.location.split(",")[0]?.trim() : ""),
       state: plant.state || (plant.location ? plant.location.split(",")[1]?.trim() : ""),
-      country: plant.country || (plant.location ? plant.location.split(",")[2]?.trim() : "India"),
+      country: plant.country || (plant.location ? plant.location.split(",")[2]?.trim() : ""),
       status: plant.status || (plant.isActive ? "Active" : "Inactive")
     });
   };
@@ -201,15 +190,15 @@ export function PlantsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Plant Facilities & Site Configuration
+              Plants &amp; Facilities
             </h1>
-            <Badge variant="emerald">{plants.length} SITES ACTIVE</Badge>
+            <Badge variant="emerald">{plants.length} {plants.length === 1 ? "Active Plant" : "Active Plants"}</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Provision Plant
+            + Add Plant
           </Button>
         </div>
       </div>
@@ -231,25 +220,35 @@ export function PlantsPage() {
           unit=""
           icon={Building2}
           colorVariant="emerald"
+          onClick={() => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Operational Lines"
+          title="Production Lines"
           value={totalLines.toString()}
           unit=""
           icon={Layers}
           colorVariant="cyan"
+          onClick={() => navigate("/organization/lines")}
         />
         <StatCard
-          title="Total Rated Capacity"
+          title="Daily Capacity"
           value={totalRatedCapacity}
           unit=""
           icon={Gauge}
           colorVariant="amber"
+          onClick={() => {
+            if (plants[0]) {
+              setViewingPlant(plants[0]);
+            } else {
+              tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }}
         />
 
       </div>
 
       {/* Main Table Card */}
+      <div ref={tableRef} style={{ scrollMarginTop: "16px" }}>
       <Card
         style={{
           backgroundColor: "#FFFFFF",
@@ -263,10 +262,10 @@ export function PlantsPage() {
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Code</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Facility Name</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Geographic Location</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Name</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Location</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Timezone</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Lines Configured</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Production Lines</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
@@ -291,7 +290,7 @@ export function PlantsPage() {
                         </div>
                       </td>
                       <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)" }}>
-                        {p.timezone || "Asia/Kolkata (IST)"}
+                        {p.timezone || "—"}
                       </td>
                       <td style={{ padding: "12px 16px" }}>
                         <Badge variant="cyan">{plantLines} Active Lines</Badge>
@@ -311,7 +310,7 @@ export function PlantsPage() {
                             <Eye size={13} />
                           </button>
                           <button
-                            onClick={() => setEditingPlant({ ...p })}
+                            onClick={() => openEditFromView(p)}
                             title="Edit Plant"
                             style={{ width: "30px", height: "30px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", color: "var(--text-primary)", border: "1px solid var(--border-subtle)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                           >
@@ -335,10 +334,10 @@ export function PlantsPage() {
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
                       <Building2 size={40} strokeWidth={1.5} color="var(--text-muted)" style={{ opacity: 0.5 }} />
                       <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                        No Manufacturing Plants provisioned yet
+                        No Plants added yet
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-muted)", maxWidth: "420px" }}>
-                        Click &quot;+ Provision Plant&quot; to set up your facility, timezone, and production lines.
+                        Click &quot;+ Add Plant&quot; to add your facility, location, and capacity.
                       </div>
                     </div>
                   </td>
@@ -348,6 +347,7 @@ export function PlantsPage() {
           </table>
         </div>
       </Card>
+      </div>
 
       {/* VIEW PLANT DETAILS MODAL */}
       {viewingPlant && (
@@ -378,7 +378,7 @@ export function PlantsPage() {
                     {viewingPlant.status || (viewingPlant.isActive === false ? "Inactive" : "Active")}
                   </Badge>
                   <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "4px" }}>
-                    {lines.filter((l) => l.plantId === viewingPlant.id).length} Active Lines
+                    {lines.filter((l) => l.plantId === (viewingPlant.id || viewingPlant.plantId)).length} Active Lines
                   </div>
                 </div>
               </div>
@@ -387,7 +387,7 @@ export function PlantsPage() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px" }}>
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <MapPin size={11} color="#C89547" /> City (DB)
+                    <MapPin size={11} color="#C89547" /> City
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>
                     {viewingPlant.city || viewingPlant.location?.split(",")[0]?.trim() || "—"}
@@ -396,7 +396,7 @@ export function PlantsPage() {
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <MapPin size={11} color="#C89547" /> State / Province (DB)
+                    <MapPin size={11} color="#C89547" /> State / Province
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>
                     {viewingPlant.state || viewingPlant.location?.split(",")[1]?.trim() || "—"}
@@ -405,19 +405,19 @@ export function PlantsPage() {
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <Globe size={11} color="#C89547" /> Country (DB)
+                    <Globe size={11} color="#C89547" /> Country
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>
-                    {viewingPlant.country || viewingPlant.location?.split(",")[2]?.trim() || "India"}
+                    {viewingPlant.country || viewingPlant.location?.split(",")[2]?.trim() || "—"}
                   </div>
                 </div>
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <Clock size={11} color="#C89547" /> Timezone (DB)
+                    <Clock size={11} color="#C89547" /> Timezone
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>
-                    {viewingPlant.timezone || "Asia/Kolkata (IST)"}
+                    {viewingPlant.timezone || "—"}
                   </div>
                 </div>
 
@@ -426,31 +426,31 @@ export function PlantsPage() {
                     <Gauge size={11} color="#C89547" /> Daily Capacity
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>
-                    {viewingPlant.dailyCapacity || viewingPlant.capacity || "350,000 Units / Day"}
+                    {viewingPlant.dailyCapacity || viewingPlant.capacity || "—"}
                   </div>
                 </div>
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <MapPin size={11} color="#C89547" /> Full Geographic Location
+                    <MapPin size={11} color="#C89547" /> Full Location
                   </div>
                   <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "4px", wordBreak: "break-word" }}>
-                    {viewingPlant.location || `${viewingPlant.city || ""}, ${viewingPlant.state || ""}, ${viewingPlant.country || ""}`}
+                    {viewingPlant.location || `${viewingPlant.city || ""}${viewingPlant.state ? `, ${viewingPlant.state}` : ""}${viewingPlant.country ? `, ${viewingPlant.country}` : ""}` || "—"}
                   </div>
                 </div>
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <Calendar size={11} color="#C89547" /> Created At (DB)
+                    <Calendar size={11} color="#C89547" /> Created On
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                    {viewingPlant.createdAt ? new Date(viewingPlant.createdAt).toLocaleString("en-IN") : "System Initialized"}
+                    {viewingPlant.createdAt ? new Date(viewingPlant.createdAt).toLocaleString("en-IN") : "—"}
                   </div>
                 </div>
 
                 <div style={{ padding: "10px 12px", backgroundColor: "#FAFAFA", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                   <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "4px" }}>
-                    <Clock size={11} color="#C89547" /> Last Updated (DB)
+                    <Clock size={11} color="#C89547" /> Last Updated
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
                     {viewingPlant.updatedAt ? new Date(viewingPlant.updatedAt).toLocaleString("en-IN") : "—"}
@@ -461,7 +461,7 @@ export function PlantsPage() {
               {/* Database ID Footer */}
               <div style={{ padding: "8px 12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", fontSize: "11px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "6px" }}>
                 <Hash size={12} />
-                <span>DB Record ID:</span>
+                <span>Record ID:</span>
                 <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>{viewingPlant.id}</span>
               </div>
 
@@ -486,7 +486,7 @@ export function PlantsPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Building2 size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Provision Manufacturing Plant
+                  Add New Plant
                 </h2>
               </div>
               <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -501,7 +501,7 @@ export function PlantsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. PLT-01"
+                    placeholder="e.g. PLT-MEAT-02"
                     value={newPlant.code}
                     onChange={(e) => setNewPlant({ ...newPlant, code: e.target.value.toUpperCase() })}
                     className="form-input"
@@ -509,11 +509,11 @@ export function PlantsPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Plant Facility Name *</label>
+                  <label className="form-label">Plant Name *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Pune Beverage Hub"
+                    placeholder="e.g. Oshawa Meat Processing Plant"
                     value={newPlant.name}
                     onChange={(e) => setNewPlant({ ...newPlant, name: e.target.value })}
                     className="form-input"
@@ -529,7 +529,7 @@ export function PlantsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Pune"
+                    placeholder="e.g. Oshawa"
                     value={newPlant.city}
                     onChange={(e) => setNewPlant({ ...newPlant, city: e.target.value })}
                     className="form-input"
@@ -540,7 +540,7 @@ export function PlantsPage() {
                   <label className="form-label">State / Province</label>
                   <input
                     type="text"
-                    placeholder="e.g. Maharashtra"
+                    placeholder="e.g. Ontario"
                     value={newPlant.state}
                     onChange={(e) => setNewPlant({ ...newPlant, state: e.target.value })}
                     className="form-input"
@@ -551,7 +551,7 @@ export function PlantsPage() {
                   <label className="form-label">Country</label>
                   <input
                     type="text"
-                    placeholder="e.g. India"
+                    placeholder="e.g. Canada"
                     value={newPlant.country}
                     onChange={(e) => setNewPlant({ ...newPlant, country: e.target.value })}
                     className="form-input"
@@ -565,6 +565,7 @@ export function PlantsPage() {
                   <label className="form-label">Timezone</label>
                   <input
                     type="text"
+                    placeholder="e.g. America/Toronto (EST)"
                     value={newPlant.timezone}
                     onChange={(e) => setNewPlant({ ...newPlant, timezone: e.target.value })}
                     className="form-input"
@@ -575,6 +576,7 @@ export function PlantsPage() {
                   <label className="form-label">Daily Capacity</label>
                   <input
                     type="text"
+                    placeholder="e.g. 350,000 Units / Day"
                     value={newPlant.dailyCapacity}
                     onChange={(e) => setNewPlant({ ...newPlant, dailyCapacity: e.target.value })}
                     className="form-input"
@@ -599,8 +601,8 @@ export function PlantsPage() {
                 <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Provision Plant
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                  Save Plant
                 </Button>
               </div>
             </form>
@@ -676,7 +678,7 @@ export function PlantsPage() {
                   <label className="form-label">Country</label>
                   <input
                     type="text"
-                    value={editingPlant.country || "India"}
+                    value={editingPlant.country || ""}
                     onChange={(e) => setEditingPlant({ ...editingPlant, country: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
@@ -689,7 +691,7 @@ export function PlantsPage() {
                   <label className="form-label">Timezone</label>
                   <input
                     type="text"
-                    value={editingPlant.timezone || "Asia/Kolkata (IST)"}
+                    value={editingPlant.timezone || ""}
                     onChange={(e) => setEditingPlant({ ...editingPlant, timezone: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
@@ -699,7 +701,7 @@ export function PlantsPage() {
                   <label className="form-label">Daily Capacity</label>
                   <input
                     type="text"
-                    value={editingPlant.dailyCapacity || editingPlant.capacity || "350,000 Units / Day"}
+                    value={editingPlant.dailyCapacity || editingPlant.capacity || ""}
                     onChange={(e) => setEditingPlant({ ...editingPlant, dailyCapacity: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
@@ -728,84 +730,6 @@ export function PlantsPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-      {/* VIEW PLANT MODAL */}
-      {viewingPlant && (
-        <div className="modal-backdrop" onClick={() => setViewingPlant(null)}>
-          <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Building2 size={18} color="#C89547" />
-                <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Plant Facility Details
-                </h2>
-              </div>
-              <button onClick={() => setViewingPlant(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
-                <X size={18} />
-              </button>
-            </div>
-
-            <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Code</div>
-                  <div style={{ fontSize: "16px", fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)" }}>{viewingPlant.code || viewingPlant.id}</div>
-                </div>
-                <Badge variant="emerald">{viewingPlant.status || "Operational"}</Badge>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Facility Name</div>
-                  <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{viewingPlant.name}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Timezone</div>
-                  <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>{viewingPlant.timezone || "Asia/Kolkata (IST)"}</div>
-                </div>
-              </div>
-
-              <div>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Geographic Location</div>
-                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", alignItems: "center", gap: "6px" }}>
-                  <MapPin size={14} color="#C89547" />
-                  <span>{viewingPlant.location || "100 Industrial Way, Demo City, ON L1A 2B3, Canada"}</span>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Configured Lines</div>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
-                    {lines.filter((l) => l.plantId === (viewingPlant.id || viewingPlant.plantId)).length || viewingPlant.linesCount || 0} Active Lines
-                  </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Daily Capacity</div>
-                  <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
-                    {viewingPlant.dailyCapacity || "280,000 Units / Day"}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setViewingPlant(null)}>
-                  Close
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    const toEdit = { ...viewingPlant };
-                    setViewingPlant(null);
-                    setEditingPlant(toEdit);
-                  }}
-                >
-                  Edit Plant
-                </Button>
-              </div>
-            </div>
           </div>
         </div>
       )}
