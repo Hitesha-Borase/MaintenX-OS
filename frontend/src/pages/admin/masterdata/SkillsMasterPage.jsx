@@ -26,7 +26,7 @@ import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
 
 export function SkillsMasterPage() {
-  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], activePlantId } = useMasterData();
+  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], departments = [], activePlantId } = useMasterData();
   const { addToast } = useApp();
 
   const [liveEmployees, setLiveEmployees] = useState([]);
@@ -720,10 +720,20 @@ export function SkillsMasterPage() {
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="Maintenance & Reliability">Maintenance & Reliability</option>
-                    <option value="Production Operations">Production Operations</option>
-                    <option value="Quality Assurance">Quality Assurance</option>
-                    <option value="Plant Operations">Plant Operations</option>
+                    {departments && departments.length > 0 ? (
+                      departments.map((d) => (
+                        <option key={d.id || d.code || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="Maintenance & Reliability">Maintenance & Reliability</option>
+                        <option value="Production Operations">Production Operations</option>
+                        <option value="Quality Assurance">Quality Assurance</option>
+                        <option value="Plant Operations">Plant Operations</option>
+                      </>
+                    )}
                   </select>
                 </div>
               </div>
@@ -1099,10 +1109,20 @@ export function SkillsMasterPage() {
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="Maintenance & Reliability">Maintenance & Reliability</option>
-                    <option value="Production Operations">Production Operations</option>
-                    <option value="Quality Assurance">Quality Assurance</option>
-                    <option value="Plant Operations">Plant Operations</option>
+                    {departments && departments.length > 0 ? (
+                      departments.map((d) => (
+                        <option key={d.id || d.code || d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="Maintenance & Reliability">Maintenance & Reliability</option>
+                        <option value="Production Operations">Production Operations</option>
+                        <option value="Quality Assurance">Quality Assurance</option>
+                        <option value="Plant Operations">Plant Operations</option>
+                      </>
+                    )}
                   </select>
                 </div>
 

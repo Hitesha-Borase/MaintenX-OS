@@ -88,7 +88,7 @@ export function ItemMasterPage() {
   const [deletingSku, setDeletingSku] = useState(null);
 
   const dynamicCategories = useMemo(() => {
-    const set = new Set();
+    const set = new Set(["Finished Goods", "Raw Material", "Packaging", "Semi-Finished"]);
     // 1. Gather all categories defined in Product Families
     productFamilies.forEach((f) => {
       if (f.category && typeof f.category === "string" && f.category.trim()) {
@@ -187,20 +187,21 @@ export function ItemMasterPage() {
       addToast(`Item ${skuToCreate.skuCode || skuToCreate.name} added successfully!`, "success");
       await fetchSkus();
       setIsAddModalOpen(false);
+      setNewSku({
+        skuCode: "",
+        name: "",
+        category: "Finished Goods",
+        family: "",
+        uom: "EA",
+        plantId: plants?.[0]?.id || "",
+        status: "Active",
+        stdCost: "",
+        description: ""
+      });
     } catch (err) {
-      addToast(`Failed to create item: ${err.message}`, "error");
+      console.error("Add SKU error:", err);
+      addToast(`Failed to save item: ${err.message || "Unknown error"}`, "error");
     }
-    setNewSku({
-      skuCode: "",
-      name: "",
-      category: "Finished Goods",
-      family: "",
-      uom: "EA",
-      plantId: plants?.[0]?.id || "",
-      status: "Active",
-      stdCost: "",
-      description: ""
-    });
   };
 
   const handleEditSubmit = async (e) => {

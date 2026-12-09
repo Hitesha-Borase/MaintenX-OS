@@ -632,22 +632,22 @@ export function Sidebar() {
                   {!sidebarCollapsed && openGroups.masterData && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
                       <NavLink to="/master-data/items" end style={subNavItemStyle}>
-                        <span>Item / SKU Master</span>
+                        <span>Products & Materials</span>
                       </NavLink>
                       <NavLink to="/master-data/product-families" end style={subNavItemStyle}>
-                        <span>Product Families</span>
+                        <span>Product Groups</span>
                       </NavLink>
                       <NavLink to="/master-data/uom" end style={subNavItemStyle}>
-                        <span>UOM</span>
+                        <span>Units (Kg, Pcs)</span>
                       </NavLink>
                       <NavLink to="/master-data/packaging" end style={subNavItemStyle}>
                         <span>Packaging</span>
                       </NavLink>
                       <NavLink to="/master-data/bom" end style={subNavItemStyle}>
-                        <span>BOM / Recipes</span>
+                        <span>Product Recipes (BOM)</span>
                       </NavLink>
                       <NavLink to="/master-data/routings" end style={subNavItemStyle}>
-                        <span>Routings</span>
+                        <span>Production Steps</span>
                       </NavLink>
                       <NavLink to="/master-data/operations" end style={subNavItemStyle}>
                         <span>Operations</span>
@@ -659,31 +659,22 @@ export function Sidebar() {
                         <span>Line Targets</span>
                       </NavLink>
                       <NavLink to="/master-data/changeover-matrix" end style={subNavItemStyle}>
-                        <span>Changeover Matrix</span>
+                        <span>Setup & Cleaning Time</span>
                       </NavLink>
                       <NavLink to="/master-data/sanitation-allergens" end style={subNavItemStyle}>
-                        <span>Sanitation / Allergens</span>
-                      </NavLink>
-                      <NavLink to="/master-data/labour-standards" end style={subNavItemStyle}>
-                        <span>Labour Standards</span>
+                        <span>Cleaning & Allergens</span>
                       </NavLink>
                       <NavLink to="/master-data/skills" end style={subNavItemStyle}>
                         <span>Skills / Qualifications</span>
                       </NavLink>
                       <NavLink to="/master-data/quality-specs" end style={subNavItemStyle}>
-                        <span>Quality Specifications</span>
+                        <span>Quality Checks</span>
                       </NavLink>
                       <NavLink to="/master-data/ccp-limits" end style={subNavItemStyle}>
-                        <span>CCP Limits</span>
+                        <span>Safety Limits (CCP)</span>
                       </NavLink>
                       <NavLink to="/master-data/machine-capability" end style={subNavItemStyle}>
-                        <span>Machine Capability</span>
-                      </NavLink>
-                      <NavLink to="/master-data/storage-types" end style={subNavItemStyle}>
-                        <span>Storage Types</span>
-                      </NavLink>
-                      <NavLink to="/master-data/storage-resources" end style={subNavItemStyle}>
-                        <span>Storage Resources</span>
+                        <span>Machines & Assets</span>
                       </NavLink>
 
                     </div>
@@ -709,16 +700,10 @@ export function Sidebar() {
                   {!sidebarCollapsed && openGroups.integrations && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
                       <NavLink to="/integrations/erp" end style={subNavItemStyle}>
-                        <span>ERP</span>
-                      </NavLink>
-                      <NavLink to="/integrations/iot" end style={subNavItemStyle}>
-                        <span>IoT / Machines</span>
+                        <span>Accounting / ERP Sync</span>
                       </NavLink>
                       <NavLink to="/integrations/barcode" end style={subNavItemStyle}>
-                        <span>Barcode / QR</span>
-                      </NavLink>
-                      <NavLink to="/integrations/apis" end style={subNavItemStyle}>
-                        <span>APIs</span>
+                        <span>Label & Barcode Scan</span>
                       </NavLink>
                     </div>
                   )}
@@ -743,22 +728,10 @@ export function Sidebar() {
                   {!sidebarCollapsed && openGroups.dataHealth && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
                       <NavLink to="/data-health/missing-data" end style={subNavItemStyle}>
-                        <span>Missing Data</span>
+                        <span>Missing Info</span>
                       </NavLink>
                       <NavLink to="/data-health/duplicates" end style={subNavItemStyle}>
-                        <span>Duplicates</span>
-                      </NavLink>
-                      <NavLink to="/data-health/invalid-references" end style={subNavItemStyle}>
-                        <span>Invalid References</span>
-                      </NavLink>
-                      <NavLink to="/data-health/broken-relationships" end style={subNavItemStyle}>
-                        <span>Broken Relationships</span>
-                      </NavLink>
-                      <NavLink to="/data-health/stale-records" end style={subNavItemStyle}>
-                        <span>Stale Records</span>
-                      </NavLink>
-                      <NavLink to="/data-health/remediation" end style={subNavItemStyle}>
-                        <span>Remediation</span>
+                        <span>Duplicate Records</span>
                       </NavLink>
                     </div>
                   )}
@@ -770,34 +743,28 @@ export function Sidebar() {
                   {!sidebarCollapsed && <span>8. Security</span>}
                 </NavLink>
 
-                {/* 9. Configuration */}
-                <NavLink to="/configuration" end style={navItemStyle} title="Configuration">
+                {/* 9. Settings */}
+                <NavLink to="/configuration" end style={navItemStyle} title="Settings">
                   <Sliders size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>9. Configuration</span>}
+                  {!sidebarCollapsed && <span>9. Settings</span>}
                 </NavLink>
 
-                {/* 10. Audit Logs */}
-                <NavLink to="/audit-logs" end style={navItemStyle} title="Audit Logs">
+                {/* 10. Activity History */}
+                <NavLink to="/audit-logs" end style={navItemStyle} title="Activity History">
                   <FileText size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>10. Audit Logs</span>}
+                  {!sidebarCollapsed && <span>10. Activity History</span>}
                 </NavLink>
 
-                {/* 11. Migration */}
-                <NavLink to="/migration" end style={navItemStyle} title="Migration">
-                  <UploadCloud size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>11. Migration</span>}
-                </NavLink>
-
-                {/* 12. System Reports */}
-                <NavLink to="/system-reports" end style={navItemStyle} title="System Reports">
+                {/* 11. Reports */}
+                <NavLink to="/system-reports" end style={navItemStyle} title="Reports">
                   <FileSpreadsheet size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>12. System Reports</span>}
+                  {!sidebarCollapsed && <span>11. Reports</span>}
                 </NavLink>
 
-                {/* 13. Support & Helpdesk */}
+                {/* 12. Support & Helpdesk */}
                 <NavLink to="/support" end style={navItemStyle} title="Support & Helpdesk">
                   <Headset size={18} style={{ flexShrink: 0 }} color="#0284C7" />
-                  {!sidebarCollapsed && <span>13. Support</span>}
+                  {!sidebarCollapsed && <span>12. Support</span>}
                 </NavLink>
               </>
             ) : currentRole?.module && currentRole.module !== "admin" && typeof isModuleEnabled === "function" && isModuleEnabled(currentRole.module) === false ? (

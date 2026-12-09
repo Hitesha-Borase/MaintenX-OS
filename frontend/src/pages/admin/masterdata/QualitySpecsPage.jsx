@@ -253,14 +253,14 @@ export function QualitySpecsPage() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
-            padding: "8px 16px",
+            gap: "6px",
+            padding: "6px 12px",
             borderRadius: "8px",
-            border: "none",
-            backgroundColor: activeTab === "specs" ? "#8C5B23" : "transparent",
-            color: activeTab === "specs" ? "#FFFFFF" : "var(--text-secondary)",
+            border: activeTab === "specs" ? "1px solid #C89547" : "1px solid transparent",
+            backgroundColor: activeTab === "specs" ? "#F5EDE0" : "transparent",
+            color: activeTab === "specs" ? "#8C5B23" : "var(--text-secondary)",
             fontWeight: 700,
-            fontSize: "13px",
+            fontSize: "12px",
             cursor: "pointer",
             transition: "all 0.15s ease"
           }}
