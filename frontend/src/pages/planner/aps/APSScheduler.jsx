@@ -217,9 +217,6 @@ export function APSScheduler() {
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
             APS Finite-Capacity Scheduling Board
           </h1>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Visual timeline Gantt scheduling, machine line tracks, shift pacing, changeover optimization, and conflict mitigation.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
