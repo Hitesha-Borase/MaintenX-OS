@@ -10,7 +10,6 @@ import {
   Send,
   Smartphone,
   ChevronRight,
-  RefreshCw,
   Plus,
   CheckCircle2,
   AlertTriangle,
@@ -418,16 +417,6 @@ export function WarehouseDashboard() {
             Warehouse Operations Hub
           </h1>
         </div>
-
-        <Button
-          variant="outline"
-          icon={RefreshCw}
-          loading={loading}
-          onClick={() => loadStats(true)}
-          style={{ fontSize: "13px" }}
-        >
-          Refresh Live KPIs
-        </Button>
       </div>
 
       {/* 2. KPI Stats (PRESERVED) */}

@@ -249,11 +249,7 @@ export function WarehousesList() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Warehouse Physical Hierarchy & Locations
             </h1>
-            <Badge variant="emerald">Warehouse → Zone → Rack → Location</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Real-time rack-level capacity, volumetric occupancy, stored material lots, and aisle zoning.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -286,7 +282,6 @@ export function WarehousesList() {
           title="Active Warehouses"
           value={activeWhCount > 0 ? `${activeWhCount} Facilities` : "0 Facilities"}
           unit={activeWhCount > 0 ? "Operational" : "No Warehouses"}
-          trend={{ value: activeWhCount > 0 ? "100% Operational" : "Awaiting Setup", isPositive: activeWhCount > 0, text: "" }}
           icon={Building2}
           colorVariant="blue"
         />
@@ -294,7 +289,6 @@ export function WarehousesList() {
           title="Global Rack Occupancy"
           value={totalCap > 0 ? `${Math.round((totalOcc / totalCap) * 100)}%` : "0%"}
           unit="Pallet Capacity"
-          trend={{ value: `${totalOcc} / ${totalCap} Pallets`, isPositive: true, text: "" }}
           icon={Layers}
           colorVariant="amber"
         />
@@ -302,7 +296,6 @@ export function WarehousesList() {
           title="Cold Zone Temp SLA"
           value={locations.length > 0 ? "3.6°C" : "N/A"}
           unit={locations.length > 0 ? "Stable" : "Inactive"}
-          trend={{ value: locations.length > 0 ? "Within 2.0-4.0°C target" : "No active bins", isPositive: locations.length > 0, text: "" }}
           icon={Thermometer}
           colorVariant="cyan"
         />
@@ -310,7 +303,6 @@ export function WarehousesList() {
           title="Available Empty Bins"
           value={emptyBinsCount.toString()}
           unit="Ready for Inbound"
-          trend={{ value: "Clean & pre-audited", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />

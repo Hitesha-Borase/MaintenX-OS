@@ -436,11 +436,7 @@ export function ShipmentOrders() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               Outbound Shipping & Logistics Manifest
             </h1>
-            <Badge variant="emerald">GS1-128 & BOL VERIFIED</Badge>
           </div>
-          <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Manage outbound commercial carrier dispatches, customer orders, trailer seal tracking, and freight delivery SLAs.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -471,7 +467,6 @@ export function ShipmentOrders() {
           title="Active Shipments Today"
           value={shipments.length.toString()}
           unit="Orders"
-          trend={{ value: shipments.length > 0 ? "100% on schedule" : "No active orders", isPositive: true, text: "" }}
           icon={Truck}
           colorVariant="blue"
         />
@@ -479,7 +474,6 @@ export function ShipmentOrders() {
           title="Total Outbound Pallets"
           value={`${totalPallets} Pallets`}
           unit="In Fleet"
-          trend={{ value: "Commercial retail orders", isPositive: true, text: "" }}
           icon={Package}
           colorVariant="amber"
         />
@@ -487,7 +481,6 @@ export function ShipmentOrders() {
           title="Carrier OTIF Punctuality"
           value={otifRate}
           unit="SLA Delivered"
-          trend={{ value: "+0.8% this week", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -495,7 +488,6 @@ export function ShipmentOrders() {
           title="Dispatched Trailers"
           value={dispatchedCount.toString()}
           unit="Sealed & Shipped"
-          trend={{ value: "Electronic BoL cleared", isPositive: true, text: "" }}
           icon={Send}
           colorVariant="cyan"
         />

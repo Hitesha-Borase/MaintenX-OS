@@ -291,30 +291,30 @@ export function Investigations() {
         }}
       >
         <StatCard
-          title="Active Investigations"
+          title="Open Issues"
           value={(summaryData?.activeCount !== undefined ? summaryData.activeCount : openRcaCount).toString()}
-          unit="In Flight"
+          unit="In Progress"
           icon={SearchCode}
           colorVariant="rose"
         />
         <StatCard
-          title="Root Causes Validated"
+          title="Causes Confirmed"
           value={(summaryData?.validatedCount !== undefined ? summaryData.validatedCount : investigations.filter((i) => i.status.includes("Validated")).length).toString()}
-          unit="Confirmed"
+          unit="Verified"
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
-          title="Methodology"
+          title="Analysis Method"
           value={summaryData?.methodology || "5-Why + 8D"}
-          unit="Framework"
+          unit="Standard"
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
-          title="Mean Time To Contain"
+          title="Avg. Response Time"
           value={summaryData?.meanTimeToContain || "0 hrs"}
-          unit="D3 Speed"
+          unit="To Control"
           icon={Clock}
           colorVariant="emerald"
         />

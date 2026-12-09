@@ -332,9 +332,6 @@ export function CustomerOrders() {
               {openOrders} OPEN DEMAND ORDERS
             </span>
           </div>
-          <p style={{ margin: "4px 0 0 0", fontSize: "14px", color: "var(--text-secondary)" }}>
-            Capture, allocate, and manage firm customer sales orders and EDI requisitions.
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

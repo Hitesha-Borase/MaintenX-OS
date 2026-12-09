@@ -422,17 +422,6 @@ export function PickLists() {
 
       {/* Active Lot Allocations Ledger */}
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <h2 style={{ fontSize: "18px", fontWeight: 700, color: "var(--text-primary, #1e293b)", margin: 0 }}>
-              Active Finished Goods Lot Allocations & Reservations ({activeAllocations.length})
-            </h2>
-            <span style={{ fontSize: "12px", color: "var(--text-secondary, #64748b)" }}>
-              Real-time audit ledger of committed outbound lot reservations backed by PostgreSQL
-            </span>
-          </div>
-        </div>
-
         {activeAllocations.length === 0 ? (
           <Card style={{ padding: "24px", textAlign: "center", color: "#64748b" }}>
             No active lot allocations recorded yet. Allocate Finished Goods lots above to generate reservations.

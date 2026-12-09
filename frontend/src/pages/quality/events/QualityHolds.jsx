@@ -157,9 +157,6 @@ export function QualityHolds() {
               Quality Quarantine Holds
             </h1>
           </div>
-          <p style={{ margin: "4px 0 0 46px", fontSize: "13px", color: "#6B5B4E" }}>
-            Immediate containment, digital lockouts, and disposition authorizations for out-of-spec lots
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -187,9 +184,6 @@ export function QualityHolds() {
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {totalHolds}
           </div>
-          <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Total lots quarantined
-          </div>
         </Card>
 
         <Card style={{ padding: "18px 20px", borderRadius: "14px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF" }}>
@@ -201,9 +195,6 @@ export function QualityHolds() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {activeHolds}
-          </div>
-          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Locked from release & warehouse
           </div>
         </Card>
 
@@ -231,9 +222,6 @@ export function QualityHolds() {
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
             {criticalHolds}
-          </div>
-          <div style={{ fontSize: "12px", color: "#6B5B4E", marginTop: "4px" }}>
-            Requires CAPA review
           </div>
         </Card>
       </div>

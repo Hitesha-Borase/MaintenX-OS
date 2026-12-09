@@ -259,9 +259,6 @@ export function DemandHistory() {
             </h1>
             <Badge variant="bronze">ACTUALS VS PLAN</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Review historical sales consumption, model MAPE accuracy, and delivery variance.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
