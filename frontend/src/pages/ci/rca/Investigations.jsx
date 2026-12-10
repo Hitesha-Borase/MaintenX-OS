@@ -261,7 +261,7 @@ export function Investigations() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              RCA 2.0 — Investigations Hub
+              Root Cause Investigations
             </h1>
             <Badge variant="cyan">{investigations.length} ACTIVE INVESTIGATIONS</Badge>
           </div>
@@ -295,7 +295,7 @@ export function Investigations() {
         }}
       >
         <StatCard
-          title="Open Issues"
+          title="Open Cases"
           value={(summaryData?.activeCount !== undefined ? summaryData.activeCount : openRcaCount).toString()}
           unit="In Progress"
           icon={SearchCode}
@@ -303,23 +303,23 @@ export function Investigations() {
           onClick={() => { setSeverityFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Causes Confirmed"
+          title="Causes Found"
           value={(summaryData?.validatedCount !== undefined ? summaryData.validatedCount : investigations.filter((i) => i.status.includes("Validated")).length).toString()}
-          unit="Verified"
+          unit="Confirmed"
           icon={CheckCircle2}
           colorVariant="emerald"
           onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Analysis Method"
+          title="Method Used"
           value={summaryData?.methodology || "5-Why + 8D"}
           unit="Standard"
           icon={Layers}
           colorVariant="cyan"
-          onClick={() => navigate("/ci/rca/occurrence")}
+          onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Avg. Response Time"
+          title="Avg Time to Act"
           value={summaryData?.meanTimeToContain || "0 hrs"}
           unit="To Control"
           icon={Clock}

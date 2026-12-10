@@ -353,20 +353,6 @@ export function ForecastOverrides() {
         }}
       >
         <StatCard
-          title="TOTAL FORECAST RECORDS"
-          value={forecastsList.length.toString()}
-          unit="Period Horizons"
-          icon={TrendingUp}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="PENDING APPROVAL"
-          value={pendingCount.toString()}
-          unit="Override Requests"
-          icon={AlertTriangle}
-          colorVariant="amber"
-        />
-        <StatCard
           title="APPROVED FORECASTS"
           value={approvedCount.toString()}
           unit="Committed to MRP"

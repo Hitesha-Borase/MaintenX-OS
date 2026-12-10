@@ -266,31 +266,23 @@ export function CIDashboard() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Top Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
-        <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              CI / Engineering Dashboard
-            </h1>
-            <Badge variant="cyan">CONTINUOUS IMPROVEMENT & RELIABILITY</Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Processing Yield & Mass-Balance Loss, Packaging Defect Scrap, RCA 2.0 and MTBF/MTTR Reliability
-          </div>
-        </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", width: "100%" }}>
+        <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
+          CI / Engineering Dashboard
+        </h1>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" icon={Download} onClick={handleExportReport} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Export Executive Report
+            Export Report
           </Button>
           <Button variant="secondary" icon={Briefcase} onClick={() => navigate("/ci/capa/corrective")} style={{ fontSize: "12px", padding: "7px 12px" }}>
             CAPA Actions
           </Button>
           <Button variant="secondary" icon={Plus} onClick={() => setIsCreateLossOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Log Loss Incident
+            Log Loss
           </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsCreateRcaOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Log RCA Incident
+            Log Root Cause
           </Button>
         </div>
       </div>

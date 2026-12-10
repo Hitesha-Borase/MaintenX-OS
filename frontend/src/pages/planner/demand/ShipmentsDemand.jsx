@@ -167,7 +167,7 @@ export function ShipmentsDemand() {
       };
       await planningService.createShipment(payload);
       await fetchShipments();
-      addToast(`Outbound freight trailer booked for ${payload.destination} and saved in DB!`, "success");
+      addToast(`Shipment booked for ${payload.destination}!`, "success");
       setIsModalOpen(false);
       setNewShipment({
         destination: "",
@@ -276,7 +276,7 @@ export function ShipmentsDemand() {
         }}
       >
         <StatCard
-          title="Scheduled Shipments"
+          title="Total Shipments"
           value={shipments.length.toString()}
           unit="Total Shipments"
           icon={Truck}
@@ -297,7 +297,7 @@ export function ShipmentsDemand() {
           colorVariant="amber"
         />
         <StatCard
-          title="Loading Bay Usage"
+          title="Loading Bays Used"
           value={shipments.length === 0 ? "0%" : `${Math.round((activeDoorsCount / 4) * 100)}%`}
           unit={`${activeDoorsCount} of 4 Bays Active`}
           icon={Clock}
@@ -452,7 +452,7 @@ export function ShipmentsDemand() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Truck size={18} color="#8B6914" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Book Outbound Freight Trailer
+                  New Outbound Shipment
                 </h2>
               </div>
               <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -462,7 +462,7 @@ export function ShipmentsDemand() {
 
             <form onSubmit={handleCreateShipment} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Destination Hub / Distribution Center *</label>
+                <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Destination / Customer *</label>
                 <input
                   type="text"
                   required
@@ -540,7 +540,7 @@ export function ShipmentsDemand() {
                     boxShadow: "0 2px 6px rgba(200, 149, 71, 0.3)"
                   }}
                 >
-                  {isSubmitting ? "Booking..." : "Confirm Freight Booking"}
+                  {isSubmitting ? "Saving..." : "Create Shipment"}
                 </button>
               </div>
             </form>

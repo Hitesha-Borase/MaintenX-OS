@@ -317,8 +317,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Raw Materials", path: "/warehouse/inventory/raw", icon: "Package" },
         { label: "Packaging Materials", path: "/warehouse/inventory/packaging", icon: "Layers" },
         { label: "Finished Goods", path: "/warehouse/inventory/finished-goods", icon: "ShoppingBag" },
-        { label: "Lots", path: "/warehouse/inventory/lots", icon: "Layers" },
-        { label: "Inventory Status", path: "/warehouse/inventory/status", icon: "ShieldAlert" }
+        { label: "Lots", path: "/warehouse/inventory/lots", icon: "Layers" }
       ]
     },
     {
@@ -445,47 +444,37 @@ export const NAVIGATION_CONFIG = {
   ci_engineer: [
     { label: "Dashboard", path: "/ci/dashboard", icon: "LayoutDashboard" },
     {
-      group: "RCA 2.0",
+      group: "Root Cause (RCA)",
       items: [
         { label: "Investigations", path: "/ci/rca/investigations", icon: "SearchCode" },
-        { label: "Evidence", path: "/ci/rca/evidence", icon: "FileText" },
-        { label: "Hypothesis & Tests", path: "/ci/rca/hypothesis", icon: "Zap" },
-        { label: "Occurrence Cause", path: "/ci/rca/occurrence", icon: "AlertTriangle" },
-        { label: "Escape Cause", path: "/ci/rca/escape", icon: "AlertOctagon" }
+        { label: "Evidence & Files", path: "/ci/rca/evidence", icon: "FileText" }
       ]
     },
     {
-      group: "CAPA",
+      group: "Action Plans",
       items: [
-        { label: "Corrective Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
-        { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" },
-        { label: "Owners & Due Dates", path: "/ci/capa/owners", icon: "Users" },
-        { label: "Effectiveness Verification", path: "/ci/capa/verification", icon: "FileCheck" }
+        { label: "Fix Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
+        { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" }
       ]
     },
     {
-      group: "Loss Analysis",
+      group: "Loss Tracking",
       items: [
-        { label: "Production Loss", path: "/ci/loss/production", icon: "Factory" },
         { label: "Downtime Loss", path: "/ci/loss/downtime", icon: "Clock" },
-        { label: "Quality Loss", path: "/ci/loss/quality", icon: "ShieldAlert" },
         { label: "Yield Loss", path: "/ci/loss/yield", icon: "LineChart" },
-        { label: "Scrap / Rework Loss", path: "/ci/loss/scrap", icon: "Trash2" }
+        { label: "Scrap & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
       ]
     },
     {
-      group: "CI Projects",
+      group: "Improvement Projects",
       items: [
-        { label: "Projects", path: "/ci/projects/list", icon: "Briefcase" },
-        { label: "Project Actions", path: "/ci/projects/actions", icon: "CheckSquare" },
-        { label: "Savings", path: "/ci/projects/savings", icon: "DollarSign" },
-        { label: "Benefits Verification", path: "/ci/projects/benefits", icon: "FileCheck" }
+        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" },
+        { label: "Cost Savings", path: "/ci/projects/savings", icon: "DollarSign" }
       ]
     },
-    { label: "Standards", path: "/ci/standards", icon: "FileText" },
-    { label: "Verified Solutions", path: "/ci/verified-solutions", icon: "FileCheck" },
-    { label: "Engineering", path: "/ci/engineering", icon: "Settings" },
-    { label: "Reliability Insights", path: "/ci/reliability", icon: "Activity" },
+    { label: "SOPs & Standards", path: "/ci/standards", icon: "FileText" },
+    { label: "Proven Fixes", path: "/ci/verified-solutions", icon: "FileCheck" },
+    { label: "Machine Reliability", path: "/ci/reliability", icon: "Activity" },
     { label: "Reports", path: "/ci/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
     { label: "Profile", path: "/ci/profile", icon: "User" }

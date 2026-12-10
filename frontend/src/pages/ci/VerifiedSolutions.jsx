@@ -31,6 +31,7 @@ export function VerifiedSolutions() {
   const { addToast } = useApp();
   const {
     verifiedSolutions = [],
+    refreshSolutions,
     createVerifiedSolution,
     deleteVerifiedSolution,
     investigations = [],
@@ -39,8 +40,8 @@ export function VerifiedSolutions() {
   } = useCI();
 
   useEffect(() => {
-    ciService.getSolutions().catch((err) => console.warn("Verified solutions load:", err.message));
-  }, []);
+    refreshSolutions?.();
+  }, [refreshSolutions]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -118,7 +119,7 @@ export function VerifiedSolutions() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Verified Troubleshooting Solutions
+              Proven Fixes
             </h1>
             <Badge variant="cyan">{verifiedSolutions.length} STANDARDIZED REMEDIES</Badge>
           </div>

@@ -22,12 +22,10 @@ export async function masterDataRoutes(fastify: FastifyInstance) {
       if (method === "POST") requiredPerm = ["bom___recipe.create", "bom_recipe.create"];
       else if (method === "PUT" || method === "PATCH") requiredPerm = ["bom___recipe.edit", "bom_recipe.edit"];
       else if (method === "DELETE") requiredPerm = ["bom___recipe.delete", "bom_recipe.delete"];
-      else if (method === "GET") requiredPerm = ["bom___recipe.view", "bom_recipe.view"];
     } else if (url.includes("/skus")) {
       if (method === "POST") requiredPerm = "sku_master.create";
       else if (method === "PUT" || method === "PATCH") requiredPerm = "sku_master.edit";
       else if (method === "DELETE") requiredPerm = "sku_master.delete";
-      else if (method === "GET") requiredPerm = "sku_master.view";
     } else if (url.includes("/work-centers") || url.includes("/lines")) {
       if (method === "POST") requiredPerm = "work_centers___lines.create";
       else if (method === "PUT" || method === "PATCH") requiredPerm = "work_centers___lines.edit";

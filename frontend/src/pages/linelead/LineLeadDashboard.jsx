@@ -201,116 +201,27 @@ export function LineLeadDashboard() {
             </h1>
             <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            End-to-end operational execution for Processing (Weighing, Recipe, CCPs) & Packaging (Runs, Clearance, Seal Checks, WIP Draw).
-          </p>
         </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button variant="ghost" icon={RefreshCw} onClick={fetchDashboardMetrics} style={{ fontSize: "12px", padding: "6px 12px" }}>
-            Refresh DB
-          </Button>
-          <Button variant="warning" icon={Zap} onClick={() => setIsSpeedModalOpen(true)}>
-            Propose Line Speed-Up
-          </Button>
-        </div>
-      </div>
-
-      {/* Stage Control Tabs Bar */}
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          background: "var(--bg-card)",
-          padding: "6px",
-          borderRadius: "8px",
-          border: "1px solid var(--border-color)",
-          flexWrap: "wrap"
-        }}
-      >
-        <button
-          onClick={() => setActiveStageTab("ALL")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "ALL" ? "var(--primary)" : "transparent",
-            color: activeStageTab === "ALL" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <Activity size={15} /> 🌐 Unified Command Center
-        </button>
-
-        <button
-          onClick={() => setActiveStageTab("PROCESSING")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "PROCESSING" ? "#0EA5E9" : "transparent",
-            color: activeStageTab === "PROCESSING" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <FlaskConical size={15} /> ⚡ Processing Hall Execution (Mixing / Cooking / CCPs)
-        </button>
-
-        <button
-          onClick={() => setActiveStageTab("PACKAGING")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "PACKAGING" ? "#10B981" : "transparent",
-            color: activeStageTab === "PACKAGING" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <Package size={15} /> 📦 Packaging Lines (Runs / Clearance / Seals / WIP Draw)
-        </button>
       </div>
 
       {/* Top KPI Scorecards */}
-      <div className="grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
         <StatCard
-          title="Current H/B Attainment"
+          title="Shift Output"
           value={`${actual.toLocaleString()} / ${target.toLocaleString()}`}
-          description={`Projected EOD: ${Math.round(actual + pace * 60 * 3.5).toLocaleString()} Units`}
+          description="Done vs Target"
           icon={TrendingUp}
           color="#38BDF8"
         />
         <StatCard
-          title="Line Pace (BPM)"
+          title="Current Line Speed"
           value={`${pace} BPM`}
-          description={`Target Pace: ${targetPace} BPM`}
+          description={`Target: ${targetPace} BPM`}
           icon={Gauge}
           color={pace < targetPace ? "#F59E0B" : "#10B981"}
         />
         <StatCard
-          title="Required Recovery Pace"
-          value={`${recoveryPaceBPM} BPM`}
-          description="Needed to hit shift target"
-          icon={TrendingUp}
-          color="#A855F7"
-        />
-        <StatCard
-          title="EOD Projection"
+          title="Shift Status"
           value={actual + pace * 60 * remainingHours >= target ? "On Target" : "Behind Schedule"}
           description="Based on current speed"
           icon={Factory}

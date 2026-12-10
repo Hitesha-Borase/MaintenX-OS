@@ -229,36 +229,6 @@ export function PlannerDashboard() {
             colorVariant="emerald"
           />
         </div>
-
-        <div onClick={() => navigate("/planner/aps/scheduler")} style={{ cursor: "pointer" }}>
-          <StatCard
-            title="PRODUCTION SCHEDULE"
-            value={schedulesCount.toString()}
-            unit="Scheduled Batches"
-            icon={Clock}
-            colorVariant="cyan"
-          />
-        </div>
-
-        <div onClick={() => navigate("/planner/material-reservation")} style={{ cursor: "pointer" }}>
-          <StatCard
-            title="RESERVED MATERIALS"
-            value={materialAllocationsCount.toString()}
-            unit={`${unreservedMaterialsCount} Partial Holds`}
-            icon={Boxes}
-            colorVariant="amber"
-          />
-        </div>
-
-        <div onClick={() => navigate("/planner/aps/validation")} style={{ cursor: "pointer" }}>
-          <StatCard
-            title="SCHEDULE READINESS"
-            value={validationStatus}
-            unit={validationScore}
-            icon={CheckCircle2}
-            colorVariant={validationStatus === "VALIDATED" ? "emerald" : "rose"}
-          />
-        </div>
       </div>
 
       {/* Interactive Planning Exceptions & Alerts */}

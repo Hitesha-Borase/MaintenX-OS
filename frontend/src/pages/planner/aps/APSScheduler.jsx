@@ -284,7 +284,7 @@ export function APSScheduler() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -296,30 +296,23 @@ export function APSScheduler() {
         <StatCard
           title="Scheduled Orders"
           value={totalScheduled.toString()}
-          unit="Active Runs"
+          unit="Planned Runs"
           icon={CalendarRange}
           colorVariant="cyan"
         />
         <StatCard
-          title="Total Scheduled Time"
+          title="Booked Line Hours"
           value={`${totalHours} hrs`}
-          unit="Production + Setup"
+          unit="Run + Setup Time"
           icon={Clock}
           colorVariant="emerald"
         />
         <StatCard
-          title="Changeover Downtime"
+          title="Switchover Time"
           value={`${changeoverHours} hrs`}
-          unit="CIP & Format Swaps"
+          unit="Cleaning & Setup"
           icon={AlertTriangle}
           colorVariant="amber"
-        />
-        <StatCard
-          title="Scheduled Output"
-          value={totalUnits.toLocaleString()}
-          unit="Master Units"
-          icon={Layers}
-          colorVariant="emerald"
         />
       </div>
 

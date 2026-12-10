@@ -399,25 +399,11 @@ export function CustomerOrders() {
           colorVariant="cyan"
         />
         <StatCard
-          title="OPEN DEMAND"
-          value={openOrders.toString()}
-          unit="Awaiting Allocation"
-          icon={ShoppingBag}
-          colorVariant="amber"
-        />
-        <StatCard
           title="TOTAL DEMAND VOLUME"
           value={totalUnits.toLocaleString()}
           unit="Master Units"
           icon={TrendingUp}
           colorVariant="emerald"
-        />
-        <StatCard
-          title="HIGH PRIORITY DEMANDS"
-          value={urgentOrders.toString()}
-          unit="Urgent / High"
-          icon={AlertCircle}
-          colorVariant="rose"
         />
       </div>
 
