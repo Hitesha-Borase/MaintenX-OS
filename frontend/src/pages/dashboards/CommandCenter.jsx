@@ -836,17 +836,6 @@ export function CommandCenter() {
           onClick={() => navigate("/production/orders")}
         />
 
-        {/* 4. QUALITY */}
-        <StatCard
-          title="Quality Pass Rate"
-          value={pillarsData.qualityYield.value}
-          unit={pillarsData.qualityYield.unit}
-          trend={{ value: pillarsData.qualityYield.trend, isPositive: true, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
-          onClick={() => navigate("/quality/status")}
-        />
-
         {/* 6. MAINTENANCE */}
         <StatCard
           title="Machine Reliability & Repairs"
