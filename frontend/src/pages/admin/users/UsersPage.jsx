@@ -211,11 +211,22 @@ export function UsersPage() {
       addToast("Please fill in all required fields.", "warning");
       return;
     }
+    if (formData.name.trim().length < 2) {
+      setAddModalError("Name must be at least 2 characters.");
+      return;
+    }
+    if (formData.password && formData.password.trim() && formData.password.trim().length < 6) {
+      setAddModalError("Password must be at least 6 characters (or leave blank for default Password@123).");
+      return;
+    }
 
     try {
       setIsSubmitting(true);
       setAddModalError("");
-      const selectedPlant = plants.find((p) => p.id === formData.plantId);
+      const resolvedPlantId = formData.plantId && plants.some((p) => p.id === formData.plantId)
+        ? formData.plantId
+        : (plants[0]?.id || "PLT-01");
+      const selectedPlant = plants.find((p) => p.id === resolvedPlantId);
       const plantName = selectedPlant ? selectedPlant.name.split(" - ")[0] : (plants[0]?.name?.split(" - ")[0] || "");
       const deptToSubmit = formData.department || defaultDeptName;
 
@@ -224,11 +235,11 @@ export function UsersPage() {
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password && formData.password.trim() ? formData.password.trim() : "Password@123",
-          role: formData.role,
+          role: formData.role || availableRoles[0]?.name || "Plant Manager",
           department: deptToSubmit,
           plant: plantName,
-          plantId: formData.plantId || (plants[0]?.id || "PLT-01"),
-          status: "Active"
+          plantId: resolvedPlantId,
+          status: formData.status || "Active"
         });
       }
 
@@ -609,11 +620,15 @@ export function UsersPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     <option value="">-- Select Department --</option>
-                    {departments.map((d) => (
-                      <option key={d.id || d.code || d.name} value={d.name}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {allDepartments.map((d) => {
+                      const dName = typeof d === "string" ? d : (d.name || d.code || "");
+                      const dKey = typeof d === "string" ? d : (d.id || d.code || d.name);
+                      return (
+                        <option key={dKey} value={dName}>
+                          {dName}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -926,11 +941,15 @@ export function UsersPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     <option value="">-- Select Department --</option>
-                    {departments.map((d) => (
-                      <option key={d.id || d.code || d.name} value={d.name}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {allDepartments.map((d) => {
+                      const dName = typeof d === "string" ? d : (d.name || d.code || "");
+                      const dKey = typeof d === "string" ? d : (d.id || d.code || d.name);
+                      return (
+                        <option key={dKey} value={dName}>
+                          {dName}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 

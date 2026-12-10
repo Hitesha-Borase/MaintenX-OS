@@ -243,7 +243,7 @@ export function ProductChecks() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Product Quality Checks
+            Product Quality & Lab Tests
           </h1>
           <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
             Verification of core temperature, water activity, vacuum seal integrity, and product quality limits.

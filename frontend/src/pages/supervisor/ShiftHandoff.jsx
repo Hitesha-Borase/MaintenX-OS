@@ -89,9 +89,6 @@ export function ShiftHandoff() {
         <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
           Supervisor Shift Handoff
         </h1>
-        <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-          Digital Shift Transfer: Record Processing Vessel status & Packaging Line metrics
-        </p>
       </div>
 
       <form onSubmit={handleOpenSignModal} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>

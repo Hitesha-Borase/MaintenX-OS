@@ -155,7 +155,7 @@ export function ProcessChecks() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            In-Process Quality Checks & Agitator Telemetry
+            In-Process Quality Checks
           </h1>
         </div>
 

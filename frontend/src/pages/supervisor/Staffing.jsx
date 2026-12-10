@@ -298,18 +298,10 @@ export function Staffing() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Shift Management & Rostering
             </h1>
-            <Badge variant="emerald">{shifts.filter((s) => s.shiftStatus === "In Progress").length} Active Shift</Badge>
-            <Badge variant="cyan">{shifts.length} Total Registered Shifts</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Shift rosters, line supervision, operator station assignments, and shift closing workflows.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-          <Button variant="secondary" icon={Download} onClick={handleExportCSV}>
-            Export Shifts
-          </Button>
           <Button variant="primary" icon={Plus} onClick={() => setIsCreateShiftModalOpen(true)}>
             + Create Shift
           </Button>
@@ -322,13 +314,6 @@ export function Staffing() {
           title="Active Shifts"
           value={shifts.filter((s) => s.shiftStatus === "In Progress").length}
           unit="Current Shift"
-          trend={{
-            value: shifts.some((s) => s.shiftStatus === "In Progress")
-              ? "Active floor shifts running"
-              : "No shifts currently running",
-            isPositive: shifts.some((s) => s.shiftStatus === "In Progress"),
-            text: ""
-          }}
           icon={CalendarRange}
           colorVariant="emerald"
         />
@@ -336,13 +321,6 @@ export function Staffing() {
           title="Scheduled Shifts"
           value={shifts.filter((s) => s.shiftStatus === "Scheduled").length}
           unit="Upcoming"
-          trend={{
-            value: shifts.some((s) => s.shiftStatus === "Scheduled")
-              ? "Upcoming shifts staged"
-              : "No upcoming shifts scheduled",
-            isPositive: shifts.some((s) => s.shiftStatus === "Scheduled"),
-            text: ""
-          }}
           icon={Clock}
           colorVariant="cyan"
         />
@@ -350,15 +328,6 @@ export function Staffing() {
           title="Total Staffed Headcount"
           value={shifts.reduce((acc, s) => acc + (s.actualHeadcount || 0), 0)}
           unit="Allocated Operators"
-          trend={{
-            value: (() => {
-              const planned = shifts.reduce((acc, s) => acc + (s.plannedHeadcount || 0), 0);
-              const actual = shifts.reduce((acc, s) => acc + (s.actualHeadcount || 0), 0);
-              return planned > 0 ? `${Math.round((actual / planned) * 100)}% roster coverage` : "0% roster coverage";
-            })(),
-            isPositive: shifts.some((s) => (s.actualHeadcount || 0) > 0),
-            text: ""
-          }}
           icon={Users}
           colorVariant="indigo"
         />
@@ -368,13 +337,6 @@ export function Staffing() {
             ? `${Math.round((shifts.filter((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed").length / shifts.length) * 100)}%`
             : "0%"}
           unit="PIN Signed"
-          trend={{
-            value: shifts.some((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed")
-              ? `${shifts.filter((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed").length} closed shifts signed`
-              : "No shifts closed yet",
-            isPositive: shifts.some((s) => s.shiftStatus === "Closed" || s.shiftStatus === "Completed"),
-            text: ""
-          }}
           icon={CheckCircle}
           colorVariant="emerald"
         />

@@ -116,49 +116,34 @@ export function SupervisorDashboard() {
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
             Operations Supervisor Command Center
           </h1>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-            Unified Floor View: Processing Hall (Vessels & Tanks) ➔ Packaging Lines (Bottling & Canning)
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="ghost" size="sm" icon={RefreshCw} onClick={fetchTelemetry}>
-            Refresh Telemetry
-          </Button>
-          <Button variant="success" icon={Play} onClick={() => setIsShiftModalOpen(true)}>
-            Authorize Shift Start
-          </Button>
-          <Button variant="danger" icon={AlertTriangle} onClick={() => navigate("/supervisor/exceptions")}>
-            Quick Escalate P1
-          </Button>
         </div>
       </div>
 
       {/* KPI Stats Grid */}
       <div className="grid-4">
         <StatCard
-          title="Active Floor Lines Running"
+          title="Running Lines"
           value={`${telemetry.activeLines} / ${telemetry.totalLines} Lines`}
           description={telemetry.activeLines > 0 ? `${telemetry.activeLines} Production Lines Active` : "No Lines Currently Running"}
           icon={Factory}
           color="#38BDF8"
         />
         <StatCard
-          title="Critical Alarms (P1)"
+          title="Urgent Alerts"
           value={`${telemetry.criticalAlarmsP1} Active P1s`}
           description={telemetry.criticalAlarmsP1 > 0 ? "Requires supervisor sign-off" : "All lines cleared"}
           icon={AlertTriangle}
           color={telemetry.criticalAlarmsP1 > 0 ? "#EF4444" : "#10B981"}
         />
         <StatCard
-          title="Stage Labor Allocation"
+          title="Shift Staff"
           value={`${telemetry.laborStageAllocation?.processingCrewCount ?? 0} Proc / ${telemetry.laborStageAllocation?.packagingCrewCount ?? 0} Pkg`}
           description={`Total Shift Crew: ${telemetry.laborStageAllocation?.totalCrewCount ?? 0} Staff Members`}
           icon={Users}
           color="#8B5CF6"
         />
         <StatCard
-          title="Active Holds & Approvals"
+          title="Holds & Approvals"
           value={`${telemetry.activeHolds} Holds / ${telemetry.pendingApprovals} Appr`}
           description={telemetry.pendingApprovals > 0 ? "PM check sign-offs & rework releases" : "All CCP checks cleared"}
           icon={FileCheck}
@@ -239,10 +224,10 @@ export function SupervisorDashboard() {
                   <div key={batch.id} style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", fontSize: "12px", padding: "8px", borderRadius: "6px", backgroundColor: "#FFFFFF", border: "1px solid #CBD5E1" }}>
                     {/* Processing Source */}
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: "220px" }}>
-                      <Badge variant="purple">⚡ {batch.tankNumber || "T-01"}</Badge>
+                      <Badge variant="purple">⚡ {batch.tankNumber || "—"}</Badge>
                       <div>
                         <span style={{ fontWeight: 800, color: "#0F172A" }}>{batch.batchNumber}</span>
-                        <div style={{ fontSize: "11px", color: "#64748B" }}>{batch.skuName || "Citrus Syrup Formulation"} ({batch.targetVolume} {batch.uom || "L"})</div>
+                        <div style={{ fontSize: "11px", color: "#64748B" }}>{batch.skuName || "—"} ({batch.targetVolume ?? 0} {batch.uom || ""})</div>
                       </div>
                     </div>
 
@@ -255,7 +240,7 @@ export function SupervisorDashboard() {
                           <div key={po.orderId || pIdx} style={{ display: "flex", alignItems: "center", gap: "6px", padding: "4px 8px", backgroundColor: "#F0F9FF", border: "1px solid #BAE6FD", borderRadius: "4px" }}>
                             <Box size={12} color="#0284C7" />
                             <span style={{ fontWeight: 700, color: "#0369A1" }}>{po.orderNumber}</span>
-                            <Badge variant="blue" style={{ fontSize: "10px" }}>{po.status || "RUNNING"}</Badge>
+                            <Badge variant="blue" style={{ fontSize: "10px" }}>{po.status || "—"}</Badge>
                           </div>
                         ))
                       ) : (
@@ -266,7 +251,7 @@ export function SupervisorDashboard() {
                       )}
                     </div>
 
-                    <Badge variant={getBatchStatusVariant(batch.status)}>{batch.status || "In Process"}</Badge>
+                    <Badge variant={getBatchStatusVariant(batch.status)}>{batch.status || "—"}</Badge>
                   </div>
                 );
               })}
@@ -296,14 +281,14 @@ export function SupervisorDashboard() {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                         <span style={{ fontWeight: 800, color: "#581C87", fontSize: "13px" }}>{b.batchNumber}</span>
-                        <Badge variant="purple">{b.tankNumber || "T-01"}</Badge>
+                        <Badge variant="purple">{b.tankNumber || "—"}</Badge>
                       </div>
                       <Badge variant={getBatchStatusVariant(b.status)}>{b.status}</Badge>
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "var(--text-secondary)" }}>
-                      <span>Recipe: {b.recipeVersion || "v1.0"}</span>
-                      <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{b.targetVolume ?? 0} {b.uom || "Liters"}</span>
+                      <span>Recipe: {b.recipeVersion || "—"}</span>
+                      <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>{b.targetVolume ?? 0} {b.uom || ""}</span>
                     </div>
 
                     {/* Progress Bar */}

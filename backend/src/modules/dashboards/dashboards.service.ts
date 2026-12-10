@@ -4819,9 +4819,25 @@ export class DashboardsService {
         console.warn("Processing batches query notice:", pbErr.message);
       }
 
-      // 2. Fetch Packaging Line Runs from PostgreSQL
+      // 2. Fetch Packaging Line Runs from PostgreSQL (connected to processingBatches)
+      const orderToBatchesMap = new Map<string, string[]>();
+      for (const batch of processingBatches) {
+        const linked = Array.isArray(batch.linkedPackagingOrders) ? batch.linkedPackagingOrders : [];
+        for (const po of linked) {
+          if (po?.orderId && batch.batchNumber) {
+            const existing = orderToBatchesMap.get(po.orderId) || [];
+            if (!existing.includes(batch.batchNumber)) {
+              existing.push(batch.batchNumber);
+            }
+            orderToBatchesMap.set(po.orderId, existing);
+          }
+        }
+      }
+
       const packagingRuns = dbOrders.map(ord => {
         const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
+        const linkedBatches = orderToBatchesMap.get(ord.id) || [];
+        const fallbackNoteBatch = ord.notes && ord.notes.includes("BAT-") ? ord.notes : null;
         return {
           id: ord.id,
           orderNumber: ord.orderNumber,
@@ -4833,7 +4849,7 @@ export class DashboardsService {
           producedQuantity: Number(ord.producedQuantity) || 0,
           scrapQuantity: Number(ord.scrapQuantity) || 0,
           speedBpm: ln?.nominalSpeedBpm || 0,
-          linkedBatchNumber: ord.notes && ord.notes.includes("BAT-") ? ord.notes : "—"
+          linkedBatchNumber: linkedBatches.length > 0 ? linkedBatches.join(", ") : (fallbackNoteBatch || "—")
         };
       });
 

@@ -133,17 +133,11 @@ export function DeptSchedule() {
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
             Department Run Schedule
           </h1>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "4px 0 0 0" }}>
-            Real-time production lines, assigned orders, and shift execution status.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={() => setIsCreateModalOpen(true)}>
             Schedule New Run
-          </Button>
-          <Button variant="secondary" icon={RefreshCw} onClick={handleResequence} disabled={resequencing}>
-            {resequencing ? "Requesting..." : "Request APS Re-sequence"}
           </Button>
         </div>
       </div>

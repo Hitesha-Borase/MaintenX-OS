@@ -153,12 +153,7 @@ export function SkillsTraining() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Skills & Qualification Matrix
             </h1>
-            <Badge variant="cyan">{skills.length} Certified Skills</Badge>
-            <Badge variant="emerald">100% Core Machine Coverage</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Machine qualification levels (Beginner, Intermediate, Advanced, Expert) and operational compliance records.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -174,34 +169,30 @@ export function SkillsTraining() {
       {/* KPI Tickers */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
         <StatCard
-          title="Expert Qualifications"
+          title="Expert Level"
           value={skills.filter((s) => s.skillLevel === "Expert").length}
           unit="Master Operators"
-          trend={{ value: "Eligible for shift trainer leads", isPositive: true, text: "" }}
           icon={Award}
           colorVariant="emerald"
         />
         <StatCard
-          title="Advanced Competencies"
+          title="Advanced Level"
           value={skills.filter((s) => s.skillLevel === "Advanced").length}
           unit="Independent Techs"
-          trend={{ value: "Autonomous line operation", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />
         <StatCard
-          title="Intermediate Operators"
+          title="Intermediate Level"
           value={skills.filter((s) => s.skillLevel === "Intermediate").length}
           unit="Certified"
-          trend={{ value: "Standard operating level", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="indigo"
         />
         <StatCard
-          title="Beginner / In-Training"
+          title="Beginner / Trainee"
           value={skills.filter((s) => s.skillLevel === "Beginner").length}
           unit="Trainees"
-          trend={{ value: "Supervised shift buddy model", isPositive: true, text: "" }}
           icon={Users}
           colorVariant="amber"
         />
