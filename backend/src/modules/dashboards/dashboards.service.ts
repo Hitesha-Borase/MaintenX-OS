@@ -196,17 +196,29 @@ export class DashboardsService {
       { check: "Variovac Sealer & Metal Detector E-Stop Test Passed", passed: true },
     ];
 
+    let hbActual = 0;
+    let hbTarget = 0;
+    let hbPaceBPM = 0;
+    try {
+      const hbRows = await db.select().from(pmHbLogs);
+      if (hbRows && hbRows.length > 0) {
+        hbActual = hbRows.reduce((s: number, r: any) => s + (Number(r.actualOutput) || 0), 0);
+        hbTarget = hbRows.reduce((s: number, r: any) => s + (Number(r.targetOutput) || 0), 0);
+        hbPaceBPM = Math.round(hbActual / (hbRows.length * 60));
+      }
+    } catch (_) {}
+
     return {
       kpi: {
         currentHB: {
-          actual: activePackagingRun ? Number(activePackagingRun.producedQuantity) || 8450 : 8450,
-          target: activePackagingRun ? Number(activePackagingRun.targetQuantity) || 10000 : 10000,
-          paceBPM: 580,
-          targetPaceBPM: 600,
+          actual: hbActual > 0 ? hbActual : (activePackagingRun ? Number(activePackagingRun.producedQuantity) || 0 : 0),
+          target: hbTarget > 0 ? hbTarget : (activePackagingRun ? Number(activePackagingRun.targetQuantity) || 0 : 0),
+          paceBPM: hbPaceBPM,
+          targetPaceBPM: hbTarget > 0 ? Math.round(hbTarget / 60) : 0,
           remainingHours: 3.5
         },
-        eodProjection: "On Target",
-        recoveryPaceBPM: 24,
+        eodProjection: hbActual >= hbTarget ? "On Target" : "Behind Schedule",
+        recoveryPaceBPM: hbTarget > hbActual ? Math.round((hbTarget - hbActual) / (3.5 * 60)) : 0,
       },
       processing: {
         activeBatch: activeBatch ? {

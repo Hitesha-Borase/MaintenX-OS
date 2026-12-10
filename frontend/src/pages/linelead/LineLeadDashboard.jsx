@@ -99,17 +99,17 @@ export function LineLeadDashboard() {
   const sealVerification = packaging.sealVerification || {};
   const wipConsumption = packaging.wipConsumption || {};
 
-  const target = dashboardData?.kpi?.currentHB?.target ?? activeRun?.targetQty ?? 24000;
-  const actual = dashboardData?.kpi?.currentHB?.actual ?? activeRun?.producedQty ?? 18950;
-  const pace = dashboardData?.kpi?.currentHB?.paceBPM ?? activeRun?.speedBpm ?? 580;
-  const targetPace = dashboardData?.kpi?.currentHB?.targetPaceBPM ?? 600;
-  const remainingHours = dashboardData?.kpi?.currentHB?.remainingHours ?? 3.5;
-  const recoveryPaceBPM = (dashboardData?.kpi?.recoveryPaceBPM) ?? (Math.round((target - actual) / (remainingHours * 60)) || 0);
+  const target = dashboardData?.kpi?.currentHB?.target ?? activeRun?.targetQty ?? 0;
+  const actual = dashboardData?.kpi?.currentHB?.actual ?? activeRun?.producedQty ?? 0;
+  const pace = dashboardData?.kpi?.currentHB?.paceBPM ?? activeRun?.speedBpm ?? 0;
+  const targetPace = dashboardData?.kpi?.currentHB?.targetPaceBPM ?? 0;
+  const remainingHours = dashboardData?.kpi?.currentHB?.remainingHours ?? 0;
+  const recoveryPaceBPM = (dashboardData?.kpi?.recoveryPaceBPM) ?? (remainingHours > 0 ? Math.round((target - actual) / (remainingHours * 60)) || 0 : 0);
 
-  const staffingData = dashboardData?.staffing ?? { present: 5, total: 5, status: "Fully Staffed" };
-  const changeoverData = dashboardData?.nextChangeover ?? { minutesAway: 45, toSKU: "SKU-AJ-1L-ORG" };
-  const downtimeData = dashboardData?.downtime ?? { totalMinutes: 35, microStopsActive: true };
-  const maintenanceData = dashboardData?.maintenance ?? { openWorkOrders: 3, escalatedP1: 1 };
+  const staffingData = dashboardData?.staffing ?? { present: 0, total: 0, status: "No Shift" };
+  const changeoverData = dashboardData?.nextChangeover ?? { minutesAway: 0, toSKU: "None" };
+  const downtimeData = dashboardData?.downtime ?? { totalMinutes: 0, microStopsActive: false };
+  const maintenanceData = dashboardData?.maintenance ?? { openWorkOrders: 0, escalatedP1: 0 };
 
   // Handlers
   const handleLogWeighing = async (e) => {
@@ -197,124 +197,34 @@ export function LineLeadDashboard() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "22px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Line Lead Control Console
+              Line Lead Dashboard
             </h1>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            End-to-end operational execution for Processing (Weighing, Recipe, CCPs) & Packaging (Runs, Clearance, Seal Checks, WIP Draw).
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button variant="ghost" icon={RefreshCw} onClick={fetchDashboardMetrics} style={{ fontSize: "12px", padding: "6px 12px" }}>
-            Refresh DB
-          </Button>
-          <Button variant="warning" icon={Zap} onClick={() => setIsSpeedModalOpen(true)}>
-            Propose Line Speed-Up
-          </Button>
         </div>
-      </div>
-
-      {/* Stage Control Tabs Bar */}
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          background: "var(--bg-card)",
-          padding: "6px",
-          borderRadius: "8px",
-          border: "1px solid var(--border-color)",
-          flexWrap: "wrap"
-        }}
-      >
-        <button
-          onClick={() => setActiveStageTab("ALL")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "ALL" ? "var(--primary)" : "transparent",
-            color: activeStageTab === "ALL" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <Activity size={15} /> 🌐 Unified Command Center
-        </button>
-
-        <button
-          onClick={() => setActiveStageTab("PROCESSING")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "PROCESSING" ? "#0EA5E9" : "transparent",
-            color: activeStageTab === "PROCESSING" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <FlaskConical size={15} /> ⚡ Processing Hall Execution (Mixing / Cooking / CCPs)
-        </button>
-
-        <button
-          onClick={() => setActiveStageTab("PACKAGING")}
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: activeStageTab === "PACKAGING" ? "#10B981" : "transparent",
-            color: activeStageTab === "PACKAGING" ? "#fff" : "var(--text-secondary)",
-            fontWeight: 700,
-            fontSize: "13px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "6px"
-          }}
-        >
-          <Package size={15} /> 📦 Packaging Lines (Runs / Clearance / Seals / WIP Draw)
-        </button>
       </div>
 
       {/* Top KPI Scorecards */}
       <div className="grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
         <StatCard
-          title="Current H/B Attainment"
+          title="Shift Output"
           value={`${actual.toLocaleString()} / ${target.toLocaleString()}`}
-          description={`Projected EOD: ${Math.round(actual + pace * 60 * 3.5).toLocaleString()} Units`}
           icon={TrendingUp}
           color="#38BDF8"
         />
         <StatCard
-          title="Line Pace (BPM)"
+          title="Line Speed"
           value={`${pace} BPM`}
-          description={`Target Pace: ${targetPace} BPM`}
           icon={Gauge}
           color={pace < targetPace ? "#F59E0B" : "#10B981"}
         />
         <StatCard
-          title="Required Recovery Pace"
+          title="Needed Speed"
           value={`${recoveryPaceBPM} BPM`}
-          description="Needed to hit shift target"
           icon={TrendingUp}
           color="#A855F7"
-        />
-        <StatCard
-          title="EOD Projection"
-          value={actual + pace * 60 * remainingHours >= target ? "On Target" : "Behind Schedule"}
-          description="Based on current speed"
-          icon={Factory}
-          color={actual + pace * 60 * remainingHours >= target ? "#10B981" : "#EF4444"}
         />
       </div>
 
@@ -324,9 +234,8 @@ export function LineLeadDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px", borderBottom: "2px solid #0EA5E9", paddingBottom: "6px", marginTop: "8px" }}>
             <FlaskConical size={20} color="#0EA5E9" />
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Processing Execution (Vessels, Recipe Steps, Batch Weighing & CCP Telemetry)
+              Processing Stage
             </h2>
-            <Badge variant="cyan">Processing Stage</Badge>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "16px" }}>
@@ -335,13 +244,13 @@ export function LineLeadDashboard() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
                   <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-                    Active Vessel Batch: {activeBatch.batchNumber || "BAT-8801"}
+                    Active Batch: {activeBatch.batchNumber || "None"}
                   </h3>
                   <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Vessel: <strong>{activeBatch.tankNumber || "VESSEL-TANK-01"}</strong> | Version: {activeBatch.recipeVersion || "REC-v4"}
+                    Vessel: <strong>{activeBatch.tankNumber || "—"}</strong> | Version: {activeBatch.recipeVersion || "—"}
                   </span>
                 </div>
-                <Badge variant="emerald">{activeBatch.status || "IN_PROGRESS"}</Badge>
+                <Badge variant="emerald">{activeBatch.status || "IDLE"}</Badge>
               </div>
 
               {/* Recipe Steps Progress Tracker */}
@@ -475,7 +384,7 @@ export function LineLeadDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px", borderBottom: "2px solid #10B981", paddingBottom: "6px" }}>
             <Package size={20} color="#10B981" />
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Packaging Lines Execution (Runs, Clearance, Seal Verification & WIP Tank Consumption)
+              Packaging Stage
             </h2>
             <Badge variant="emerald">Packaging Stage</Badge>
           </div>
