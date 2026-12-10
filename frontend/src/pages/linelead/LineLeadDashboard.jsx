@@ -99,17 +99,17 @@ export function LineLeadDashboard() {
   const sealVerification = packaging.sealVerification || {};
   const wipConsumption = packaging.wipConsumption || {};
 
-  const target = dashboardData?.kpi?.currentHB?.target ?? activeRun?.targetQty ?? 24000;
-  const actual = dashboardData?.kpi?.currentHB?.actual ?? activeRun?.producedQty ?? 18950;
-  const pace = dashboardData?.kpi?.currentHB?.paceBPM ?? activeRun?.speedBpm ?? 580;
-  const targetPace = dashboardData?.kpi?.currentHB?.targetPaceBPM ?? 600;
-  const remainingHours = dashboardData?.kpi?.currentHB?.remainingHours ?? 3.5;
-  const recoveryPaceBPM = (dashboardData?.kpi?.recoveryPaceBPM) ?? (Math.round((target - actual) / (remainingHours * 60)) || 0);
+  const target = dashboardData?.kpi?.currentHB?.target ?? activeRun?.targetQty ?? 0;
+  const actual = dashboardData?.kpi?.currentHB?.actual ?? activeRun?.producedQty ?? 0;
+  const pace = dashboardData?.kpi?.currentHB?.paceBPM ?? activeRun?.speedBpm ?? 0;
+  const targetPace = dashboardData?.kpi?.currentHB?.targetPaceBPM ?? 0;
+  const remainingHours = dashboardData?.kpi?.currentHB?.remainingHours ?? 0;
+  const recoveryPaceBPM = (dashboardData?.kpi?.recoveryPaceBPM) ?? (remainingHours > 0 ? Math.round((target - actual) / (remainingHours * 60)) || 0 : 0);
 
-  const staffingData = dashboardData?.staffing ?? { present: 5, total: 5, status: "Fully Staffed" };
-  const changeoverData = dashboardData?.nextChangeover ?? { minutesAway: 45, toSKU: "SKU-AJ-1L-ORG" };
-  const downtimeData = dashboardData?.downtime ?? { totalMinutes: 35, microStopsActive: true };
-  const maintenanceData = dashboardData?.maintenance ?? { openWorkOrders: 3, escalatedP1: 1 };
+  const staffingData = dashboardData?.staffing ?? { present: 0, total: 0, status: "No Shift" };
+  const changeoverData = dashboardData?.nextChangeover ?? { minutesAway: 0, toSKU: "None" };
+  const downtimeData = dashboardData?.downtime ?? { totalMinutes: 0, microStopsActive: false };
+  const maintenanceData = dashboardData?.maintenance ?? { openWorkOrders: 0, escalatedP1: 0 };
 
   // Handlers
   const handleLogWeighing = async (e) => {
@@ -197,9 +197,8 @@ export function LineLeadDashboard() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "22px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Line Lead Control Console
+              Line Lead Dashboard
             </h1>
-            <Badge variant="emerald">✓ TESTED MENU (LIVE DB CONNECTED)</Badge>
           </div>
         </div>
       </div>
@@ -235,9 +234,8 @@ export function LineLeadDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px", borderBottom: "2px solid #0EA5E9", paddingBottom: "6px", marginTop: "8px" }}>
             <FlaskConical size={20} color="#0EA5E9" />
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Processing Execution (Vessels, Recipe Steps, Batch Weighing & CCP Telemetry)
+              Processing Stage
             </h2>
-            <Badge variant="cyan">Processing Stage</Badge>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "16px" }}>
@@ -246,13 +244,13 @@ export function LineLeadDashboard() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
                   <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-                    Active Vessel Batch: {activeBatch.batchNumber || "BAT-8801"}
+                    Active Batch: {activeBatch.batchNumber || "None"}
                   </h3>
                   <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                    Vessel: <strong>{activeBatch.tankNumber || "VESSEL-TANK-01"}</strong> | Version: {activeBatch.recipeVersion || "REC-v4"}
+                    Vessel: <strong>{activeBatch.tankNumber || "—"}</strong> | Version: {activeBatch.recipeVersion || "—"}
                   </span>
                 </div>
-                <Badge variant="emerald">{activeBatch.status || "IN_PROGRESS"}</Badge>
+                <Badge variant="emerald">{activeBatch.status || "IDLE"}</Badge>
               </div>
 
               {/* Recipe Steps Progress Tracker */}
@@ -386,7 +384,7 @@ export function LineLeadDashboard() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px", borderBottom: "2px solid #10B981", paddingBottom: "6px" }}>
             <Package size={20} color="#10B981" />
             <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Packaging Lines Execution (Runs, Clearance, Seal Verification & WIP Tank Consumption)
+              Packaging Stage
             </h2>
             <Badge variant="emerald">Packaging Stage</Badge>
           </div>

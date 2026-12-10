@@ -140,11 +140,8 @@ export function DowntimeLoss() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Shift Downtime & Loss Logs (RCA 2.0)
+            Downtime & Stops
           </h1>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-            Live PostgreSQL Connected: Table <code style={{ color: "var(--accent-primary)", fontWeight: 600 }}>public.downtime_logs</code>
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "8px" }}>
@@ -268,7 +265,7 @@ export function DowntimeLoss() {
       <Modal
         isOpen={isLogModalOpen}
         onClose={() => setIsLogModalOpen(false)}
-        title="Log Unscheduled Machine Breakdown (RCA 2.0)"
+        title="Log Machine Breakdown"
         subtitle="Categorize Loss Driver & Trigger PostgreSQL Log & Corrective Dispatch"
         maxWidth="500px"
         footer={

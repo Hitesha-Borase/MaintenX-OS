@@ -201,14 +201,14 @@ export const NAVIGATION_CONFIG = {
     { label: "Profile", path: "/operator/profile", icon: "User" }
   ],
   line_lead: [
-    { label: "Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
-    { label: "H/B Management", path: "/linelead/hb-management", icon: "Clock" },
-    { label: "Downtime & Loss", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
-    { label: "Changeover", path: "/linelead/changeover", icon: "Layers" },
-    { label: "Staffing", path: "/linelead/staffing", icon: "Users" },
-    { label: "Production Performance", path: "/linelead/production-performance", icon: "LineChart" },
-    { label: "Recovery Management", path: "/linelead/recovery-management", icon: "Zap" },
-    { label: "Escalations", path: "/linelead/escalations", icon: "AlertOctagon" },
+    { label: "Line Lead Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
+    { label: "Hourly Output", path: "/linelead/hb-management", icon: "Clock" },
+    { label: "Downtime & Stops", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
+    { label: "Setup & Cleaning", path: "/linelead/changeover", icon: "Layers" },
+    { label: "Operators & Shift", path: "/linelead/staffing", icon: "Users" },
+    { label: "Line Output", path: "/linelead/production-performance", icon: "LineChart" },
+    { label: "Issue Recovery", path: "/linelead/recovery-management", icon: "Zap" },
+    { label: "Alerts & Help", path: "/linelead/escalations", icon: "AlertOctagon" },
     { label: "Notifications", path: "/linelead/notifications", icon: "Bell" },
     { label: "Profile", path: "/linelead/profile", icon: "User" }
   ],
@@ -483,20 +483,7 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Dashboards",
       items: [
-        { label: "Command Center", path: "/command-center", icon: "LayoutDashboard" },
-        { label: "Control Tower", path: "/exception-control-tower", icon: "AlertTriangle" }
-      ]
-    },
-    {
-      group: "Master Data",
-      items: [
-        { label: "Plants & Facilities", path: "/organization/plants", icon: "Building2" },
-        { label: "SKUs Master", path: "/master-data/items", icon: "Package" },
-        { label: "BOMs & Recipes", path: "/master-data/bom", icon: "FlaskConical" },
-        { label: "Production Lines", path: "/master-data/work-centers", icon: "Layers" },
-        { label: "Machines & Equipment", path: "/master-data/machine-capability", icon: "Cpu" },
-        { label: "Staff & Skills", path: "/master-data/skills", icon: "Users" },
-        { label: "Quality Standards", path: "/master-data/quality-specs", icon: "ShieldCheck" }
+        { label: "Plant Dashboard", path: "/command-center", icon: "LayoutDashboard" }
       ]
     },
     {
@@ -504,7 +491,7 @@ export const NAVIGATION_CONFIG = {
       items: [
         { label: "Floor Dashboard", path: "/production", icon: "Factory" },
         { label: "Production Orders", path: "/production/orders", icon: "Layers" },
-        { label: "Batches (eBR)", path: "/production/batches", icon: "Boxes" },
+        { label: "Batches (Electronic Record)", path: "/production/batches", icon: "Boxes" },
         { label: "Downtime & Loss", path: "/production/downtime-loss", icon: "AlertTriangle" },
         { label: "Shift Performance", path: "/production/shift-performance", icon: "Users" },
         { label: "Machine Efficiency", path: "/performance/oee", icon: "Gauge" }
@@ -513,11 +500,8 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Quality",
       items: [
-        { label: "QA Dashboard", path: "/quality", icon: "LayoutDashboard" },
+        { label: "Quality Dashboard", path: "/quality", icon: "LayoutDashboard" },
         { label: "Quarantine Holds", path: "/quality/events/holds", icon: "AlertOctagon" },
-        { label: "CCP Checks", path: "/quality/checks/ccp", icon: "Clock" },
-        { label: "Product Checks", path: "/quality/checks/product", icon: "Package" },
-        { label: "Pre-Op Checklist", path: "/quality/sanitation/preop", icon: "CheckSquare" },
         { label: "Deviations", path: "/quality/events/deviations", icon: "AlertTriangle" },
         { label: "Release Queue", path: "/quality/release/queue", icon: "FileCheck" }
       ]
@@ -526,7 +510,7 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Maintenance",
       items: [
-        { label: "CMMS Dashboard", path: "/maintenance", icon: "Wrench" },
+        { label: "Maintenance Dashboard", path: "/maintenance", icon: "Wrench" },
         { label: "Work Orders", path: "/maintenance/work-orders", icon: "FileText" },
         { label: "Breakdowns", path: "/maintenance/breakdowns", icon: "AlertOctagon" }
       ]

@@ -279,14 +279,8 @@ export function CommandCenter() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Plant Manager Command Center
+              Plant Dashboard
             </h1>
-            <Badge variant="emerald" dot>
-              {selectedPlant?.name?.split(" - ")[0] || "Plant 1"} • PROCESSING + PACKAGING LIVE
-            </Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Unified operational command: Meat trimming, injection curing, smokehouse thermal processing, and high-speed thermoforming packaging lines.
           </div>
         </div>
 
@@ -853,17 +847,6 @@ export function CommandCenter() {
           onClick={() => navigate("/quality/status")}
         />
 
-        {/* 5. LABOUR */}
-        <StatCard
-          title="Staff Present Today"
-          value={pillarsData.labourStaffing.value}
-          unit={pillarsData.labourStaffing.unit}
-          trend={{ value: pillarsData.labourStaffing.trend, isPositive: true, text: "" }}
-          icon={Users}
-          colorVariant="cyan"
-          onClick={() => navigate("/labour/staffing")}
-        />
-
         {/* 6. MAINTENANCE */}
         <StatCard
           title="Machine Reliability & Repairs"
@@ -873,39 +856,6 @@ export function CommandCenter() {
           icon={Wrench}
           colorVariant="emerald"
           onClick={() => navigate("/maintenance/asset-health")}
-        />
-
-        {/* 7. MATERIAL & WAREHOUSE */}
-        <StatCard
-          title="Warehouse Stock Lots"
-          value={pillarsData.materialStockHealth.value}
-          unit={pillarsData.materialStockHealth.unit}
-          trend={{ value: pillarsData.materialStockHealth.trend, isPositive: true, text: "" }}
-          icon={Package}
-          colorVariant="emerald"
-          onClick={() => navigate("/warehouse/material-shortage")}
-        />
-
-        {/* 8. RECOVERY */}
-        <StatCard
-          title="Schedule Status"
-          value={pillarsData.scheduleRecovery.value}
-          unit={pillarsData.scheduleRecovery.unit}
-          trend={{ value: pillarsData.scheduleRecovery.trend, isPositive: true, text: "" }}
-          icon={TrendingUp}
-          colorVariant="emerald"
-          onClick={() => navigate("/planning/recovery")}
-        />
-
-        {/* 9. RISKS */}
-        <StatCard
-          title="Plant Risk Alert"
-          value={allExceptions.filter((e) => e.severity === "P1").length > 0 ? "High Risk" : pillarsData.riskRadar.value}
-          unit={pillarsData.riskRadar.unit}
-          trend={{ value: `${allExceptions.filter((e) => e.severity === "P1").length} Active P1 Alerts`, isPositive: allExceptions.filter((e) => e.severity === "P1").length === 0, text: "" }}
-          icon={AlertTriangle}
-          colorVariant={allExceptions.filter((e) => e.severity === "P1").length > 0 ? "rose" : "amber"}
-          onClick={() => navigate("/exception-control-tower")}
         />
       </div>
 
