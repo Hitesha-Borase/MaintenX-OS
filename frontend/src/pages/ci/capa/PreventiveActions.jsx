@@ -156,7 +156,7 @@ export function PreventiveActions() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              CAPA — Preventive Actions & Poka-Yoke Controls
+              Preventive Actions
             </h1>
             <Badge variant="cyan">{preventiveList.length} PREVENTIVE ACTIONS</Badge>
           </div>
@@ -177,7 +177,7 @@ export function PreventiveActions() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -187,7 +187,7 @@ export function PreventiveActions() {
         }}
       >
         <StatCard
-          title="Open Preventive Controls"
+          title="Open Actions"
           value={preventiveList.filter((a) => a.status === "Open" || a.status === "In Progress").length.toString()}
           unit="In Progress"
           icon={Clock}
@@ -195,25 +195,17 @@ export function PreventiveActions() {
           onClick={() => { setStatusFilter("Open"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Completion Rate"
-          value={preventiveList.length > 0 ? `${Math.round((preventiveList.filter((a) => a.status === "Completed" || a.status === "Verified" || a.status === "Closed").length / preventiveList.length) * 100)}%` : "0%"}
-          unit="Implemented"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-        />
-        <StatCard
-          title="Implemented & Verified"
+          title="Completed"
           value={preventiveList.filter((a) => a.status === "Completed" || a.status === "Verified" || a.status === "Closed").length.toString()}
-          unit="Active Controls"
+          unit="Verified & Active"
           icon={CheckCircle2}
           colorVariant="emerald"
           onClick={() => { setStatusFilter("Verified"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Total Controls"
+          title="Total Actions"
           value={preventiveList.length.toString()}
-          unit="Logged"
+          unit="All Records"
           icon={Lock}
           colorVariant="emerald"
           onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}

@@ -147,15 +147,9 @@ export function DowntimeLoss() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Downtime Loss Analysis
-            </h1>
-            <Badge variant={totalDowntimeHours > 0 ? "rose" : "emerald"}>{availability} AVAILABILITY</Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Unplanned equipment outages, emergency breakdowns, and OEE availability impact.
-          </div>
+          <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
+            Downtime Loss
+          </h1>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -181,7 +175,7 @@ export function DowntimeLoss() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -193,38 +187,20 @@ export function DowntimeLoss() {
         <StatCard
           title="Total Downtime"
           value={`${totalDowntimeHours.toFixed(1)} hrs`}
-          unit="Aggregate Outage"
-          trend={{ value: totalDowntimeHours > 0 ? "Production stoppage logged" : "Zero downtime recorded", isPositive: totalDowntimeHours === 0, text: "" }}
+          unit="Hours Stopped"
+          trend={{ value: totalDowntimeHours > 0 ? "Stoppage logged" : "No downtime", isPositive: totalDowntimeHours === 0, text: "" }}
           icon={Clock}
           colorVariant="cyan"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Financial Loss"
+          title="Money Lost"
           value={`$${totalFinancialLoss.toLocaleString()}`}
-          unit="Direct Downtime Cost"
-          trend={{ value: totalFinancialLoss > 0 ? "Direct stoppage impact" : "Zero financial impact", isPositive: totalFinancialLoss === 0, text: "" }}
+          unit="Downtime Cost"
+          trend={{ value: totalFinancialLoss > 0 ? "Direct loss" : "No loss", isPositive: totalFinancialLoss === 0, text: "" }}
           icon={DollarSign}
           colorVariant="rose"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-        <StatCard
-          title="OEE Availability"
-          value={availability}
-          unit="Calculated Availability"
-          trend={{ value: totalDowntimeHours > 0 ? "Target: > 95%" : "100% Operational", isPositive: parseFloat(availability) >= 95, text: "" }}
-          icon={Activity}
-          colorVariant={parseFloat(availability) >= 95 ? "emerald" : "amber"}
-          onClick={() => navigate("/ci/reliability")}
-        />
-        <StatCard
-          title="Active Investigations"
-          value={downtimeLosses.filter((l) => l.linkedRcaId).length.toString()}
-          unit="Under RCA 2.0"
-          trend={{ value: "Root cause linked", isPositive: true, text: "" }}
-          icon={SearchCode}
-          colorVariant="emerald"
-          onClick={() => navigate("/ci/rca/investigations")}
         />
       </div>
 

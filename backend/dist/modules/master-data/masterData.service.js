@@ -6,6 +6,7 @@ const masterData_js_1 = require("../../db/schema/masterData.js");
 const tenants_js_1 = require("../../db/schema/tenants.js");
 const drizzle_orm_1 = require("drizzle-orm");
 const AppError_js_1 = require("../../shared/errors/AppError.js");
+const isUuidValue = (v) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
 let inMemoryCompanies = [];
 let inMemoryPlants = [];
 let inMemoryDepartments = [];

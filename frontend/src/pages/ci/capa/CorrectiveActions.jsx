@@ -160,7 +160,7 @@ export function CorrectiveActions() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              CAPA — Corrective Action Lifecycle
+              Fix Actions (Corrective)
             </h1>
             <Badge variant="cyan">{correctiveList.length} CORRECTIVE ACTIONS</Badge>
           </div>
@@ -181,7 +181,7 @@ export function CorrectiveActions() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -199,28 +199,20 @@ export function CorrectiveActions() {
           onClick={() => { setStatusFilter("Open"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Overdue Items"
+          title="Overdue"
           value={overdueCapaCount.toString()}
-          unit="Needs Attention"
+          unit="Needs Action"
           icon={AlertTriangle}
           colorVariant={overdueCapaCount > 0 ? "amber" : "emerald"}
           onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
         <StatCard
-          title="Verified Closed"
+          title="Completed"
           value={correctiveList.filter((a) => a.status === "Verified" || a.status === "Closed").length.toString()}
-          unit="Verified"
+          unit="Verified & Closed"
           icon={CheckCircle2}
           colorVariant="emerald"
           onClick={() => { setStatusFilter("Verified"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
-        />
-        <StatCard
-          title="On-Time Rate"
-          value={correctiveList.length > 0 ? `${Math.round(((correctiveList.length - overdueCapaCount) / correctiveList.length) * 100)}%` : "0%"}
-          unit="Compliance"
-          icon={ShieldCheck}
-          colorVariant="emerald"
-          onClick={() => { setStatusFilter("ALL"); document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
         />
       </div>
 

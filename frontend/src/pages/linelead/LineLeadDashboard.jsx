@@ -201,30 +201,30 @@ export function LineLeadDashboard() {
             </h1>
           </div>
         </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        </div>
       </div>
 
       {/* Top KPI Scorecards */}
-      <div className="grid-4" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
         <StatCard
           title="Shift Output"
           value={`${actual.toLocaleString()} / ${target.toLocaleString()}`}
+          description="Done vs Target"
           icon={TrendingUp}
           color="#38BDF8"
         />
         <StatCard
-          title="Line Speed"
+          title="Current Line Speed"
           value={`${pace} BPM`}
+          description={`Target: ${targetPace} BPM`}
           icon={Gauge}
           color={pace < targetPace ? "#F59E0B" : "#10B981"}
         />
         <StatCard
-          title="Needed Speed"
-          value={`${recoveryPaceBPM} BPM`}
-          icon={TrendingUp}
-          color="#A855F7"
+          title="Shift Status"
+          value={actual + pace * 60 * remainingHours >= target ? "On Target" : "Behind Schedule"}
+          description="Based on current speed"
+          icon={Factory}
+          color={actual + pace * 60 * remainingHours >= target ? "#10B981" : "#EF4444"}
         />
       </div>
 

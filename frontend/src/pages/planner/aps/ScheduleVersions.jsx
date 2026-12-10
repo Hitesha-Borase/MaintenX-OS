@@ -167,7 +167,7 @@ export function ScheduleVersions() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -177,40 +177,24 @@ export function ScheduleVersions() {
         }}
       >
         <StatCard
-          title="TOTAL SCHEDULE VERSIONS"
+          title="Total Versions"
           value={scheduleVersions.length.toString()}
-          unit="Revision History"
+          unit="Saved Snapshots"
           icon={GitBranch}
           colorVariant="cyan"
         />
         <StatCard
-          title="ACTIVE PUBLISHED VERSION"
-          value={scheduleVersions.find((v) => v.status === "Published")?.versionId || "V4.2"}
-          unit="Running on Shop Floor"
+          title="Live Version"
+          value={scheduleVersions.find((v) => v.status === "Published")?.versionId || "None"}
+          unit="Running Now"
           icon={CheckCircle2}
           colorVariant="amber"
         />
         <StatCard
-          title="DRAFT / VALIDATED VERSIONS"
+          title="Draft Versions"
           value={scheduleVersions.filter((v) => v.status !== "Published").length.toString()}
-          unit="In Review Queue"
+          unit="Pending Approval"
           icon={Clock}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="AVG SCHEDULED LOAD"
-          value={
-            scheduleVersions.length > 0
-              ? `${(
-                  scheduleVersions.reduce((acc, v) => {
-                    const hrs = parseFloat(String(v.totalHours || v.plannedHours || "0").replace(/[^0-9.]/g, ""));
-                    return acc + (Number.isNaN(hrs) ? 0 : Math.min(100, (hrs / 120) * 100));
-                  }, 0) / scheduleVersions.length
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
-          unit="Line Capacity Target"
-          icon={Layers}
           colorVariant="amber"
         />
       </div>

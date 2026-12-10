@@ -106,7 +106,7 @@ export function ServiceRisk() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -116,40 +116,18 @@ export function ServiceRisk() {
         }}
       >
         <StatCard
-          title="Active OTIF Risks"
+          title="Open Delivery Risks"
           value={riskList.filter((r) => !mitigations[r.id]).length.toString()}
-          unit="Unresolved Threats"
+          unit="Orders at Risk"
           icon={ShieldAlert}
           colorVariant="rose"
         />
         <StatCard
-          title="Total Financial Exposure"
+          title="Penalty at Risk"
           value={`$${riskList.filter((r) => !mitigations[r.id]).reduce((sum, r) => sum + (r.financialExposure || 0), 0).toLocaleString()}`}
-          unit="Contractual Penalties"
+          unit="Possible Late Fees"
           icon={DollarSign}
           colorVariant="amber"
-        />
-        <StatCard
-          title="Mitigated Risks (YTD)"
-          value={Object.keys(mitigations).length.toString()}
-          unit="Threats Neutralized"
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="OTIF SLA Target"
-          value={
-            riskList.length > 0
-              ? `${(
-                  (riskList.filter((r) => Boolean(mitigations[r.id])).length /
-                    riskList.length) *
-                  100
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
-          unit="Current Projected: 99.1%"
-          icon={TrendingDown}
-          colorVariant="emerald"
         />
       </div>
 

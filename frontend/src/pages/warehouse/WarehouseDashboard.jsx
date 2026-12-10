@@ -420,33 +420,34 @@ export function WarehouseDashboard() {
       </div>
 
       {/* 2. KPI Stats (PRESERVED) */}
-      <div className="grid-4">
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+          gap: "14px",
+          width: "100%",
+          minWidth: 0
+        }}
+      >
         <StatCard
-          title="Incoming Shipments"
+          title="Incoming Deliveries"
           value={stats.incomingDeliveries}
           description="Due today"
           icon={Truck}
           color="#38BDF8"
         />
         <StatCard
-          title="Active Pick Lists"
+          title="Pending Pick Lists"
           value={stats.activePickLists}
-          description="Line staging required"
+          description="Needed for Production"
           icon={Clipboard}
           color="#A855F7"
         />
         <StatCard
-          title="Finished Goods pallets"
+          title="Ready Pallets"
           value={stats.finishedGoodsPallets}
-          description="Ready for dispatch"
+          description="Ready to Ship"
           icon={Boxes}
-          color="#10B981"
-        />
-        <StatCard
-          title="Active Lot Holds"
-          value={stats.activeLotHolds}
-          description="All lot controls OK"
-          icon={Package}
           color="#10B981"
         />
       </div>

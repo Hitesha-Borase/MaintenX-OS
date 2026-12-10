@@ -227,12 +227,9 @@ export function Evidence() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              RCA 2.0 — Evidence Locker
+              Evidence & Files
             </h1>
             <Badge variant="cyan">{evidenceList.length} ARTIFACTS ARCHIVED</Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Empirical forensic artifacts: SCADA sensor trends, physical failure photos, oil/lab analysis, and chain-of-custody logs.
           </div>
         </div>
 
@@ -251,7 +248,7 @@ export function Evidence() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -261,42 +258,34 @@ export function Evidence() {
         }}
       >
         <StatCard
-          title="Total Evidence"
+          title="Total Files"
           value={evidenceList.length.toString()}
-          unit="Records"
+          unit="All Records"
           icon={FileText}
           colorVariant="cyan"
           style={selectedCategoryFilter === "ALL" ? { border: "2px solid #0284C7" } : undefined}
           onClick={() => { setSelectedCategoryFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Sensor & SCADA Data"
+          title="Sensor Logs"
           value={evidenceList.filter((i) => (i.type || "").toLowerCase().includes("scada")).length.toString()}
-          unit="Logs"
+          unit="Machine Data"
           icon={Activity}
           colorVariant="emerald"
           style={selectedCategoryFilter === "SCADA Trend" ? { border: "2px solid #059669" } : undefined}
           onClick={() => { setSelectedCategoryFilter((prev) => (prev === "SCADA Trend" ? "ALL" : "SCADA Trend")); scrollToTable(); }}
         />
         <StatCard
-          title="Lab & Photo Proof"
+          title="Photos & Lab Reports"
           value={evidenceList.filter((i) => {
             const t = (i.type || "").toLowerCase();
             return t.includes("lab") || t.includes("photo") || t.includes("physical");
           }).length.toString()}
-          unit="Samples"
+          unit="Proof Files"
           icon={ShieldCheck}
           colorVariant="amber"
           style={selectedCategoryFilter === "Physical Photo" ? { border: "2px solid #D97706" } : undefined}
           onClick={() => { setSelectedCategoryFilter((prev) => (prev === "Physical Photo" ? "ALL" : "Physical Photo")); scrollToTable(); }}
-        />
-        <StatCard
-          title="Audit Completeness"
-          value={evidenceList.length > 0 ? "100%" : "0%"}
-          unit="Tracked"
-          icon={FileCheck}
-          colorVariant="emerald"
-          onClick={() => scrollToTable()}
         />
       </div>
 

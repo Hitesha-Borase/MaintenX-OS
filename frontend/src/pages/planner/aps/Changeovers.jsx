@@ -200,7 +200,7 @@ export function Changeovers() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -210,31 +210,24 @@ export function Changeovers() {
         }}
       >
         <StatCard
-          title="CONFIGURED TRANSITION RULES"
+          title="Setup Rules"
           value={matrixRules.length.toString()}
           unit="Product Pairs"
           icon={Shuffle}
           colorVariant="cyan"
         />
         <StatCard
-          title="AVG CHANGEOVER DURATION"
-          value="35 Mins"
+          title="Avg Setup Time"
+          value={
+            matrixRules.length > 0
+              ? `${Math.round(
+                  matrixRules.reduce((sum, r) => sum + (Number(r.durationMins) || 0), 0) /
+                    matrixRules.length
+                )} Mins`
+              : "0 Mins"
+          }
           unit="Across All Lines"
           icon={Clock}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="SMED FAST-TRACK TARGET"
-          value="< 30 Mins"
-          unit="Single-Minute Exchange"
-          icon={Zap}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="CIP WASHOUT PROTOCOLS"
-          value="3 Standards"
-          unit="CIP-01, 02, 04 Approved"
-          icon={CheckCircle2}
           colorVariant="amber"
         />
       </div>

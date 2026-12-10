@@ -97,7 +97,7 @@ export function SupplyDemand() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -107,30 +107,23 @@ export function SupplyDemand() {
         }}
       >
         <StatCard
-          title="Total Firm Demand"
+          title="Total Demand"
           value={balanceRecords.reduce((sum, b) => sum + b.totalDemand, 0).toLocaleString()}
-          unit="Master Units"
+          unit="Units Needed"
           icon={Boxes}
           colorVariant="cyan"
         />
         <StatCard
-          title="Available Production Supply"
+          title="Available Supply"
           value={balanceRecords.reduce((sum, b) => sum + b.availableSupply, 0).toLocaleString()}
-          unit="Master Units"
+          unit="Units Available"
           icon={TrendingUp}
           colorVariant="emerald"
         />
         <StatCard
-          title="Balanced / Surplus SKUs"
-          value={balanceRecords.filter((b) => b.isSurplus).length.toString()}
-          unit="Meeting Demand"
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Deficit SKUs"
+          title="Shortage Products"
           value={balanceRecords.filter((b) => !b.isSurplus).length.toString()}
-          unit="Supply Constrained"
+          unit="Short on Supply"
           icon={AlertTriangle}
           colorVariant="rose"
         />
