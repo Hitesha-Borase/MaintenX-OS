@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Layers,
   Plus,
@@ -22,6 +23,11 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import {
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function StorageTypesPage() {
   const {
@@ -32,6 +38,9 @@ export function StorageTypesPage() {
     deleteStorageType
   } = useMasterData();
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   const fetchStorageTypes = useCallback(async () => {
     try {
@@ -47,6 +56,11 @@ export function StorageTypesPage() {
 
   useEffect(() => {
     fetchStorageTypes();
+    const qc = getQuickCreateTargetContext(location, ["/master-data/storage-types"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []); // Run on mount only
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -112,7 +126,14 @@ export function StorageTypesPage() {
       const created = await addStorageType(newType);
       addToast(`Storage Type "${created?.name || newType.name}" registered!`, "success");
       setIsModalOpen(false);
-      fetchStorageTypes();
+      await fetchStorageTypes();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.id || created?.typeCode || newType.typeCode,
+          code: created?.typeCode || created?.code || newType.typeCode,
+          name: created?.name || newType.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to register storage type: ${err.message}`, "error");
     }
@@ -451,7 +472,14 @@ export function StorageTypesPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit">

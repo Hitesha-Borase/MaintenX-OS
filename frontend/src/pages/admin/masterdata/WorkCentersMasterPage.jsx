@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Layers,
   Plus,
@@ -26,6 +26,10 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function WorkCentersMasterPage() {
   const masterData = useMasterData() || {};
@@ -38,34 +42,26 @@ export function WorkCentersMasterPage() {
     toggleLineStatus = () => {},
     deleteLine = () => {},
     workCenters = [],
+    setWorkCenters = () => {},
     addWorkCenter = () => {},
     updateWorkCenter = () => {},
     deleteWorkCenter = () => {},
     assets = [],
+    setAssets = () => {},
     plants = [],
+    setPlants = () => {},
     employees = [],
     setEmployees = () => {}
   } = masterData;
 
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast = () => {} } = useApp() || {};
   const navigate = useNavigate();
+  const location = useLocation();
   const tableRef = useRef(null);
   const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  // Trigger live GET /api/v1/master-data/lines, GET /api/v1/master-data/staff, and GET /api/v1/master-data/work-centers on mount
-  React.useEffect(() => {
-    masterDataService.getLines().then((res) => {
-      const data = res?.data || res;
-      if (Array.isArray(data)) setLines(data);
-    }).catch((err) => console.warn("Live lines fetch:", err.message));
-
-    masterDataService.getStaff().then((res) => {
-      const data = res?.data || res;
-      if (Array.isArray(data)) setEmployees(data);
-    }).catch((err) => console.warn("Live staff fetch:", err.message));
-
-    masterDataService.getWorkCenters().catch((err) => console.warn("Live work centers fetch:", err.message));
-  }, []);
 
   // Active Tab: "lines" (Production Lines) | "stations" (Work Centers / Stations)
   const [activeTab, setActiveTab] = useState("lines");
@@ -106,6 +102,79 @@ export function WorkCentersMasterPage() {
     capacity: "300 Units/min",
     category: "PACKAGING"
   });
+
+  // Trigger live GET endpoints on mount and resume Quick-Create state
+  React.useEffect(() => {
+    masterDataService.getPlants().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data)) setPlants(data);
+    }).catch(() => {});
+
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data)) setLines(data);
+    }).catch((err) => console.warn("Live lines fetch:", err.message));
+
+    masterDataService.getStaff().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data)) setEmployees(data);
+    }).catch((err) => console.warn("Live staff fetch:", err.message));
+
+    masterDataService.getAssets().then((res) => {
+      let data = res?.data !== undefined ? res.data : res;
+      if (data && data.data !== undefined) data = data.data;
+      if (Array.isArray(data)) setAssets(data);
+    }).catch(() => {});
+
+    masterDataService.getWorkCenters().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data)) setWorkCenters(data);
+    }).catch((err) => console.warn("Live work centers fetch:", err.message));
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.modalKey === "assign_machine") {
+        setAssignMachineLine(restored.assignMachineLine || null);
+        setSelectedAssetToAssign(resume.result?.id || restored.selectedAssetToAssign || "");
+      } else if (resume.modalKey === "edit_line") {
+        if (resume.result?.id && resume.targetField === "plantId") {
+          restored.plantId = resume.result.id;
+          restored.plantName = resume.result.name || restored.plantName || "";
+        }
+        if (resume.result?.id && resume.targetField === "supervisorId") {
+          restored.supervisorId = resume.result.id;
+          restored.supervisorName = resume.result.name || restored.supervisorName || "";
+        }
+        setEditingLine(restored);
+      } else if (resume.modalKey === "add_wc") {
+        setActiveTab("stations");
+        if (resume.result?.id && resume.targetField === "lineId") {
+          restored.lineId = resume.result.id;
+        }
+        setNewWC((prev) => ({ ...prev, ...restored }));
+        setIsAddWCModalOpen(true);
+      } else if (resume.modalKey === "edit_wc") {
+        setActiveTab("stations");
+        if (resume.result?.id && resume.targetField === "lineId") {
+          restored.lineId = resume.result.id;
+          restored.lineName = resume.result.name || restored.lineName || "";
+        }
+        setEditingWC(restored);
+      } else {
+        if (resume.result?.id && resume.targetField === "plantId") {
+          restored.plantId = resume.result.id;
+          restored.plantName = resume.result.name || restored.plantName || "";
+        }
+        if (resume.result?.id && resume.targetField === "supervisorId") {
+          restored.supervisorId = resume.result.id;
+          restored.supervisorName = resume.result.name || restored.supervisorName || "";
+        }
+        setNewLine((prev) => ({ ...prev, ...restored }));
+        setIsAddLineModalOpen(true);
+      }
+    }
+  }, []);
 
   // Safe helper for plant display name without throwing runtime exceptions
   const getPlantDisplayName = (p) => {
@@ -278,7 +347,7 @@ export function WorkCentersMasterPage() {
             </div>
             <div>
               <h1 style={{ fontSize: "clamp(20px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", margin: 0, lineHeight: 1.2 }}>
-                Production Lines &amp; Stations
+                Work Centers
               </h1>
               <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
                 Manage your plant&apos;s production lines, work stations, and assigned machines.
@@ -793,7 +862,22 @@ export function WorkCentersMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Location</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Location</label>
+                    <QuickCreateButton
+                      label="+ Add Plant"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_line",
+                          targetField: "plantId",
+                          draft: newLine,
+                          targetRoute: "/organization/plants",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newLine.plantId}
                     onChange={(e) => {
@@ -828,7 +912,22 @@ export function WorkCentersMasterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Shift Supervisor</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Shift Supervisor</label>
+                  <QuickCreateButton
+                    label="+ Add Supervisor"
+                    allowed={canManageMasterData}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "add_line",
+                        targetField: "supervisorId",
+                        draft: newLine,
+                        targetRoute: "/master-data/skills",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   value={newLine.supervisorId || ""}
                   onChange={(e) => {
@@ -934,7 +1033,23 @@ export function WorkCentersMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Location</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Location</label>
+                    <QuickCreateButton
+                      label="+ Add Plant"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_line",
+                          editingId: editingLine.id || editingLine.lineId,
+                          targetField: "plantId",
+                          draft: editingLine,
+                          targetRoute: "/organization/plants",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingLine.plantId || "PLT-01"}
                     onChange={(e) => {
@@ -968,7 +1083,23 @@ export function WorkCentersMasterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Shift Supervisor</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Shift Supervisor</label>
+                  <QuickCreateButton
+                    label="+ Add Supervisor"
+                    allowed={canManageMasterData}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "edit_line",
+                        editingId: editingLine.id || editingLine.lineId,
+                        targetField: "supervisorId",
+                        draft: editingLine,
+                        targetRoute: "/master-data/skills",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   value={editingLine.supervisorId || ""}
                   onChange={(e) => {
@@ -1052,7 +1183,22 @@ export function WorkCentersMasterPage() {
 
             <form onSubmit={handleAssignMachine} style={{ padding: "22px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Select Machine Asset from Catalog</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Select Machine Asset from Catalog</label>
+                  <QuickCreateButton
+                    label="+ Add Machine"
+                    allowed={canManageMasterData}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "assign_machine",
+                        targetField: "selectedAssetToAssign",
+                        draft: { assignMachineLine, selectedAssetToAssign },
+                        targetRoute: "/master-data/machine-capability",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   required
                   value={selectedAssetToAssign}
@@ -1251,7 +1397,22 @@ export function WorkCentersMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Associated Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Associated Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_wc",
+                          targetField: "lineId",
+                          draft: newWC,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newWC.lineId}
                     onChange={(e) => setNewWC({ ...newWC, lineId: e.target.value })}
@@ -1380,7 +1541,23 @@ export function WorkCentersMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Associated Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Associated Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_wc",
+                          editingId: editingWC.id || editingWC.workCenterId || editingWC.code,
+                          targetField: "lineId",
+                          draft: editingWC,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingWC.lineId || ""}
                     onChange={(e) => {

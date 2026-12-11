@@ -3,10 +3,23 @@ import { skus, boms, bomItems, productionLines, workCenters, assets, staff, qual
 import { tenants, plants } from "../../db/schema/tenants.js";
 import { eq, and, or, sql, desc, asc, ilike, isNull } from "drizzle-orm";
 import { CreateSkuInput, CreateBomInput } from "./masterData.schema.js";
-import { NotFoundError, BusinessRuleError } from "../../shared/errors/AppError.js";
+import { NotFoundError, BusinessRuleError, ValidationError, ConflictError } from "../../shared/errors/AppError.js";
+import { normalizeUom } from "../../shared/utils/unitConverter.js";
 
 const isUuidValue = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+
+const VALID_ITEM_CATEGORIES = ["Finished Goods", "Raw Material", "Packaging", "Semi-Finished"] as const;
+
+const normalizeItemCategory = (cat: unknown): string => {
+  const s = String(cat || "").trim();
+  const lower = s.toLowerCase();
+  if (!s || lower === "finished_goods" || lower === "finished goods" || lower === "finished good") return "Finished Goods";
+  if (lower === "raw_material" || lower === "raw material" || lower === "raw ingredients" || lower === "raw ingredient") return "Raw Material";
+  if (lower === "packaging" || lower === "pack") return "Packaging";
+  if (lower === "semi_finished" || lower === "semi-finished" || lower === "semi finished" || lower === "wip") return "Semi-Finished";
+  return s;
+};
 
 // In-Memory Persistent Store synced with database records
 export interface CompanyEntity {
@@ -454,24 +467,19 @@ export class MasterDataService {
   // ==========================================
   async listPlants(tenantId?: string) {
     try {
-      let validTenantId = tenantId;
+      let validTenantId = isUuidValue(tenantId) ? tenantId : undefined;
       if (validTenantId) {
         const [t] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, validTenantId)).limit(1);
         if (!t) validTenantId = undefined;
       }
 
-      let dbPlants = validTenantId
+      const dbPlants = validTenantId
         ? await db.select().from(plants).where(eq(plants.tenantId, validTenantId)).orderBy(desc(plants.createdAt))
         : await db.select().from(plants).orderBy(desc(plants.createdAt));
-
-      if (!dbPlants || dbPlants.length === 0) {
-        dbPlants = await db.select().from(plants).orderBy(desc(plants.createdAt));
-      }
 
       if (dbPlants && dbPlants.length > 0) {
         return dbPlants.map((p) => ({
           id: p.id,
-          plantId: p.id,
           code: p.code,
           name: p.name,
           city: p.city,
@@ -496,7 +504,7 @@ export class MasterDataService {
   }
 
   async createPlant(tenantId: string | undefined, input: any) {
-    let dbTenantId = tenantId;
+    let dbTenantId = isUuidValue(tenantId) ? tenantId : undefined;
     try {
       if (dbTenantId) {
         const [validT] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, dbTenantId)).limit(1);
@@ -510,62 +518,77 @@ export class MasterDataService {
       console.warn("createPlant resolve tenant error:", e.message);
     }
 
-    const newId = `PLT-0${inMemoryPlants.length + 1}`;
-    const plantCode = (input.code ? String(input.code).trim().toUpperCase() : `PLT-${Date.now().toString().slice(-4)}`);
-    const plantName = (input.name || "Main Manufacturing Plant").toString().trim();
-    const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Demo City") || "Demo City").toString().trim();
-    const state = (input.state || (input.location ? input.location.split(',')[1]?.trim() : "Ontario") || "Ontario").toString().trim();
-    const country = (input.country || (input.location ? input.location.split(',')[2]?.trim() : "Canada") || "Canada").toString().trim();
-    const timezone = ((input.timezone || "America/Toronto").replace(/\s*\(.*\)/, "").trim()) || "America/Toronto";
-    const loc = input.location || `${city}, ${state}, ${country}`;
-    const isActive = input.status !== "Inactive" && input.isActive !== false;
-
-    const newPlant: PlantEntity = {
-      id: newId,
-      plantId: newId,
-      companyId: input.companyId || "CMP-01",
-      code: plantCode,
-      name: plantName,
-      location: loc,
-      city,
-      state,
-      country,
-      timezone: `${timezone} (IST)`,
-      capacity: input.dailyCapacity || input.capacity || "350,000 Units/Day",
-      dailyCapacity: input.dailyCapacity || input.capacity || "350,000 Units/Day",
-      operatingShifts: Number(input.operatingShifts) || 3,
-      linesCount: Number(input.linesCount) || 0,
-      status: isActive ? "Active" : "Inactive",
-    };
-
-    if (dbTenantId) {
-      try {
-        const [created] = await db.insert(plants).values({
-          tenantId: dbTenantId,
-          code: plantCode,
-          name: plantName,
-          city,
-          state,
-          country,
-          timezone,
-          dailyCapacity: newPlant.dailyCapacity,
-          isActive,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }).returning();
-
-        if (created) {
-          newPlant.id = created.id;
-          newPlant.plantId = created.id;
-        }
-      } catch (err: any) {
-        console.error("DB createPlant error:", err.message);
-        throw new Error(`Database error saving plant: ${err.message}`);
-      }
+    if (!dbTenantId) {
+      throw new ValidationError("Valid organization tenant is required to create a Plant.");
     }
 
-    inMemoryPlants.unshift(newPlant);
-    return newPlant;
+    const plantCode = input.code ? String(input.code).trim().toUpperCase() : `PLT-${Date.now().toString().slice(-4)}`;
+    const plantName = String(input.name || "").trim();
+    if (!plantName) {
+      throw new ValidationError("Plant Name is required.");
+    }
+
+    // Prevent duplicate plant code or name within the same tenant
+    const existingPlant = await db
+      .select({ id: plants.id, code: plants.code, name: plants.name })
+      .from(plants)
+      .where(
+        and(
+          eq(plants.tenantId, dbTenantId),
+          or(sql`UPPER(${plants.code}) = ${plantCode}`, sql`LOWER(${plants.name}) = ${plantName.toLowerCase()}`)
+        )
+      )
+      .limit(1);
+    if (existingPlant.length > 0) {
+      throw new ConflictError(`Plant with code "${plantCode}" or name "${plantName}" already exists.`);
+    }
+
+    const city = (input.city || (input.location ? input.location.split(',')[0]?.trim() : "Indore") || "Indore").toString().trim();
+    const state = (input.state || (input.location ? input.location.split(',')[1]?.trim() : "") || "").toString().trim();
+    const country = (input.country || (input.location ? input.location.split(',')[2]?.trim() : "India") || "India").toString().trim();
+    const timezone = ((input.timezone || "Asia/Kolkata").replace(/\s*\(.*\)/, "").trim()) || "Asia/Kolkata";
+    const loc = input.location || [city, state, country].filter(Boolean).join(", ");
+    const isActive = input.status !== "Inactive" && input.isActive !== false;
+    const dailyCapacity = input.dailyCapacity || input.capacity || "350,000 Units/Day";
+
+    try {
+      const [created] = await db.insert(plants).values({
+        tenantId: dbTenantId,
+        code: plantCode,
+        name: plantName,
+        city,
+        state,
+        country,
+        timezone,
+        dailyCapacity,
+        isActive,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }).returning();
+
+      const newPlant: PlantEntity = {
+        id: created.id,
+        companyId: isUuidValue(input.companyId) ? input.companyId : undefined,
+        code: created.code,
+        name: created.name,
+        location: loc,
+        city: created.city,
+        state: created.state || "",
+        country: created.country || country,
+        timezone: `${timezone} (IST)`,
+        capacity: created.dailyCapacity || dailyCapacity,
+        dailyCapacity: created.dailyCapacity || dailyCapacity,
+        operatingShifts: Number(input.operatingShifts) || 3,
+        linesCount: Number(input.linesCount) || 0,
+        status: created.isActive ? "Active" : "Inactive",
+      };
+
+      inMemoryPlants.unshift(newPlant);
+      return newPlant;
+    } catch (err: any) {
+      console.error("DB createPlant error:", err.message);
+      throw new Error(`Database error saving plant: ${err.message}`);
+    }
   }
 
   async updatePlant(tenantId: string | undefined, id: string, input: any) {
@@ -630,17 +653,32 @@ export class MasterDataService {
   // ==========================================
   async listDepartments(tenantId?: string, plantId?: string) {
     try {
-      let query = sql`SELECT id, plant_id, code, name, dept_head, cost_center, operating_shifts, status, created_at FROM public.departments`;
-      if (plantId && plantId !== "ALL") {
-        query = sql`SELECT id, plant_id, code, name, dept_head, cost_center, operating_shifts, status, created_at FROM public.departments WHERE plant_id = ${plantId}`;
+      const validTenantId = isUuidValue(tenantId) ? tenantId : undefined;
+      const hasPlantFilter = Boolean(plantId && plantId !== "ALL" && plantId !== "undefined");
+
+      const baseQuery = sql`
+        SELECT d.id, d.tenant_id, d.plant_id, p.name AS plant_name, p.code AS plant_code,
+               d.code, d.name, d.dept_head, d.cost_center, d.operating_shifts, d.status, d.created_at
+        FROM public.departments d
+        LEFT JOIN public.plants p ON p.id::text = d.plant_id
+      `;
+
+      let query = baseQuery;
+      if (validTenantId && hasPlantFilter) {
+        query = sql`${baseQuery} WHERE d.tenant_id = ${validTenantId}::uuid AND (d.plant_id = ${plantId} OR UPPER(COALESCE(p.code, '')) = UPPER(${plantId}))`;
+      } else if (validTenantId) {
+        query = sql`${baseQuery} WHERE d.tenant_id = ${validTenantId}::uuid`;
+      } else if (hasPlantFilter) {
+        query = sql`${baseQuery} WHERE d.plant_id = ${plantId} OR UPPER(COALESCE(p.code, '')) = UPPER(${plantId})`;
       }
-      query = sql`${query} ORDER BY created_at ASC`;
+
+      query = sql`${query} ORDER BY d.created_at ASC`;
       const res = await db.execute(query);
       const rows = (res as any)?.rows || (Array.isArray(res) ? res : []);
       return rows.map((d: any) => ({
         id: String(d.id),
-        departmentId: String(d.id),
         plantId: d.plant_id || "",
+        plantName: d.plant_name ? String(d.plant_name).split(" - ")[0] : (d.plant_code || ""),
         code: d.code,
         name: d.name,
         deptHead: d.dept_head || "Department Lead",
@@ -656,26 +694,65 @@ export class MasterDataService {
   }
 
   async createDepartment(tenantId: string | undefined, input: any) {
+    let dbTenantId = isUuidValue(tenantId) ? tenantId : undefined;
+    if (!dbTenantId) {
+      const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
+      dbTenantId = firstTenant?.id;
+    }
+
     const code = input.code ? String(input.code).trim().toUpperCase() : `DEP-${Date.now().toString().slice(-4)}`;
-    const name = String(input.name || "Department").trim();
+    const name = String(input.name || "").trim();
+    if (!name) {
+      throw new ValidationError("Department Name is required.");
+    }
+
+    // Check duplicate department code or name within tenant
+    if (dbTenantId) {
+      const dupRes = await db.execute(sql`
+        SELECT id FROM public.departments
+        WHERE tenant_id = ${dbTenantId}::uuid
+          AND (UPPER(code) = ${code} OR LOWER(name) = ${name.toLowerCase()})
+        LIMIT 1
+      `);
+      const dupRows = (dupRes as any)?.rows || [];
+      if (dupRows.length > 0) {
+        throw new ConflictError(`Department "${name}" (${code}) already exists.`);
+      }
+    }
+
+    // Resolve canonical Plant UUID within the tenant
+    let resolvedPlantId: string | null = null;
+    if (input.plantId && dbTenantId) {
+      const pRef = String(input.plantId).trim();
+      const [foundPlant] = await db
+        .select({ id: plants.id })
+        .from(plants)
+        .where(
+          and(
+            eq(plants.tenantId, dbTenantId),
+            or(sql`${plants.id}::text = ${pRef}`, sql`UPPER(${plants.code}) = ${pRef.toUpperCase()}`)
+          )
+        )
+        .limit(1);
+      if (foundPlant) resolvedPlantId = foundPlant.id;
+    }
+
     const deptHead = input.deptHead || input.managerName || "Department Lead";
     const costCenter = input.costCenter || "CC-101";
     const operatingShifts = input.operatingShifts || "3 Shifts (24/7 Continuous)";
     const status = input.status || "Active";
-    const plantId = input.plantId || null;
 
     try {
       const res = await db.execute(sql`
         INSERT INTO public.departments (id, tenant_id, plant_id, code, name, dept_head, manager_name, cost_center, operating_shifts, status, is_active, created_at)
-        VALUES (gen_random_uuid(), ${tenantId || null}::uuid, ${plantId}, ${code}, ${name}, ${deptHead}, ${deptHead}, ${costCenter}, ${operatingShifts}, ${status}, ${status === "Active"}, NOW())
+        VALUES (gen_random_uuid(), ${dbTenantId || null}::uuid, ${resolvedPlantId}, ${code}, ${name}, ${deptHead}, ${deptHead}, ${costCenter}, ${operatingShifts}, ${status}, ${status === "Active"}, NOW())
         RETURNING *
       `);
       const row = (res as any)?.rows?.[0] || (Array.isArray(res) ? res[0] : null);
       const newId = row?.id ? String(row.id) : "";
       return {
         id: newId,
-        departmentId: newId,
-        plantId: plantId || "",
+        plantId: resolvedPlantId || "",
         code,
         name,
         deptHead,
@@ -691,20 +768,46 @@ export class MasterDataService {
   }
 
   async updateDepartment(tenantId: string | undefined, id: string, input: any) {
+    const validTenantId = isUuidValue(tenantId) ? tenantId : undefined;
+    let resolvedPlantId: string | null = null;
+    if (input.plantId) {
+      const pRef = String(input.plantId).trim();
+      const pCond = validTenantId
+        ? and(eq(plants.tenantId, validTenantId), or(sql`${plants.id}::text = ${pRef}`, sql`UPPER(${plants.code}) = ${pRef.toUpperCase()}`))
+        : or(sql`${plants.id}::text = ${pRef}`, sql`UPPER(${plants.code}) = ${pRef.toUpperCase()}`);
+      const [foundPlant] = await db.select({ id: plants.id }).from(plants).where(pCond).limit(1);
+      if (foundPlant) resolvedPlantId = foundPlant.id;
+    }
+
     try {
-      await db.execute(sql`
-        UPDATE public.departments
-        SET 
-          name = COALESCE(${input.name || null}, name),
-          code = COALESCE(${input.code ? String(input.code).trim().toUpperCase() : null}, code),
-          dept_head = COALESCE(${input.deptHead || input.managerName || null}, dept_head),
-          cost_center = COALESCE(${input.costCenter || null}, cost_center),
-          operating_shifts = COALESCE(${input.operatingShifts || null}, operating_shifts),
-          status = COALESCE(${input.status || null}, status),
-          plant_id = COALESCE(${input.plantId || null}, plant_id)
-        WHERE id::text = ${id} OR code = ${id} OR lower(code) = lower(${id})
-      `);
-      return { id, ...input };
+      if (validTenantId) {
+        await db.execute(sql`
+          UPDATE public.departments
+          SET
+            name = COALESCE(${input.name || null}, name),
+            code = COALESCE(${input.code ? String(input.code).trim().toUpperCase() : null}, code),
+            dept_head = COALESCE(${input.deptHead || input.managerName || null}, dept_head),
+            cost_center = COALESCE(${input.costCenter || null}, cost_center),
+            operating_shifts = COALESCE(${input.operatingShifts || null}, operating_shifts),
+            status = COALESCE(${input.status || null}, status),
+            plant_id = COALESCE(${resolvedPlantId}, plant_id)
+          WHERE tenant_id = ${validTenantId}::uuid AND (id::text = ${id} OR code = ${id} OR lower(code) = lower(${id}))
+        `);
+      } else {
+        await db.execute(sql`
+          UPDATE public.departments
+          SET
+            name = COALESCE(${input.name || null}, name),
+            code = COALESCE(${input.code ? String(input.code).trim().toUpperCase() : null}, code),
+            dept_head = COALESCE(${input.deptHead || input.managerName || null}, dept_head),
+            cost_center = COALESCE(${input.costCenter || null}, cost_center),
+            operating_shifts = COALESCE(${input.operatingShifts || null}, operating_shifts),
+            status = COALESCE(${input.status || null}, status),
+            plant_id = COALESCE(${resolvedPlantId}, plant_id)
+          WHERE id::text = ${id} OR code = ${id} OR lower(code) = lower(${id})
+        `);
+      }
+      return { id, ...input, ...(resolvedPlantId ? { plantId: resolvedPlantId } : {}) };
     } catch (err: any) {
       console.warn("DB updateDepartment error:", err.message);
       return { id, ...input };
@@ -1605,15 +1708,21 @@ export class MasterDataService {
       const isTenantUuid = typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
       const query = isTenantUuid
         ? sql`
-            SELECT id, tenant_id, code, name, category, description, plant_id, allergen_risk, standard_margin, status, effective_from, effective_to, created_at
-            FROM public.product_families
-            WHERE tenant_id = ${tenantId} OR tenant_id IS NULL
-            ORDER BY created_at DESC
+            SELECT pf.id, pf.tenant_id, pf.code, pf.name, pf.category, pf.description, pf.plant_id, pf.allergen_risk, pf.standard_margin, pf.status, pf.effective_from, pf.effective_to, pf.created_at,
+                   COUNT(s.id)::int AS skus_count
+            FROM public.product_families pf
+            LEFT JOIN public.skus s ON s.family_id = pf.id
+            WHERE pf.tenant_id = ${tenantId} OR pf.tenant_id IS NULL
+            GROUP BY pf.id
+            ORDER BY pf.created_at DESC
           `
         : sql`
-            SELECT id, tenant_id, code, name, category, description, plant_id, allergen_risk, standard_margin, status, effective_from, effective_to, created_at
-            FROM public.product_families
-            ORDER BY created_at DESC
+            SELECT pf.id, pf.tenant_id, pf.code, pf.name, pf.category, pf.description, pf.plant_id, pf.allergen_risk, pf.standard_margin, pf.status, pf.effective_from, pf.effective_to, pf.created_at,
+                   COUNT(s.id)::int AS skus_count
+            FROM public.product_families pf
+            LEFT JOIN public.skus s ON s.family_id = pf.id
+            GROUP BY pf.id
+            ORDER BY pf.created_at DESC
           `;
       const dbFamilies = await db.execute(query);
       const rows = (dbFamilies as any)?.rows || (Array.isArray(dbFamilies) ? dbFamilies : []);
@@ -1625,13 +1734,13 @@ export class MasterDataService {
           name: r.name,
           category: r.category || "Finished Goods",
           description: r.description || "",
-          plantId: r.plant_id || "PLT-01",
+          plantId: r.plant_id ? String(r.plant_id) : "",
           allergenRisk: r.allergen_risk || "None",
           standardMargin: r.standard_margin || "55.0%",
           status: r.status || "Active",
           effectiveFrom: r.effective_from || "",
           effectiveTo: r.effective_to || "",
-          skusCount: 0,
+          skusCount: Number(r.skus_count) || 0,
         }));
       }
     } catch (err: any) {
@@ -1641,11 +1750,16 @@ export class MasterDataService {
   }
 
   async createProductFamily(tenantId: string | undefined, input: any) {
-    const code = (input.code ? String(input.code).trim().toUpperCase() : `FAM-${Date.now().toString().slice(-4)}`);
-    const name = String(input.name || "Product Family").trim();
+    const name = String(input.name || "").trim();
+    if (!name) {
+      throw new BusinessRuleError("Group Name is required");
+    }
+    const code = (input.code && String(input.code).trim())
+      ? String(input.code).trim().toUpperCase()
+      : `GRP-${Date.now().toString().slice(-4)}`;
     const category = input.category || "Finished Goods";
     const description = input.description || "";
-    const plantId = input.plantId || "PLT-01";
+    const plantId = isUuidValue(input.plantId) ? input.plantId : null;
     const allergenRisk = input.allergenRisk || "None";
     const standardMargin = input.standardMargin || "55.0%";
     const status = input.status || "Active";
@@ -1653,13 +1767,23 @@ export class MasterDataService {
     const effectiveTo = input.effectiveTo || "2030-12-31";
 
     let activeTenantId: string | null = null;
-    if (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
+    if (isUuidValue(tenantId)) {
       activeTenantId = tenantId;
     } else {
       try {
         const [demoTenant] = await db.select().from(tenants).limit(1);
         if (demoTenant?.id) activeTenantId = demoTenant.id;
       } catch (_) {}
+    }
+
+    const dupRes = await db.execute(sql`
+      SELECT id FROM public.product_families
+      WHERE LOWER(code) = LOWER(${code})
+      LIMIT 1
+    `);
+    const dupRows = (dupRes as any)?.rows || (Array.isArray(dupRes) ? dupRes : []);
+    if (dupRows.length > 0) {
+      throw new BusinessRuleError(`Group Code "${code}" already exists`);
     }
 
     try {
@@ -1670,17 +1794,6 @@ export class MasterDataService {
         VALUES (
           ${activeTenantId}, ${code}, ${name}, ${category}, ${description}, ${plantId}, ${allergenRisk}, ${standardMargin}, ${status}, ${effectiveFrom}, ${effectiveTo}
         )
-        ON CONFLICT (code) DO UPDATE SET
-          name = EXCLUDED.name,
-          category = EXCLUDED.category,
-          description = EXCLUDED.description,
-          plant_id = EXCLUDED.plant_id,
-          allergen_risk = EXCLUDED.allergen_risk,
-          standard_margin = EXCLUDED.standard_margin,
-          status = EXCLUDED.status,
-          effective_from = EXCLUDED.effective_from,
-          effective_to = EXCLUDED.effective_to,
-          updated_at = NOW()
         RETURNING id, tenant_id, code, name, category, description, plant_id, allergen_risk, standard_margin, status, effective_from, effective_to
       `);
       const row = (res as any)?.rows?.[0] || (Array.isArray(res) ? res[0] : null);
@@ -1692,14 +1805,14 @@ export class MasterDataService {
           code: row.code,
           name: row.name,
           category: row.category,
-          description: row.description,
-          plantId: row.plant_id,
+          description: row.description || "",
+          plantId: row.plant_id ? String(row.plant_id) : "",
           allergenRisk: row.allergen_risk,
           standardMargin: row.standard_margin,
           status: row.status,
           effectiveFrom: row.effective_from,
           effectiveTo: row.effective_to,
-          skusCount: Number(input.skusCount) || 0,
+          skusCount: 0,
         };
       }
     } catch (err: any) {
@@ -1714,7 +1827,7 @@ export class MasterDataService {
       name,
       category,
       description,
-      plantId,
+      plantId: plantId || "",
       allergenRisk,
       standardMargin,
       status,
@@ -1725,15 +1838,34 @@ export class MasterDataService {
   }
 
   async updateProductFamily(tenantId: string | undefined, id: string, input: any) {
+    if (input.name !== undefined && !String(input.name).trim()) {
+      throw new BusinessRuleError("Group Name is required");
+    }
+    const nextCode = input.code !== undefined ? String(input.code).trim().toUpperCase() : null;
+    if (nextCode) {
+      const dupRes = await db.execute(sql`
+        SELECT id FROM public.product_families
+        WHERE LOWER(code) = LOWER(${nextCode}) AND id::text <> ${id}
+        LIMIT 1
+      `);
+      const dupRows = (dupRes as any)?.rows || (Array.isArray(dupRes) ? dupRes : []);
+      if (dupRows.length > 0) {
+        throw new BusinessRuleError(`Group Code "${nextCode}" already exists`);
+      }
+    }
+    const resolvedPlantId = input.plantId === undefined
+      ? undefined
+      : (isUuidValue(input.plantId) ? input.plantId : null);
+
     try {
       const res = await db.execute(sql`
         UPDATE public.product_families
         SET 
-          name = COALESCE(${input.name || null}, name),
-          code = COALESCE(${input.code || null}, code),
+          name = COALESCE(${input.name !== undefined ? String(input.name).trim() : null}, name),
+          code = COALESCE(${nextCode}, code),
           category = COALESCE(${input.category || null}, category),
-          description = COALESCE(${input.description || null}, description),
-          plant_id = COALESCE(${input.plantId || null}, plant_id),
+          description = COALESCE(${input.description !== undefined ? input.description : null}, description),
+          plant_id = ${resolvedPlantId === undefined ? sql`plant_id` : resolvedPlantId},
           allergen_risk = COALESCE(${input.allergenRisk || null}, allergen_risk),
           standard_margin = COALESCE(${input.standardMargin || null}, standard_margin),
           status = COALESCE(${input.status || null}, status),
@@ -1751,8 +1883,8 @@ export class MasterDataService {
           code: row.code,
           name: row.name,
           category: row.category,
-          description: row.description,
-          plantId: row.plant_id,
+          description: row.description || "",
+          plantId: row.plant_id ? String(row.plant_id) : "",
           allergenRisk: row.allergen_risk,
           standardMargin: row.standard_margin,
           status: row.status,
@@ -2879,35 +3011,49 @@ export class MasterDataService {
   // ==========================================
   async listSkus(tenantId?: string) {
     try {
-      const res = await db.execute(sql`
-        SELECT s.*, pf.name AS family_name, pf.code AS family_code
-        FROM public.skus s
-        LEFT JOIN public.product_families pf ON pf.id = s.family_id
-        ORDER BY s.created_at DESC
-      `);
+      const isTenantUuid = isUuidValue(tenantId);
+      const query = isTenantUuid
+        ? sql`
+            SELECT s.*, pf.name AS family_name, pf.code AS family_code
+            FROM public.skus s
+            LEFT JOIN public.product_families pf ON pf.id = s.family_id
+            WHERE s.tenant_id = ${tenantId}
+            ORDER BY s.created_at DESC
+          `
+        : sql`
+            SELECT s.*, pf.name AS family_name, pf.code AS family_code
+            FROM public.skus s
+            LEFT JOIN public.product_families pf ON pf.id = s.family_id
+            ORDER BY s.created_at DESC
+          `;
+      const res = await db.execute(query);
       const rows = (res as any)?.rows || (Array.isArray(res) ? res : []);
       if (rows) {
-        return rows.map((s: any) => ({
-          id: s.id,
-          skuId: s.id,
-          familyId: s.family_id || "",
-          family: s.family_name || "",
-          familyCode: s.family_code || "",
-          skuCode: s.sku_code || s.code || `SKU-${s.id.substring(0, 4)}`,
-          code: s.sku_code || s.code,
-          name: s.name || "Product SKU",
-          category: s.category === "FINISHED_GOODS" ? "Finished Goods" : s.category === "RAW_MATERIAL" ? "Raw Ingredients" : s.category === "PACKAGING" ? "Packaging" : (s.category || "Finished Goods"),
-          itemType: s.category === "FINISHED_GOODS" ? "Finished Good" : s.category === "RAW_MATERIAL" ? "Raw Material" : "Finished Good",
-          uom: s.uom || "Units",
-          plantId: s.plant_id || "PLT-01",
-          standardCost: s.standard_cost,
-          stdCost: s.standard_cost,
-          shelfLifeDays: s.shelf_life_days,
-          status: s.is_active ? "Active" : "Inactive",
-          isActive: s.is_active,
-          createdAt: s.created_at,
-          updatedAt: s.updated_at,
-        }));
+        return rows.map((s: any) => {
+          const normalizedCat = normalizeItemCategory(s.category);
+          return {
+            id: s.id,
+            skuId: s.id,
+            familyId: s.family_id ? String(s.family_id) : "",
+            family: s.family_name || "",
+            familyCode: s.family_code || "",
+            skuCode: s.sku_code || s.code || `ITM-${String(s.id).substring(0, 4).toUpperCase()}`,
+            code: s.sku_code || s.code,
+            name: s.name || "Item",
+            category: normalizedCat,
+            itemType: normalizedCat,
+            uom: s.uom || "KG",
+            plantId: s.plant_id ? String(s.plant_id) : "",
+            standardCost: s.standard_cost,
+            stdCost: s.standard_cost,
+            description: s.description || "",
+            shelfLifeDays: s.shelf_life_days,
+            status: s.is_active ? "Active" : "Inactive",
+            isActive: s.is_active,
+            createdAt: s.created_at,
+            updatedAt: s.updated_at,
+          };
+        });
       }
       return [];
     } catch (err: any) {
@@ -2917,103 +3063,147 @@ export class MasterDataService {
   }
 
   async createSku(tenantId: string | undefined, input: any) {
-    const newId = `SKU-00${inMemorySkus.length + 1}`;
-    const newSku = {
-      id: newId,
-      skuId: newId,
-      skuCode: input.skuCode || input.code || `SKU-500${inMemorySkus.length + 1}`,
-      code: input.skuCode || input.code || `SKU-500${inMemorySkus.length + 1}`,
-      name: input.name,
-      category: input.category || "Finished Goods",
-      itemType: input.itemType || "Finished Good",
-      familyId: input.familyId || "",
-      family: input.family || "",
-      uom: input.uom || "Bottles",
-      plantId: input.plantId || "PLT-01",
-      stdCost: Number(input.stdCost || input.standardCost) || 0.50,
-      revision: input.revision || "R1",
-      status: input.status || "Active",
-      approvalStatus: input.approvalStatus || "Approved",
-      shelfLifeDays: Number(input.shelfLifeDays) || 365,
-      packConfigCode: input.packConfigCode || "PCK-5001-24",
-      packSize: input.packSize || "24 x 500ml",
-      eligibleLineIds: input.eligibleLineIds || ["LIN-01", "LIN-02"],
-      stdRunRateBPH: Number(input.stdRunRateBPH) || 38000,
-      expectedYieldPct: Number(input.expectedYieldPct) || 99.0,
-    };
-    inMemorySkus.unshift(newSku);
-
-    try {
-      // Use tenantId from request; if missing, fallback to first tenant in DB
-      let tId = tenantId;
-      if (!tId) {
-        const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
-        tId = firstTenant?.id;
-      }
-      if (!tId) throw new Error("No tenantId available to persist SKU");
-      const cat = input.category || newSku.category || "Finished Goods";
-      const costRaw = String(newSku.stdCost || "0").replace(/[^\d.]/g, "");
-      const [insertedSku] = await db.insert(skus).values({
-        tenantId: tId,
-        plantId: (newSku.plantId && newSku.plantId.includes("-") && newSku.plantId.length > 20) ? newSku.plantId : null,
-        skuCode: newSku.skuCode,
-        name: newSku.name,
-        category: cat,
-        uom: newSku.uom,
-        standardCost: isNaN(Number(costRaw)) ? "0" : costRaw,
-        shelfLifeDays: newSku.shelfLifeDays,
-        familyId: isUuidValue(input.familyId) ? input.familyId : null,
-        isActive: newSku.status !== "Inactive",
-      }).returning();
-      if (insertedSku) {
-        newSku.id = insertedSku.id;
-        (newSku as any).skuId = insertedSku.id;
-      }
-    } catch (err: any) {
-      console.warn("DB insert sku error:", err.message);
-      throw new Error(`Database error saving SKU: ${err.message}`);
+    const name = String(input.name || "").trim();
+    if (!name) {
+      throw new BusinessRuleError("Item Name is required");
+    }
+    const cat = normalizeItemCategory(input.category);
+    if (!VALID_ITEM_CATEGORIES.includes(cat as any)) {
+      throw new BusinessRuleError(`Category must be one of: ${VALID_ITEM_CATEGORIES.join(", ")}`);
+    }
+    const uom = String(input.uom || "").trim();
+    if (!uom) {
+      throw new BusinessRuleError("Unit is required");
     }
 
-    return newSku;
+    let tId = isUuidValue(tenantId) ? tenantId : undefined;
+    if (!tId) {
+      const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
+      tId = firstTenant?.id;
+    }
+    if (!tId) throw new Error("No tenantId available to persist item");
+
+    const rawCode = String(input.skuCode || input.code || "").trim();
+    const skuCode = rawCode || `ITM-${Date.now().toString().slice(-6)}`;
+
+    const dupCheck = await db.execute(sql`
+      SELECT id FROM public.skus
+      WHERE tenant_id = ${tId} AND LOWER(sku_code) = LOWER(${skuCode})
+      LIMIT 1
+    `);
+    const dupRows = (dupCheck as any)?.rows || (Array.isArray(dupCheck) ? dupCheck : []);
+    if (dupRows.length > 0) {
+      throw new BusinessRuleError(`Item Code "${skuCode}" already exists`);
+    }
+
+    const costRaw = String(input.stdCost ?? input.standardCost ?? "0").replace(/[^\d.]/g, "");
+    const statusStr = String(input.status || "Active");
+    const isActive = statusStr !== "Inactive" && input.isActive !== false;
+    const validPlantId = isUuidValue(input.plantId) ? input.plantId : null;
+    const validFamilyId = isUuidValue(input.familyId) ? input.familyId : null;
+
+    const [insertedSku] = await db.insert(skus).values({
+      tenantId: tId,
+      plantId: validPlantId,
+      skuCode,
+      name,
+      category: cat,
+      uom,
+      standardCost: costRaw && !isNaN(Number(costRaw)) ? costRaw : "0",
+      description: input.description ? String(input.description) : null,
+      shelfLifeDays: Number(input.shelfLifeDays) || 365,
+      familyId: validFamilyId,
+      isActive,
+    }).returning();
+
+    return {
+      id: insertedSku.id,
+      skuId: insertedSku.id,
+      skuCode: insertedSku.skuCode,
+      code: insertedSku.skuCode,
+      name: insertedSku.name,
+      category: normalizeItemCategory(insertedSku.category),
+      familyId: insertedSku.familyId ? String(insertedSku.familyId) : "",
+      family: input.family || "",
+      uom: insertedSku.uom,
+      plantId: insertedSku.plantId ? String(insertedSku.plantId) : "",
+      standardCost: insertedSku.standardCost,
+      stdCost: insertedSku.standardCost,
+      description: insertedSku.description || "",
+      status: insertedSku.isActive ? "Active" : "Inactive",
+      isActive: insertedSku.isActive,
+      createdAt: insertedSku.createdAt,
+      updatedAt: insertedSku.updatedAt,
+    };
   }
 
   async updateSku(tenantId: string | undefined, id: string, input: any) {
-    const idx = inMemorySkus.findIndex((s) => matchKey(s, id, ["id", "skuId", "skuCode", "code", "name"]));
-    if (idx !== -1) {
-      inMemorySkus[idx] = { ...inMemorySkus[idx], ...input, lastUpdated: new Date().toISOString().substring(0, 10) };
+    if (input.name !== undefined && !String(input.name).trim()) {
+      throw new BusinessRuleError("Item Name is required");
     }
-    // Persist to PostgreSQL by matching on skuCode or id
-    try {
-      const cat = input.category !== undefined ? input.category : undefined;
-      const updates: Record<string, any> = {};
-      if (input.name) updates.name = input.name;
-      if (input.skuCode || input.code) updates.skuCode = input.skuCode || input.code;
-      if (cat) updates.category = cat;
+    const isUuid = isUuidValue(id);
+    const existingRows = isUuid
+      ? await db.select().from(skus).where(eq(skus.id, id)).limit(1)
+      : await db.select().from(skus).where(eq(skus.skuCode, id)).limit(1);
+    const existing = existingRows[0];
+    if (!existing) {
+      throw new NotFoundError("Item not found");
+    }
 
-      if (input.uom) updates.uom = input.uom;
-      if (input.familyId !== undefined) updates.familyId = isUuidValue(input.familyId) ? input.familyId : null;
-      if (input.plantId && input.plantId.includes("-") && input.plantId.length > 20) updates.plantId = input.plantId;
-      if (input.description !== undefined) updates.description = input.description;
-      if (input.stdCost !== undefined || input.standardCost !== undefined) {
-        const raw = String(input.stdCost || input.standardCost || "0").replace(/[^\d.]/g, "");
-        updates.standardCost = isNaN(Number(raw)) ? "0" : raw;
+    const updates: Record<string, any> = { updatedAt: new Date() };
+    if (input.name !== undefined) updates.name = String(input.name).trim();
+    if (input.skuCode !== undefined || input.code !== undefined) {
+      const nextCode = String(input.skuCode || input.code || "").trim();
+      if (!nextCode) throw new BusinessRuleError("Item Code cannot be empty");
+      const dupCheck = await db.execute(sql`
+        SELECT id FROM public.skus
+        WHERE tenant_id = ${existing.tenantId} AND LOWER(sku_code) = LOWER(${nextCode}) AND id <> ${existing.id}
+        LIMIT 1
+      `);
+      const dupRows = (dupCheck as any)?.rows || (Array.isArray(dupCheck) ? dupCheck : []);
+      if (dupRows.length > 0) {
+        throw new BusinessRuleError(`Item Code "${nextCode}" already exists`);
       }
-      // DB skus table has no 'status' column — map to is_active boolean
-      if (input.status !== undefined) updates.isActive = (input.status === "Active" || input.status === "ACTIVE" || input.status === true);
-      if (input.isActive !== undefined) updates.isActive = Boolean(input.isActive);
-      if (Object.keys(updates).length > 0) {
-        // Try matching by UUID first, then by skuCode
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-        if (isUuid) {
-          await db.update(skus).set(updates).where(eq(skus.id, id));
-        } else {
-          await db.update(skus).set(updates).where(eq(skus.skuCode, id));
-        }
-      }
-    } catch (err: any) {
-      console.warn("DB update sku error:", err.message);
+      updates.skuCode = nextCode;
     }
-    return idx !== -1 ? inMemorySkus[idx] : { id, ...input };
+    if (input.category !== undefined) {
+      const cat = normalizeItemCategory(input.category);
+      if (!VALID_ITEM_CATEGORIES.includes(cat as any)) {
+        throw new BusinessRuleError(`Category must be one of: ${VALID_ITEM_CATEGORIES.join(", ")}`);
+      }
+      updates.category = cat;
+    }
+    if (input.uom !== undefined) {
+      if (!String(input.uom).trim()) throw new BusinessRuleError("Unit is required");
+      updates.uom = String(input.uom).trim();
+    }
+    if (input.familyId !== undefined) updates.familyId = isUuidValue(input.familyId) ? input.familyId : null;
+    if (input.plantId !== undefined) updates.plantId = isUuidValue(input.plantId) ? input.plantId : null;
+    if (input.description !== undefined) updates.description = input.description ? String(input.description) : null;
+    if (input.stdCost !== undefined || input.standardCost !== undefined) {
+      const raw = String(input.stdCost ?? input.standardCost ?? "0").replace(/[^\d.]/g, "");
+      updates.standardCost = raw && !isNaN(Number(raw)) ? raw : "0";
+    }
+    if (input.status !== undefined) updates.isActive = (input.status === "Active" || input.status === "ACTIVE" || input.status === true);
+    if (input.isActive !== undefined) updates.isActive = Boolean(input.isActive);
+
+    const [updated] = await db.update(skus).set(updates).where(eq(skus.id, existing.id)).returning();
+    return {
+      id: updated.id,
+      skuId: updated.id,
+      skuCode: updated.skuCode,
+      code: updated.skuCode,
+      name: updated.name,
+      category: normalizeItemCategory(updated.category),
+      familyId: updated.familyId ? String(updated.familyId) : "",
+      uom: updated.uom,
+      plantId: updated.plantId ? String(updated.plantId) : "",
+      standardCost: updated.standardCost,
+      stdCost: updated.standardCost,
+      description: updated.description || "",
+      status: updated.isActive ? "Active" : "Inactive",
+      isActive: updated.isActive,
+    };
   }
 
   async deleteSku(tenantId: string | undefined, id: string) {
@@ -3156,29 +3346,31 @@ export class MasterDataService {
       }
       if (!resolvedTenantId) throw new Error("No tenant available");
 
-      // 2. Resolve or create finished product SKU
+      // 2. Resolve finished product SKU strictly from Item Master (no duplicate SKU creation)
       let skuId: string | null = null;
+      const requestedParent = input.finishedSkuId || input.skuId || input.finishedSkuName;
       if (input.finishedSkuId || input.skuId) {
-        const rawSku = input.finishedSkuId || input.skuId;
-        const isUuid = rawSku && rawSku.length === 36 && rawSku.includes("-");
-        const condition = isUuid 
-          ? or(eq(skus.id, rawSku), eq(skus.skuCode, rawSku), ilike(skus.name, rawSku))
-          : or(eq(skus.skuCode, rawSku), ilike(skus.name, rawSku));
-        
+        const rawSku = String(input.finishedSkuId || input.skuId).trim();
+        const condition = isUuidValue(rawSku)
+          ? and(eq(skus.tenantId, resolvedTenantId), or(eq(skus.id, rawSku), eq(skus.skuCode, rawSku), ilike(skus.name, rawSku)))
+          : and(eq(skus.tenantId, resolvedTenantId), or(eq(skus.skuCode, rawSku), ilike(skus.name, rawSku)));
+
         const [skuMatch] = await db.select({ id: skus.id }).from(skus).where(condition).limit(1);
         if (skuMatch) skuId = skuMatch.id;
       }
       if (!skuId && input.finishedSkuName) {
-        const [nameMatch] = await db.select({ id: skus.id }).from(skus).where(ilike(skus.name, input.finishedSkuName)).limit(1);
+        const [nameMatch] = await db
+          .select({ id: skus.id })
+          .from(skus)
+          .where(and(eq(skus.tenantId, resolvedTenantId), ilike(skus.name, String(input.finishedSkuName).trim())))
+          .limit(1);
         if (nameMatch) skuId = nameMatch.id;
       }
+      if (!skuId && requestedParent) {
+        throw new ValidationError(`Referenced Product SKU '${requestedParent}' was not found in Item Master.`);
+      }
       if (!skuId) {
-        const [fallbackSku] = await db.select({ id: skus.id }).from(skus).limit(1);
-        if (fallbackSku) {
-          skuId = fallbackSku.id;
-        } else {
-          throw new Error("No SKU available in database. Please register an SKU first in SKU Master.");
-        }
+        throw new ValidationError("A valid finished product SKU from Item Master is required to create a BOM.");
       }
 
       // 3. Prepare BOM fields
@@ -3186,8 +3378,12 @@ export class MasterDataService {
       const name = String(input.finishedSkuName || input.name || bomNumber).trim();
       const version = input.revision || "R1";
       const batchSizeNum = Number(String(input.batchSize || "10000").replace(/[^\d.]/g, "")) || 10000;
-      const batchUom = String(input.batchSize || "").toLowerCase().includes("liter") ? "Liters" : "Units";
+      const rawBatchUom = input.batchUom || (String(input.batchSize || "").toLowerCase().includes("liter") ? "Liters" : String(input.batchSize || "").toLowerCase().includes("kg") ? "KG" : "Units");
+      const batchUom = normalizeUom(rawBatchUom, "Units");
       const yieldNum = Number(String(input.yieldTarget || input.yieldPercent || "99.0").replace(/[^\d.]/g, "")) || 99.0;
+      if (batchSizeNum <= 0 || yieldNum <= 0 || yieldNum > 100) {
+        throw new ValidationError("BOM batch size must be positive and yield percentage must be between 0 and 100.");
+      }
       const status = input.status || "Draft";
       const approvalStatus = input.approvalStatus || (status === "Active" ? "Approved" : "Draft");
       const createdBy = input.createdBy || "Sarah Jenkins";
@@ -3215,55 +3411,62 @@ export class MasterDataService {
       if (Array.isArray(input.components) && input.components.length > 0) {
         for (let i = 0; i < input.components.length; i++) {
           const comp = input.components[i];
-          let compSkuId: string | null = null;
+          let matchedComp: { id: string; skuCode: string; name: string; uom: string } | null = null;
           if (comp.skuId || comp.skuCode) {
-            const raw = comp.skuId || comp.skuCode;
-            const isUuid = raw && raw.length === 36 && raw.includes("-");
-            const condition = isUuid
-              ? or(eq(skus.id, raw), eq(skus.skuCode, raw), ilike(skus.name, comp.name || ""))
-              : or(eq(skus.skuCode, raw), ilike(skus.name, comp.name || ""));
-            
-            const [cMatch] = await db.select({ id: skus.id }).from(skus).where(condition).limit(1);
-            if (cMatch) compSkuId = cMatch.id;
+            const raw = String(comp.skuId || comp.skuCode).trim();
+            const condition = isUuidValue(raw)
+              ? and(eq(skus.tenantId, resolvedTenantId), or(eq(skus.id, raw), eq(skus.skuCode, raw)))
+              : and(eq(skus.tenantId, resolvedTenantId), eq(skus.skuCode, raw));
+            const [cMatch] = await db
+              .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+              .from(skus)
+              .where(condition)
+              .limit(1);
+            if (cMatch) matchedComp = cMatch;
           }
-          if (!compSkuId && comp.name) {
-            const [cMatch] = await db.select({ id: skus.id }).from(skus).where(ilike(skus.name, comp.name)).limit(1);
-            if (cMatch) compSkuId = cMatch.id;
+          if (!matchedComp && comp.name) {
+            const [cMatch] = await db
+              .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+              .from(skus)
+              .where(and(eq(skus.tenantId, resolvedTenantId), ilike(skus.name, String(comp.name).trim())))
+              .limit(1);
+            if (cMatch) matchedComp = cMatch;
           }
-          if (!compSkuId) {
-            try {
-              const [newCompSku] = await db.insert(skus).values({
-                tenantId: resolvedTenantId,
-                skuCode: comp.skuCode || `ING-${Date.now().toString().slice(-4)}-${i}`,
-                name: comp.name || "Recipe Component",
-                category: "RAW_MATERIAL",
-                uom: comp.uom || "Kg",
-                standardCost: "5.00",
-                isActive: true,
-              }).returning({ id: skus.id });
-              if (newCompSku) compSkuId = newCompSku.id;
-            } catch {}
+          if (!matchedComp) {
+            throw new ValidationError(
+              `BOM component '${comp.skuCode || comp.name || comp.skuId || `#${i + 1}`}' must reference an existing Item Master SKU.`
+            );
           }
+
+          const compQty = Number(comp.quantity);
+          if (!Number.isFinite(compQty) || compQty <= 0) {
+            throw new ValidationError(`BOM component '${matchedComp.skuCode}' quantity must be greater than 0.`);
+          }
+          const compScrap = Number(String(comp.scrapFactor ?? comp.scrapPercentage ?? "0").replace(/[^\d.-]/g, "")) || 0;
+          if (compScrap < 0) {
+            throw new ValidationError(`BOM component '${matchedComp.skuCode}' scrap percentage cannot be negative.`);
+          }
+          const compUom = normalizeUom(comp.uom || matchedComp.uom, matchedComp.uom || "Units");
 
           const [insItem] = await db.insert(bomItems).values({
             bomId: newBomId,
-            componentSkuId: compSkuId || skuId!,
-            componentName: comp.name || "Component Ingredient",
-            skuCode: comp.skuCode || "ING-1001",
-            quantity: String(Number(comp.quantity) || 100),
-            scrapPercentage: String(Number(String(comp.scrapFactor || "0.5").replace(/[^\d.]/g, "")) || 0.5),
-            uom: comp.uom || "Kg",
+            componentSkuId: matchedComp.id,
+            componentName: matchedComp.name,
+            skuCode: matchedComp.skuCode,
+            quantity: String(compQty),
+            scrapPercentage: String(compScrap),
+            uom: compUom,
             sequence: i + 1,
-            stage: comp.type || "MIXING",
+            stage: comp.type || comp.stage || "MIXING",
           }).returning();
 
           componentsRes.push({
             id: insItem?.id || `cmp-${i}`,
-            skuId: compSkuId || skuId,
-            skuCode: comp.skuCode || "ING-1001",
-            name: comp.name || "Component Ingredient",
-            quantity: Number(comp.quantity) || 100,
-            uom: comp.uom || "Kg",
+            skuId: matchedComp.id,
+            skuCode: matchedComp.skuCode,
+            name: matchedComp.name,
+            quantity: compQty,
+            uom: compUom,
             scrapFactor: `${comp.scrapFactor || "0.5%"}`,
             type: comp.type || "MIXING"
           });

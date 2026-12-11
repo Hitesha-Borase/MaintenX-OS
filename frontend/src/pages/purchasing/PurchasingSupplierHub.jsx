@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ShoppingBag,
   Truck,
@@ -35,10 +35,17 @@ import { Modal } from "../../components/common/Modal";
 import { INITIAL_PURCHASE_ORDERS, SUPPLIERS } from "../../data/mockPurchasing";
 import { useApp } from "../../context/AppContext";
 import warehouseService from "../../services/warehouseService";
+import {
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../utils/quickCreateNav";
 
 export function PurchasingSupplierHub() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { addToast } = useApp();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   // Detect which menu item was clicked
   const isSuppliersPage = location.pathname.includes("supplier");
@@ -100,6 +107,11 @@ export function PurchasingSupplierHub() {
 
   useEffect(() => {
     fetchPurchasingData();
+    const qc = getQuickCreateTargetContext(location, ["/warehouse/suppliers", "/warehouse/purchasing", "/purchasing"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsAddSupplierModalOpen(true);
+    }
   }, [location.pathname]);
 
   // PO Modals & Edit States
@@ -279,6 +291,21 @@ export function PurchasingSupplierHub() {
       const saved = res?.data?.data || res?.data || res || created;
       await fetchPurchasingData();
       addToast(`Approved Supplier ${saved.name || newSupplier.name} (${saved.supplierCode || supCode}) registered!`, "success");
+      setIsAddSupplierModalOpen(false);
+      setNewSupplier({
+        name: "",
+        supplierCode: "",
+        category: "Raw Material Concentrate",
+        materialsSupplied: "",
+        contactEmail: "",
+        contactPhone: "",
+        avgLeadTimeDays: 4,
+        riskRating: "Low Risk"
+      });
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, saved);
+      }
+      return;
     } catch (err) {
       setSuppliers((prev) => [created, ...prev]);
       addToast(`Approved Supplier ${created.name} (${created.supplierCode}) registered!`, "success");
@@ -295,6 +322,9 @@ export function PurchasingSupplierHub() {
       avgLeadTimeDays: 4,
       riskRating: "Low Risk"
     });
+    if (quickCreateCtx) {
+      completeQuickCreateAndReturn(navigate, created);
+    }
   };
 
   // Handle Supplier Edit via Backend API
@@ -1277,7 +1307,13 @@ export function PurchasingSupplierHub() {
 
       {/* REGISTER APPROVED VENDOR MODAL */}
       {isAddSupplierModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsAddSupplierModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsAddSupplierModalOpen(false);
+            if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+          }}
+        >
           <div
             className="modal-content"
             style={{ maxWidth: "540px", margin: "16px", borderRadius: "14px" }}
@@ -1294,10 +1330,13 @@ export function PurchasingSupplierHub() {
               }}
             >
               <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Register Approved Supplier
+                Add Supplier
               </h2>
               <button
-                onClick={() => setIsAddSupplierModalOpen(false)}
+                onClick={() => {
+                  setIsAddSupplierModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
                 style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
               >
                 <X size={18} />
@@ -1420,7 +1459,14 @@ export function PurchasingSupplierHub() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "16px" }}>
-                <Button variant="secondary" onClick={() => setIsAddSupplierModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => {
+                    setIsAddSupplierModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" icon={Plus}>

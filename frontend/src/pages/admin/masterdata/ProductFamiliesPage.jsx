@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Boxes,
   Plus,
@@ -22,10 +23,27 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function ProductFamiliesPage() {
-  const { productFamilies = [], setProductFamilies, addProductFamily, updateProductFamily, deleteProductFamily, toggleProductFamilyStatus, skus = [], plants = [], activePlantId } = useMasterData();
+  const { productFamilies = [], setProductFamilies, addProductFamily, updateProductFamily, deleteProductFamily, toggleProductFamilyStatus, skus = [], plants = [], setPlants, activePlantId } = useMasterData();
   const { addToast } = useApp();
+  const { currentRole, role } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || role || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || role) || ["plant_manager"].includes(roleIdToken);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchFamilies = React.useCallback(async () => {
     try {
@@ -41,6 +59,31 @@ export function ProductFamiliesPage() {
 
   useEffect(() => {
     fetchFamilies();
+    masterDataService.getPlants().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setPlants === "function") setPlants(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const updatedDraft = { ...resume.draft };
+      if (resume.result?.id && resume.targetField === "plantId") {
+        updatedDraft.plantId = resume.result.id;
+      }
+      if (resume.modalKey === "edit_family") {
+        setEditingFamily(updatedDraft);
+      } else {
+        setNewFamily((prev) => ({ ...prev, ...updatedDraft }));
+        setIsModalOpen(true);
+      }
+      return;
+    }
+
+    const qc = getQuickCreateTargetContext(location, ["/master-data/product-families", "/master-data/families"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []); // Run on mount only
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -53,17 +96,13 @@ export function ProductFamiliesPage() {
   const [newFamily, setNewFamily] = useState({
     code: "",
     name: "",
-    category: "Finished Goods",
-    description: "",
     plantId: plants[0]?.id || activePlantId || "",
-    allergenRisk: "None",
-    standardMargin: "55.0%",
-    effectiveFrom: new Date().toISOString().substring(0, 10),
-    effectiveTo: "2030-12-31"
+    description: "",
+    status: "Active"
   });
 
   useEffect(() => {
-    if (plants.length > 0 && (!newFamily.plantId || newFamily.plantId === "PLT-01")) {
+    if (plants.length > 0 && !newFamily.plantId) {
       setNewFamily((prev) => ({ ...prev, plantId: plants[0].id }));
     }
   }, [plants]);
@@ -73,22 +112,20 @@ export function ProductFamiliesPage() {
     setNewFamily({
       code: "",
       name: "",
-      category: "Finished Goods",
-      description: "",
       plantId: defaultPlant,
-      allergenRisk: "None",
-      standardMargin: "55.0%",
-      effectiveFrom: new Date().toISOString().substring(0, 10),
-      effectiveTo: "2030-12-31"
+      description: "",
+      status: "Active"
     });
     setIsModalOpen(true);
   };
 
-  const totalSKUs = useMemo(() => {
-    return productFamilies.reduce((sum, f) => {
-      const linked = skus.filter((s) => s.familyId === (f.familyId || f.id) || s.family === f.name).length;
-      return sum + linked;
-    }, 0);
+  const getAssociatedItems = (group) => {
+    const gid = group.familyId || group.id;
+    return skus.filter((s) => s.familyId === gid || (!s.familyId && s.family === group.name));
+  };
+
+  const totalAssociatedItems = useMemo(() => {
+    return productFamilies.reduce((sum, f) => sum + getAssociatedItems(f).length, 0);
   }, [productFamilies, skus]);
 
   const filteredFamilies = useMemo(() => {
@@ -100,7 +137,6 @@ export function ProductFamiliesPage() {
         !q ||
         f.name.toLowerCase().includes(q) ||
         f.code.toLowerCase().includes(q) ||
-        (f.allergenRisk || "").toLowerCase().includes(q) ||
         (f.description || "").toLowerCase().includes(q);
 
       return matchesPlant && matchesStatus && matchesSearch;
@@ -109,83 +145,104 @@ export function ProductFamiliesPage() {
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!newFamily.name.trim()) {
-      addToast("Please provide product family name.", "warning");
+      addToast("Group Name is required.", "warning");
       return;
     }
 
     if (newFamily.code && productFamilies.some((f) => f.code.toLowerCase() === newFamily.code.trim().toLowerCase())) {
-      addToast(`Family Code "${newFamily.code}" already exists.`, "warning");
+      addToast(`Group Code "${newFamily.code}" already exists.`, "warning");
       return;
     }
 
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const resolvedPlantId = (newFamily.plantId && uuidRegex.test(String(newFamily.plantId)))
       ? newFamily.plantId
-      : (plants[0]?.id && uuidRegex.test(String(plants[0].id)) ? plants[0].id : null);
-    const payload = { ...newFamily, plantId: resolvedPlantId };
+      : "";
+    const payload = {
+      code: newFamily.code.trim(),
+      name: newFamily.name.trim(),
+      plantId: resolvedPlantId,
+      description: newFamily.description,
+      status: newFamily.status || "Active"
+    };
 
     try {
-      if (typeof addProductFamily === "function") {
-        await addProductFamily(payload);
-      } else {
-        await masterDataService.createProductFamily(payload);
-      }
-      addToast(`Product family "${newFamily.name}" registered in database!`, "success");
+      setIsSubmitting(true);
+      const res = await masterDataService.createProductFamily(payload);
+      const created = res?.data !== undefined ? res.data : res;
+      addToast(`Product Group "${payload.name}" created successfully.`, "success");
       await fetchFamilies();
+      setIsModalOpen(false);
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, created || payload);
+      }
     } catch (err) {
-      console.warn("Add family error:", err);
-      addToast(`Failed to register product family: ${err.message}`, "error");
+      console.warn("Add Product Group error:", err);
+      addToast(err.message || "Failed to save Product Group.", "error");
+    } finally {
+      setIsSubmitting(false);
     }
-    setIsModalOpen(false);
-
-    setNewFamily({
-      code: "",
-      name: "",
-      category: "Finished Goods",
-      description: "",
-      plantId: plants[0]?.id || activePlantId || "",
-      allergenRisk: "None",
-      standardMargin: "55.0%",
-      effectiveFrom: new Date().toISOString().substring(0, 10),
-      effectiveTo: "2030-12-31"
-    });
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editingFamily.name.trim()) {
-      addToast("Please provide family description.", "warning");
+      addToast("Group Name is required.", "warning");
       return;
     }
 
     const targetId = editingFamily.familyId || editingFamily.id || editingFamily.code;
+    if (
+      editingFamily.code &&
+      productFamilies.some(
+        (f) => (f.familyId || f.id) !== targetId && f.code.toLowerCase() === editingFamily.code.trim().toLowerCase()
+      )
+    ) {
+      addToast(`Group Code "${editingFamily.code}" already exists.`, "warning");
+      return;
+    }
+
     try {
-      const updatedRes = await masterDataService.updateProductFamily(targetId, editingFamily);
-      const updated = updatedRes?.data !== undefined ? updatedRes.data : updatedRes;
-      addToast(`Product family "${editingFamily.name}" updated in database!`, "success");
-      if (updated && typeof updateProductFamily === "function") {
-        updateProductFamily(targetId, updated);
-      }
+      await masterDataService.updateProductFamily(targetId, {
+        code: editingFamily.code,
+        name: editingFamily.name,
+        plantId: editingFamily.plantId || "",
+        description: editingFamily.description || "",
+        status: editingFamily.status || "Active"
+      });
+      addToast(`Product Group "${editingFamily.name}" updated successfully.`, "success");
+      await fetchFamilies();
+      setEditingFamily(null);
+    } catch (err) {
+      addToast(err.message || "Failed to update Product Group.", "error");
+    }
+  };
+
+  const handleToggleGroupStatus = async (group) => {
+    const targetId = group.familyId || group.id;
+    const nextStatus = group.status === "Active" ? "Inactive" : "Active";
+    try {
+      await masterDataService.updateProductFamily(targetId, { status: nextStatus });
+      addToast(`Product Group "${group.name}" marked ${nextStatus}.`, "info");
       await fetchFamilies();
     } catch (err) {
-      console.warn("Update family error:", err);
-      if (typeof updateProductFamily === "function") updateProductFamily(targetId, editingFamily);
+      addToast(err.message || "Failed to update status.", "error");
     }
-    setEditingFamily(null);
   };
 
   const handleDelete = async (familyId, name) => {
-    if (window.confirm(`Are you sure you want to delete Product Family "${name}"?`)) {
+    if (window.confirm(`Are you sure you want to delete Product Group "${name}"?`)) {
       try {
         await masterDataService.deleteProductFamily(familyId);
         if (typeof deleteProductFamily === "function") deleteProductFamily(familyId);
-        addToast(`Product family "${name}" deleted from database.`, "info");
+        addToast(`Product group "${name}" deleted from database.`, "info");
         await fetchFamilies();
       } catch (err) {
         console.warn("Delete family error:", err);
         if (typeof deleteProductFamily === "function") deleteProductFamily(familyId);
-        addToast(`Product family "${name}" deleted.`, "info");
+        addToast(`Product group "${name}" deleted.`, "info");
       }
       if (viewingFamily && (viewingFamily.familyId === familyId || viewingFamily.id === familyId || viewingFamily.code === familyId)) {
         setViewingFamily(null);
@@ -203,15 +260,15 @@ export function ProductFamiliesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Product Families Master
+              Product Groups
             </h1>
-            <Badge variant="cyan">{productFamilies.length} FAMILIES CONFIGURED</Badge>
+            <Badge variant="cyan">{productFamilies.length} Groups</Badge>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="primary" icon={Plus} onClick={handleOpenAddModal} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Add Product Family
+            + Add Product Group
           </Button>
         </div>
       </div>
@@ -228,36 +285,26 @@ export function ProductFamiliesPage() {
         }}
       >
         <StatCard
-          title="Active Families"
+          title="Active Groups"
           value={productFamilies.filter((f) => f.status === "Active").length.toString()}
           unit=""
           icon={Boxes}
           colorVariant="emerald"
         />
         <StatCard
-          title="Associated SKUs"
-          value={totalSKUs.toString()}
+          title="Associated Items"
+          value={totalAssociatedItems.toString()}
           unit=""
           icon={Tag}
           colorVariant="cyan"
         />
         <StatCard
-          title="Target Gross Margin"
-          value={
-            productFamilies.length > 0
-              ? `${(
-                  productFamilies.reduce((acc, f) => {
-                    const num = parseFloat(String(f.targetMargin || "0").replace(/[^0-9.]/g, ""));
-                    return acc + (Number.isNaN(num) ? 0 : num);
-                  }, 0) / productFamilies.length
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
+          title="Total Groups"
+          value={productFamilies.length.toString()}
           unit=""
-          icon={Percent}
+          icon={Layers}
           colorVariant="amber"
         />
-
       </div>
 
       {/* Main Table Card */}
@@ -295,7 +342,7 @@ export function ProductFamiliesPage() {
             />
             <input
               type="text"
-              placeholder="Search product family by name, code or allergen..."
+              placeholder="Search by Group Code, Group Name, or Description..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="form-input"
@@ -339,12 +386,10 @@ export function ProductFamiliesPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Family Code</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Family Name & Description</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Linked SKUs</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Allergen Risk</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Target Margin</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Group Code</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Group Name</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Associated Items</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
@@ -352,16 +397,16 @@ export function ProductFamiliesPage() {
             <tbody>
               {filteredFamilies.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
-                    No product families found matching filters.
+                  <td colSpan={6} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No product groups found matching filters.
                   </td>
                 </tr>
               ) : (
                 filteredFamilies.map((f) => {
                   const fid = f.familyId || f.id;
-                  const linkedCount = skus.filter((s) => s.familyId === fid || s.family === f.name).length;
+                  const linkedCount = getAssociatedItems(f).length;
                   const plant = plants.find((p) => p.id === f.plantId || p.code === f.plantId || p.name === f.plantId);
-                  const plantName = plant ? plant.name.split(" - ")[0] : (f.plantId || "Plant Facility");
+                  const plantName = plant ? plant.name.split(" - ")[0] : "—";
                   return (
                     <tr key={fid || f.code} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                       <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontWeight: 800, color: "#8C5B23" }}>
@@ -369,10 +414,9 @@ export function ProductFamiliesPage() {
                       </td>
                       <td style={{ padding: "12px 16px" }}>
                         <div style={{ fontWeight: 800, color: "var(--text-primary)", fontSize: "13px" }}>{f.name}</div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                          <Badge variant="cyan">{f.category || "Finished Goods"}</Badge>
-                          {f.description && <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>{f.description}</span>}
-                        </div>
+                        {f.description && (
+                          <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>{f.description}</div>
+                        )}
                       </td>
                       <td style={{ padding: "12px 16px", fontSize: "12px", color: "var(--text-secondary)" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
@@ -381,21 +425,11 @@ export function ProductFamiliesPage() {
                         </div>
                       </td>
                       <td style={{ padding: "12px 16px" }}>
-                        <Badge variant="cyan">{linkedCount} Master SKUs</Badge>
-                      </td>
-                      <td style={{ padding: "12px 16px" }}>
-                        {f.allergenRisk && f.allergenRisk !== "None" ? (
-                          <Badge variant="amber">{f.allergenRisk}</Badge>
-                        ) : (
-                          <Badge variant="emerald">None (Safe)</Badge>
-                        )}
-                      </td>
-                      <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#D97706" }}>
-                        {f.standardMargin || "55%"}
+                        <Badge variant="cyan">{linkedCount} Items</Badge>
                       </td>
                       <td style={{ padding: "12px 16px" }}>
                         <button
-                          onClick={() => toggleProductFamilyStatus(fid)}
+                          onClick={() => handleToggleGroupStatus(f)}
                           style={{ background: "none", border: "none", cursor: "pointer", padding: 0 }}
                           title="Click to toggle status"
                         >
@@ -406,7 +440,7 @@ export function ProductFamiliesPage() {
                         <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                           <button
                             onClick={() => setViewingFamily({ ...f, familyId: fid, id: fid })}
-                            title="View Product Family Details"
+                            title="View Product Group Details"
                             style={{
                               width: "30px",
                               height: "30px",
@@ -424,7 +458,7 @@ export function ProductFamiliesPage() {
                           </button>
                           <button
                             onClick={() => setEditingFamily({ ...f, familyId: fid, id: fid })}
-                            title="Edit Product Family"
+                            title="Edit Product Group"
                             style={{
                               width: "30px",
                               height: "30px",
@@ -442,7 +476,7 @@ export function ProductFamiliesPage() {
                           </button>
                           <button
                             onClick={() => handleDelete(fid, f.name)}
-                            title="Delete Product Family"
+                            title="Delete Product Group"
                             style={{
                               width: "30px",
                               height: "30px",
@@ -471,28 +505,44 @@ export function ProductFamiliesPage() {
 
       {/* ADD FAMILY MODAL */}
       {isModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsModalOpen(false);
+            if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+          }}
+        >
           <div className="modal-content" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Boxes size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Add New Product Family
+                  Add Product Group
                 </h2>
               </div>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {quickCreateCtx && (
+                <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.1)", border: "1px solid rgba(200, 149, 71, 0.3)", fontSize: "12px", color: "#8C5B23", fontWeight: 600 }}>
+                  Quick Create Mode: After saving, you will return directly to your previous form with this Product Group selected.
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Family Code *</label>
+                  <label className="form-label">Group Code (Optional)</label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. FAM-05"
+                    placeholder="Auto-generated if blank"
                     value={newFamily.code}
                     onChange={(e) => setNewFamily({ ...newFamily, code: e.target.value.toUpperCase() })}
                     className="form-input"
@@ -500,11 +550,11 @@ export function ProductFamiliesPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Family Name *</label>
+                  <label className="form-label">Group Name *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Cold-Pressed Premium Juices"
+                    placeholder="e.g. Smoked Sausages"
                     value={newFamily.name}
                     onChange={(e) => setNewFamily({ ...newFamily, name: e.target.value })}
                     className="form-input"
@@ -515,72 +565,55 @@ export function ProductFamiliesPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Plant Facility *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Plant"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_family",
+                            targetField: "plantId",
+                            draft: newFamily,
+                            targetRoute: "/organization/plants",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
                     value={newFamily.plantId}
                     onChange={(e) => setNewFamily({ ...newFamily, plantId: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
+                    <option value="">-- Optional (All Plants) --</option>
                     {plants.map((p) => (
                       <option key={p.id} value={p.id}>{p.name.split(" - ")[0]}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Category / Classification *</label>
-                  <input
-                    type="text"
-                    required
-                    list="family-category-suggestions"
-                    placeholder="e.g. Finished Goods or Beverages"
-                    value={newFamily.category}
-                    onChange={(e) => setNewFamily({ ...newFamily, category: e.target.value })}
+                  <label className="form-label">Status</label>
+                  <select
+                    value={newFamily.status}
+                    onChange={(e) => setNewFamily({ ...newFamily, status: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                  <datalist id="family-category-suggestions">
-                    <option value="Finished Goods" />
-                    <option value="Raw Ingredients" />
-                    <option value="Packaging" />
-                    <option value="Beverages" />
-                    <option value="Dairy & Frozen" />
-                    <option value="Bakery & Snacks" />
-                    <option value="Work-In-Progress" />
-                  </datalist>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label className="form-label">Target Gross Margin</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 58.0%"
-                    value={newFamily.standardMargin}
-                    onChange={(e) => setNewFamily({ ...newFamily, standardMargin: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">Allergen Risk Profile</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. None or Ginger Extract"
-                    value={newFamily.allergenRisk}
-                    onChange={(e) => setNewFamily({ ...newFamily, allergenRisk: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
                 </div>
               </div>
 
               <div>
-                <label className="form-label">Description / Scope</label>
+                <label className="form-label">Description</label>
                 <textarea
                   rows={2}
-                  placeholder="Technical description of this product line..."
+                  placeholder="Optional description of this product group..."
                   value={newFamily.description}
                   onChange={(e) => setNewFamily({ ...newFamily, description: e.target.value })}
                   className="form-input"
@@ -588,35 +621,20 @@ export function ProductFamiliesPage() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label className="form-label">Effective From</label>
-                  <input
-                    type="date"
-                    value={newFamily.effectiveFrom}
-                    onChange={(e) => setNewFamily({ ...newFamily, effectiveFrom: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">Effective To</label>
-                  <input
-                    type="date"
-                    value={newFamily.effectiveTo}
-                    onChange={(e) => setNewFamily({ ...newFamily, effectiveTo: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                </div>
-              </div>
-
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Save Product Family
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Product Group"}
                 </Button>
               </div>
             </form>
@@ -632,7 +650,7 @@ export function ProductFamiliesPage() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Edit2 size={16} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Edit Product Family — {editingFamily.code}
+                  Edit Product Group — {editingFamily.code}
                 </h2>
               </div>
               <button onClick={() => setEditingFamily(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -643,18 +661,18 @@ export function ProductFamiliesPage() {
             <form onSubmit={handleEditSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Family Code *</label>
+                  <label className="form-label">Group Code *</label>
                   <input
                     type="text"
                     required
                     value={editingFamily.code}
-                    onChange={(e) => setEditingFamily({ ...editingFamily, code: e.target.value })}
+                    onChange={(e) => setEditingFamily({ ...editingFamily, code: e.target.value.toUpperCase() })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   />
                 </div>
                 <div>
-                  <label className="form-label">Family Name *</label>
+                  <label className="form-label">Group Name *</label>
                   <input
                     type="text"
                     required
@@ -668,57 +686,52 @@ export function ProductFamiliesPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Plant Facility</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Plant"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_family",
+                            targetField: "plantId",
+                            draft: newFamily,
+                            targetRoute: "/organization/plants",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
-                    value={editingFamily.plantId}
+                    value={editingFamily.plantId || ""}
                     onChange={(e) => setEditingFamily({ ...editingFamily, plantId: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
+                    <option value="">-- Optional (All Plants) --</option>
                     {plants.map((p) => (
                       <option key={p.id} value={p.id}>{p.name.split(" - ")[0]}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Category / Classification *</label>
-                  <input
-                    type="text"
-                    required
-                    list="family-category-suggestions"
-                    value={editingFamily.category || "Finished Goods"}
-                    onChange={(e) => setEditingFamily({ ...editingFamily, category: e.target.value })}
+                  <label className="form-label">Status</label>
+                  <select
+                    value={editingFamily.status || "Active"}
+                    onChange={(e) => setEditingFamily({ ...editingFamily, status: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label className="form-label">Target Gross Margin</label>
-                  <input
-                    type="text"
-                    value={editingFamily.standardMargin}
-                    onChange={(e) => setEditingFamily({ ...editingFamily, standardMargin: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
-                </div>
-                <div>
-                  <label className="form-label">Allergen Risk Profile</label>
-                  <input
-                    type="text"
-                    value={editingFamily.allergenRisk}
-                    onChange={(e) => setEditingFamily({ ...editingFamily, allergenRisk: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  />
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
                 </div>
               </div>
 
               <div>
-                <label className="form-label">Description / Scope</label>
+                <label className="form-label">Description</label>
                 <textarea
                   rows={2}
                   value={editingFamily.description || ""}
@@ -729,11 +742,11 @@ export function ProductFamiliesPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setEditingFamily(null)}>
+                <Button variant="secondary" type="button" onClick={() => setEditingFamily(null)}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit">
-                  Update Product Family
+                  Update Product Group
                 </Button>
               </div>
             </form>
@@ -741,15 +754,15 @@ export function ProductFamiliesPage() {
         </div>
       )}
 
-      {/* VIEW PRODUCT FAMILY DETAILS MODAL */}
+      {/* VIEW PRODUCT GROUP DETAILS MODAL */}
       {viewingFamily && (
         <div className="modal-backdrop" onClick={() => setViewingFamily(null)}>
-          <div className="modal-content" style={{ maxWidth: "520px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "560px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Eye size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Product Family Details
+                  Product Group Details
                 </h2>
               </div>
               <button onClick={() => setViewingFamily(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -760,7 +773,7 @@ export function ProductFamiliesPage() {
             <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "12px", borderBottom: "1px solid var(--border-subtle)" }}>
                 <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Family Code</div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Group Code</div>
                   <div style={{ fontSize: "16px", fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)", marginTop: "4px" }}>
                     {viewingFamily.code || viewingFamily.familyId}
                   </div>
@@ -774,50 +787,48 @@ export function ProductFamiliesPage() {
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Family Name</div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Group Name</div>
                 <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", marginTop: "4px" }}>
                   {viewingFamily.name}
                 </div>
-                {viewingFamily.description && (
-                  <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", lineHeight: 1.4 }}>
-                    {viewingFamily.description}
-                  </div>
-                )}
+                <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", lineHeight: 1.4 }}>
+                  {viewingFamily.description || "No description provided."}
+                </div>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
                 <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</div>
                   <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)", marginTop: "4px", display: "flex", alignItems: "center", gap: "4px" }}>
                     <Building2 size={13} color="#C89547" />
-                    <span>{(plants.find((p) => p.id === viewingFamily.plantId || p.code === viewingFamily.plantId || p.name === viewingFamily.plantId)?.name?.split(" - ")[0]) || viewingFamily.plantId || "Plant Facility"}</span>
+                    <span>{(plants.find((p) => p.id === viewingFamily.plantId || p.code === viewingFamily.plantId || p.name === viewingFamily.plantId)?.name?.split(" - ")[0]) || "—"}</span>
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Linked SKUs</div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Associated Items</div>
                   <div style={{ marginTop: "4px" }}>
-                    <Badge variant="cyan">{skus.filter((s) => s.familyId === viewingFamily.familyId || s.family === viewingFamily.name).length} Master SKUs</Badge>
+                    <Badge variant="cyan">{getAssociatedItems(viewingFamily).length} Items</Badge>
                   </div>
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Allergen Risk Profile</div>
-                  <div style={{ marginTop: "4px" }}>
-                    {viewingFamily.allergenRisk && viewingFamily.allergenRisk !== "None" ? (
-                      <Badge variant="amber">{viewingFamily.allergenRisk}</Badge>
-                    ) : (
-                      <Badge variant="emerald">None (Safe)</Badge>
-                    )}
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "8px" }}>Items in this Product Group</div>
+                {getAssociatedItems(viewingFamily).length > 0 ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "180px", overflowY: "auto" }}>
+                    {getAssociatedItems(viewingFamily).map((item) => (
+                      <div key={item.id || item.skuId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
+                        <div>
+                          <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px", color: "#0284C7", marginRight: "8px" }}>{item.skuCode}</span>
+                          <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)" }}>{item.name}</span>
+                        </div>
+                        <Badge variant="emerald">{item.category}</Badge>
+                      </div>
+                    ))}
                   </div>
-                </div>
-                <div>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Target Gross Margin</div>
-                  <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)", marginTop: "4px" }}>
-                    {viewingFamily.standardMargin || "55.0%"}
-                  </div>
-                </div>
+                ) : (
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)", fontStyle: "italic" }}>No items assigned to this group yet.</div>
+                )}
               </div>
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   GitCommit,
   Plus,
@@ -27,10 +28,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import { masterDataService } from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function RoutingsPage() {
-  const { routings = [], setRoutings, addRouting, updateRouting, deleteRouting, skus = [], lines = [], operations = [] } = useMasterData();
+  const { routings = [], setRoutings, addRouting, updateRouting, deleteRouting, skus = [], setSkus, lines = [], setLines, operations = [] } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [lineFilter, setLineFilter] = useState("ALL");
@@ -55,10 +65,6 @@ export function RoutingsPage() {
       .finally(() => setIsLoading(false));
   };
 
-  useEffect(() => {
-    fetchLiveRoutings();
-  }, []);
-
   const finishedSkus = useMemo(() => {
     if (!Array.isArray(skus) || skus.length === 0) return [];
     const filtered = skus.filter((s) => {
@@ -76,8 +82,8 @@ export function RoutingsPage() {
 
   const [newRouting, setNewRouting] = useState({
     routingCode: "",
-    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "SKU-001",
-    lineId: lines[0]?.lineId || lines[0]?.id || "LIN-01",
+    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "",
+    lineId: lines[0]?.lineId || lines[0]?.id || "",
     stdRunRateBPH: 38000,
     setupDurationMin: 30,
     expectedYieldPct: 99.2,
@@ -87,14 +93,41 @@ export function RoutingsPage() {
   });
 
   useEffect(() => {
-    if (finishedSkus.length > 0 && (!newRouting.skuId || !finishedSkus.some(s => (s.skuId || s.id) === newRouting.skuId))) {
-      setNewRouting(prev => ({ ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id }));
+    fetchLiveRoutings();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setLines === "function") setLines(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id) {
+        if (resume.targetField === "skuId") restored.skuId = resume.result.id;
+        if (resume.targetField === "lineId") restored.lineId = resume.result.id;
+      }
+      if (resume.modalKey === "edit_routing") {
+        setEditingRouting(restored);
+      } else {
+        setNewRouting((prev) => ({ ...prev, ...restored }));
+        setIsModalOpen(true);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (finishedSkus.length > 0) {
+      setNewRouting((prev) => prev.skuId ? prev : { ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id });
     }
   }, [finishedSkus]);
 
   useEffect(() => {
-    if (lines.length > 0 && (!newRouting.lineId || !lines.some(l => (l.lineId || l.id) === newRouting.lineId))) {
-      setNewRouting(prev => ({ ...prev, lineId: lines[0].lineId || lines[0].id }));
+    if (lines.length > 0) {
+      setNewRouting((prev) => prev.lineId ? prev : { ...prev, lineId: lines[0].lineId || lines[0].id });
     }
   }, [lines]);
 
@@ -257,7 +290,7 @@ export function RoutingsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Standard Manufacturing Routings
+              Production Steps
             </h1>
           </div>
         </div>
@@ -710,7 +743,22 @@ export function RoutingsPage() {
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Master SKU Reference *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Master SKU Reference *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_routing",
+                          targetField: "skuId",
+                          draft: newRouting,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRouting.skuId}
                     onChange={(e) => setNewRouting({ ...newRouting, skuId: e.target.value })}
@@ -725,7 +773,22 @@ export function RoutingsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Target Production Line *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Target Production Line *</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_routing",
+                          targetField: "lineId",
+                          draft: newRouting,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRouting.lineId}
                     onChange={(e) => setNewRouting({ ...newRouting, lineId: e.target.value })}
@@ -847,7 +910,23 @@ export function RoutingsPage() {
             <form onSubmit={handleEditSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Master SKU</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Master SKU</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_routing",
+                          editingId: editingRouting.id || editingRouting.routingCode,
+                          targetField: "skuId",
+                          draft: editingRouting,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingRouting.skuId}
                     onChange={(e) => setEditingRouting({ ...editingRouting, skuId: e.target.value })}
@@ -860,7 +939,23 @@ export function RoutingsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Target Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Target Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_routing",
+                          editingId: editingRouting.id || editingRouting.routingCode,
+                          targetField: "lineId",
+                          draft: editingRouting,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingRouting.lineId}
                     onChange={(e) => setEditingRouting({ ...editingRouting, lineId: e.target.value })}

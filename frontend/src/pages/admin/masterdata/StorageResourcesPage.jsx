@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Package,
   Plus,
@@ -21,6 +22,10 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function StorageResourcesPage() {
   const {
@@ -32,9 +37,15 @@ export function StorageResourcesPage() {
     updateStorageResource,
     deleteStorageResource,
     plants = [],
+    setPlants,
     activePlantId
   } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchStorageResources = React.useCallback(async () => {
     try {
@@ -63,6 +74,25 @@ export function StorageResourcesPage() {
   useEffect(() => {
     fetchStorageResources();
     fetchStorageTypes();
+    masterDataService.getPlants().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setPlants === "function") setPlants(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result) {
+        if (resume.result.id && resume.targetField === "plantId") restored.plantId = resume.result.id;
+        if (resume.targetField === "resourceType") restored.resourceType = resume.result.name || resume.result.label || restored.resourceType;
+      }
+      if (resume.modalKey === "edit_storage") {
+        setEditingRes(restored);
+      } else {
+        setNewRes((prev) => ({ ...prev, ...restored }));
+        setIsModalOpen(true);
+      }
+    }
   }, []); // Run on mount only to prevent re-fetch blinking loop
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -347,7 +377,7 @@ export function StorageResourcesPage() {
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Resource Code</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Resource Name</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Storage Type</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Capacity</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Temperature Control</th>
@@ -473,7 +503,22 @@ export function StorageResourcesPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Plant Facility *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant *</label>
+                    <QuickCreateButton
+                      label="+ Add Plant"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_storage",
+                          targetField: "plantId",
+                          draft: newRes,
+                          targetRoute: "/organization/plants",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRes.plantId}
                     onChange={(e) => setNewRes({ ...newRes, plantId: e.target.value })}
@@ -486,7 +531,22 @@ export function StorageResourcesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Storage Type</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Storage Type</label>
+                    <QuickCreateButton
+                      label="+ Add Storage Type"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_storage",
+                          targetField: "resourceType",
+                          draft: newRes,
+                          targetRoute: "/master-data/storage-types",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRes.resourceType}
                     onChange={(e) => setNewRes({ ...newRes, resourceType: e.target.value })}
@@ -586,7 +646,23 @@ export function StorageResourcesPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Storage Type</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Storage Type</label>
+                    <QuickCreateButton
+                      label="+ Add Storage Type"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_storage",
+                          editingId: editingRes.id || editingRes.resourceCode,
+                          targetField: "resourceType",
+                          draft: editingRes,
+                          targetRoute: "/master-data/storage-types",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingRes.resourceType || editingRes.type || "Selective Pallet Rack"}
                     onChange={(e) => setEditingRes({ ...editingRes, resourceType: e.target.value, type: e.target.value })}

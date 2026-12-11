@@ -49,6 +49,21 @@ export class ProductionController {
     return reply.send(formatSuccess(data, `Order status advanced to ${status}`));
   }
 
+  async generateOrderFromSchedule(request: FastifyRequest, reply: FastifyReply) {
+    const body = (request.body as any) || {};
+    const tenantId = (request as any).user?.tenantId || (request.headers["x-tenant-id"] as string) || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+    const userId = (request as any).user?.userId || (request as any).user?.id;
+    const data = await productionService.generateOrderFromSchedule(tenantId, body.apsScheduleId || body.scheduleId, body, userId);
+    return reply.status(201).send(formatSuccess(data, "Production Order generated from approved schedule"));
+  }
+
+  async recordOrderProductionOutput(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
+    const body = (request.body as any) || {};
+    const tenantId = (request as any).user?.tenantId || (request.headers["x-tenant-id"] as string) || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
+    const data = await productionService.recordOrderProductionOutput(tenantId, request.params.id, body);
+    return reply.send(formatSuccess(data, "Production output recorded"));
+  }
+
   async deleteOrder(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) {
     const tenantId = (request as any).user?.tenantId || (request.headers["x-tenant-id"] as string) || "0f63be8b-52aa-4e6b-ab83-1d5477328262";
     const data = await productionService.deleteOrder(tenantId, request.params.id);

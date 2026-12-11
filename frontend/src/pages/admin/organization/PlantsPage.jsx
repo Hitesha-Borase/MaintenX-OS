@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
   Plus,
@@ -22,12 +22,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import {
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function PlantsPage() {
   const { plants: contextPlants = [], setPlants: setContextPlants, updatePlant, deletePlant, lines = [], activePlantId } = useMasterData();
   const { addToast } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const tableRef = useRef(null);
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   const [localPlants, setLocalPlants] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,6 +61,11 @@ export function PlantsPage() {
 
   React.useEffect(() => {
     fetchPlants();
+    const qc = getQuickCreateTargetContext(location, ["/organization/plants"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []);
 
   const [newPlant, setNewPlant] = useState({
@@ -100,7 +112,8 @@ export function PlantsPage() {
       location: loc
     };
     try {
-      await masterDataService.createPlant(plantPayload);
+      const res = await masterDataService.createPlant(plantPayload);
+      const created = res?.data !== undefined ? res.data : res;
       addToast(`Plant "${plantPayload.name}" added successfully!`, "success");
       setIsModalOpen(false);
       setNewPlant({
@@ -114,6 +127,9 @@ export function PlantsPage() {
         status: "Active"
       });
       await fetchPlants();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, created || plantPayload);
+      }
     } catch (err) {
       addToast(`Failed to create plant: ${err.message}`, "error");
     } finally {
@@ -480,21 +496,38 @@ export function PlantsPage() {
 
       {/* ADD PLANT MODAL */}
       {isModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsModalOpen(false);
+            if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+          }}
+        >
           <div className="modal-content" style={{ maxWidth: "560px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Building2 size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Add New Plant
+                  Add Plant
                 </h2>
               </div>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {quickCreateCtx && (
+                <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.1)", border: "1px solid rgba(200, 149, 71, 0.3)", fontSize: "12px", color: "#8C5B23", fontWeight: 600 }}>
+                  Quick Create Mode: After saving, you will return directly to your previous form with this Plant selected.
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px" }}>
                 <div>
                   <label className="form-label">Plant Code *</label>

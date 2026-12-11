@@ -60,12 +60,17 @@ export function SafetyStock() {
 
   const handleSavePolicy = async (e) => {
     e.preventDefault();
+    const safetyVal = Number(newMinStock);
+    if (!Number.isFinite(safetyVal) || safetyVal < 0) {
+      addToast("Safety stock buffer cannot be negative.", "warning");
+      return;
+    }
     setIsSaving(true);
 
     const payload = {
       skuId: editingPolicy.skuId,
       skuCode: editingPolicy.skuCode,
-      safetyStock: newMinStock,
+      safetyStock: safetyVal,
       serviceLevelTarget: Number(serviceLevelTarget),
       category: editingPolicy.category
     };
@@ -74,24 +79,26 @@ export function SafetyStock() {
       const res = await planningService.updateSafetyStockPolicy(payload);
       setCustomBuffers((prev) => ({
         ...prev,
-        [editingPolicy.skuCode]: newMinStock,
-        [editingPolicy.skuId]: newMinStock
+        [editingPolicy.skuCode]: safetyVal,
+        [editingPolicy.skuId]: safetyVal
       }));
+      setItems((prev) =>
+        prev.map((m) =>
+          m.skuId === editingPolicy.skuId || m.skuCode === editingPolicy.skuCode
+            ? { ...m, safetyStock: safetyVal }
+            : m
+        )
+      );
       addToast(
-        res?.message || `Safety buffer policy updated for ${editingPolicy.name}! (Connected to API)`,
+        res?.message || `Safety buffer policy updated for ${editingPolicy.name}!`,
         "success"
       );
+      setEditingPolicy(null);
     } catch (err) {
-      console.warn("Safety stock update API fallback:", err.message);
-      setCustomBuffers((prev) => ({
-        ...prev,
-        [editingPolicy.skuCode]: newMinStock,
-        [editingPolicy.skuId]: newMinStock
-      }));
-      addToast(`Safety buffer policy updated for ${editingPolicy.name}!`, "success");
+      console.error("Safety stock update failed:", err);
+      addToast(err?.response?.data?.message || err?.message || "Failed to update safety buffer in database.", "error");
     } finally {
       setIsSaving(false);
-      setEditingPolicy(null);
     }
   };
 

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Package,
   Plus,
@@ -21,10 +22,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function PackagingMasterPage() {
-  const { packConfigs = [], setPackConfigs, addPackConfig, updatePackConfig, deletePackConfig, skus = [] } = useMasterData();
+  const { packConfigs = [], setPackConfigs, addPackConfig, updatePackConfig, deletePackConfig, skus = [], setSkus } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchPackConfigs = React.useCallback(async () => {
     try {
@@ -37,10 +47,6 @@ export function PackagingMasterPage() {
       console.warn("Pack configs load:", err.message);
     }
   }, [setPackConfigs]);
-
-  useEffect(() => {
-    fetchPackConfigs();
-  }, []); // Run on mount only
 
   const [searchQuery, setSearchQuery] = useState("");
   const [skuFilter, setSkuFilter] = useState("ALL");
@@ -65,7 +71,7 @@ export function PackagingMasterPage() {
 
   const [newPkg, setNewPkg] = useState({
     packCode: "",
-    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "SKU-001",
+    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "",
     unitsPerPack: 24,
     packType: "Corrugated Tray & Shrink Wrap",
     packagingUom: "CASE-24",
@@ -74,9 +80,27 @@ export function PackagingMasterPage() {
     tareWeightKg: 12.5
   });
 
+  useEffect(() => {
+    fetchPackConfigs();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "skuId") {
+        restored.skuId = resume.result.id;
+      }
+      setNewPkg((prev) => ({ ...prev, ...restored }));
+      setIsModalOpen(true);
+    }
+  }, []); // Run on mount only
+
   React.useEffect(() => {
-    if (finishedSkus.length > 0 && (!newPkg.skuId || !finishedSkus.some(s => (s.skuId || s.id) === newPkg.skuId))) {
-      setNewPkg(prev => ({ ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id }));
+    if (finishedSkus.length > 0) {
+      setNewPkg((prev) => prev.skuId ? prev : { ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id });
     }
   }, [finishedSkus]);
 
@@ -181,7 +205,7 @@ export function PackagingMasterPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Pack Configurations & Case Master
+              Packaging
             </h1>
             <Badge variant="cyan">{packConfigs.length} PACK CONFIGURATIONS</Badge>
           </div>
@@ -446,7 +470,22 @@ export function PackagingMasterPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Finished SKU Reference *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Finished SKU Reference *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_pack",
+                          targetField: "skuId",
+                          draft: newPkg,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newPkg.skuId}
                     onChange={(e) => setNewPkg({ ...newPkg, skuId: e.target.value })}

@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Cpu,
   Plus,
@@ -26,10 +26,25 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function MachineCapabilityPage() {
-  const { assets = [], addAsset, updateAsset, toggleAssetStatus, deleteAsset, lines = [], plants = [], auditLogs = [] } = useMasterData();
+  const { assets = [], addAsset, updateAsset, toggleAssetStatus, deleteAsset, lines = [], setLines, plants = [], auditLogs = [] } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   // Live Physical Assets directly from PostgreSQL DB
   const [liveAssets, setLiveAssets] = useState(null);
@@ -55,6 +70,32 @@ export function MachineCapabilityPage() {
 
   useEffect(() => {
     fetchLiveAssets();
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setLines === "function") setLines(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "lineId") {
+        restored.lineId = resume.result.id;
+        restored.lineName = resume.result.name || restored.lineName || "";
+      }
+      if (resume.modalKey === "edit_machine") {
+        setEditingAsset(restored);
+      } else {
+        setNewAsset((prev) => ({ ...prev, ...restored }));
+        setIsAddModalOpen(true);
+      }
+      return;
+    }
+
+    const qc = getQuickCreateTargetContext(location, ["/master-data/machine-capability"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsAddModalOpen(true);
+    }
   }, []);
 
   const effectiveAssets = liveAssets !== null ? liveAssets : (assets || []);
@@ -274,6 +315,13 @@ export function MachineCapabilityPage() {
         serialNumber: ""
       });
       await fetchLiveAssets();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.assetId || created?.id,
+          code: created?.assetCode || created?.assetId,
+          name: created?.name || newAsset.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to register asset: ${err.message}`, "error");
     }
@@ -304,6 +352,13 @@ export function MachineCapabilityPage() {
       addToast(`Asset ${editingAsset.assetId || editingAsset.name} updated!`, "success");
       setEditingAsset(null);
       await fetchLiveAssets();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.assetId || created?.id,
+          code: created?.assetCode || created?.assetId,
+          name: created?.name || newAsset.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to update asset: ${err.message}`, "error");
     }
@@ -320,6 +375,13 @@ export function MachineCapabilityPage() {
       }
       addToast(`Asset ${asset.assetId || asset.name} status changed to ${next}!`, "info");
       await fetchLiveAssets();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.assetId || created?.id,
+          code: created?.assetCode || created?.assetId,
+          name: created?.name || newAsset.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to update status: ${err.message}`, "error");
     }
@@ -337,6 +399,13 @@ export function MachineCapabilityPage() {
       }
       addToast(`Asset "${asset.name}" (${asset.assetId}) deleted!`, "info");
       await fetchLiveAssets();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.assetId || created?.id,
+          code: created?.assetCode || created?.assetId,
+          name: created?.name || newAsset.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to delete asset: ${err.message}`, "error");
     }
@@ -349,7 +418,7 @@ export function MachineCapabilityPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Machines &amp; Equipment
+              Machines &amp; Assets
             </h1>
             <Badge variant="cyan">{effectiveAssets.length} {effectiveAssets.length === 1 ? "Machine" : "Machines"}</Badge>
           </div>
@@ -1002,7 +1071,24 @@ export function MachineCapabilityPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Line</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Line"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_machine",
+                            targetField: "lineId",
+                            draft: newAsset,
+                            targetRoute: "/organization/lines",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
                     value={newAsset.lineId}
                     onChange={(e) => setNewAsset({ ...newAsset, lineId: e.target.value })}
@@ -1056,7 +1142,15 @@ export function MachineCapabilityPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)} style={{ fontSize: "12px" }}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => {
+                    setIsAddModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                  style={{ fontSize: "12px" }}
+                >
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" style={{ fontSize: "12px" }}>
@@ -1349,7 +1443,23 @@ export function MachineCapabilityPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Assigned Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_machine",
+                          editingId: editingAsset.id || editingAsset.assetId,
+                          targetField: "lineId",
+                          draft: editingAsset,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingAsset.lineId || ""}
                     onChange={(e) => {

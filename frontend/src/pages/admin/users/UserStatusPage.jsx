@@ -166,11 +166,11 @@ export function UserStatusPage() {
             <thead>
               <tr>
                 <th>User ID</th>
-                <th>Full Name & Email</th>
+                <th>Full Name &amp; Email Address</th>
                 <th>Role</th>
                 <th>Last Login</th>
-                <th>Current Status</th>
-                <th>Action</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -292,11 +292,11 @@ export function UserStatusPage() {
                   <strong style={{ color: "var(--text-primary)", fontSize: "13px" }}>{viewingUser.name}</strong>
                 </div>
                 <div>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Email</span>
+                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Email Address</span>
                   <span style={{ color: "var(--text-primary)", fontSize: "12px" }}>{viewingUser.email}</span>
                 </div>
                 <div>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Assigned Role</span>
+                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Role</span>
                   <Badge variant="cyan">{viewingUser.role}</Badge>
                 </div>
                 <div>
@@ -304,7 +304,7 @@ export function UserStatusPage() {
                   <span style={{ color: "var(--text-primary)", fontSize: "13px" }}>{viewingUser.department || "Operations"}</span>
                 </div>
                 <div>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Plant Facility</span>
+                  <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block" }}>Plant</span>
                   <span style={{ color: "var(--text-primary)", fontSize: "13px" }}>{viewingUser.plant || "Plant 1 - Meat Processing & Smokehouse Facility"}</span>
                 </div>
                 <div>

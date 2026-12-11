@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   FileText,
   Plus,
@@ -27,10 +28,19 @@ import { ApprovalWorkflowModal } from "../../../components/common/ApprovalWorkfl
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function BOMRecipesPage() {
-  const { boms = [], setBoms, addBOM, updateBOM, deleteBOM, submitBOMForApproval, approveBOM, rejectBOM, skus = [] } = useMasterData();
+  const { boms = [], setBoms, addBOM, updateBOM, deleteBOM, submitBOMForApproval, approveBOM, rejectBOM, skus = [], setSkus } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchLiveBoms = async () => {
     try {
@@ -44,11 +54,6 @@ export function BOMRecipesPage() {
       console.warn("Live BOM fetch:", err.message);
     }
   };
-
-  // Trigger live GET /api/v1/master-data/boms on page mount
-  React.useEffect(() => {
-    fetchLiveBoms();
-  }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -70,12 +75,50 @@ export function BOMRecipesPage() {
     components: []
   });
 
+  // Trigger live GET /api/v1/master-data/boms on page mount + resume Quick-Create state
+  React.useEffect(() => {
+    fetchLiveBoms();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id) {
+        if (resume.targetField === "finishedSkuId") {
+          restored.finishedSkuId = resume.result.id;
+          restored.finishedSkuName = resume.result.name || restored.finishedSkuName || "";
+        } else if (resume.targetField === "componentSkuId") {
+          restored.components = [
+            ...(Array.isArray(restored.components) ? restored.components : []),
+            {
+              id: `c_${Date.now()}`,
+              skuId: resume.result.id,
+              skuCode: resume.result.code || "",
+              name: resume.result.name || "Recipe Component",
+              quantity: 100,
+              uom: "Kg",
+            },
+          ];
+        }
+      }
+      if (resume.modalKey === "edit_bom") {
+        setEditingBOM(restored);
+      } else {
+        setNewBOM((prev) => ({ ...prev, ...restored }));
+        setIsAddModalOpen(true);
+      }
+    }
+  }, []);
+
   // Sync finishedSkuId when real SKUs load
   useEffect(() => {
-    if (!newBOM.finishedSkuId && skus.length > 0) {
+    if (skus.length > 0) {
       const fg = skus.find((s) => s.category === "Finished Goods") || skus[0];
       if (fg) {
-        setNewBOM((prev) => ({ ...prev, finishedSkuId: fg.skuId }));
+        setNewBOM((prev) => prev.finishedSkuId ? prev : { ...prev, finishedSkuId: fg.skuId || fg.id });
       }
     }
   }, [skus]);
@@ -244,7 +287,7 @@ export function BOMRecipesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Recipes &amp; Ingredients
+              Product Recipes (BOM)
             </h1>
             <Badge variant="emerald">{boms.length} {boms.length === 1 ? "Recipe" : "Recipes"}</Badge>
           </div>
@@ -578,7 +621,22 @@ export function BOMRecipesPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Finished Target SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "4px" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Finished Target SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_bom",
+                          targetField: "finishedSkuId",
+                          draft: newBOM,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newBOM.finishedSkuId}
                     onChange={(e) => setNewBOM({ ...newBOM, finishedSkuId: e.target.value })}
@@ -586,7 +644,7 @@ export function BOMRecipesPage() {
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
                     {skus.filter((s) => s.category === "Finished Goods").map((s) => (
-                      <option key={s.skuId} value={s.skuId}>{s.skuCode} — {s.name}</option>
+                      <option key={s.skuId || s.id} value={s.skuId || s.id}>{s.skuCode} — {s.name}</option>
                     ))}
                   </select>
                 </div>
@@ -618,13 +676,28 @@ export function BOMRecipesPage() {
 
               {/* Component Ingredients Builder */}
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
                   <label style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)" }}>
                     Ingredients & Components ({newBOM.components.length})
                   </label>
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={handleAddComponent} style={{ fontSize: "11px", padding: "3px 8px" }}>
-                    Add Ingredient
-                  </Button>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_bom",
+                          targetField: "componentSkuId",
+                          draft: newBOM,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                    <Button variant="secondary" size="sm" icon={Plus} onClick={handleAddComponent} style={{ fontSize: "11px", padding: "3px 8px" }}>
+                      Add Ingredient
+                    </Button>
+                  </div>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -791,19 +864,35 @@ export function BOMRecipesPage() {
               <div style={{ padding: "22px", display: "flex", flexDirection: "column", gap: "16px" }}>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
                   <div>
-                    <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "6px" }}>
-                      Target Finished SKU
-                    </label>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                      <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>
+                        Target Finished SKU
+                      </label>
+                      <QuickCreateButton
+                        label="+ Add Item"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "edit_bom",
+                            editingId: editingBOM.id || editingBOM.bomNumber,
+                            targetField: "finishedSkuId",
+                            draft: editingBOM,
+                            targetRoute: "/master-data/items",
+                          })
+                        }
+                      />
+                    </div>
                     <select
                       value={editingBOM.finishedSkuId}
                       onChange={(e) => {
-                        const s = skus.find((item) => item.skuId === e.target.value);
+                        const s = skus.find((item) => (item.skuId || item.id) === e.target.value);
                         setEditingBOM({ ...editingBOM, finishedSkuId: e.target.value, finishedSkuName: s?.name || editingBOM.finishedSkuName });
                       }}
                       className="form-input"
                     >
                       {skus.map((s) => (
-                        <option key={s.skuId} value={s.skuId}>
+                        <option key={s.skuId || s.id} value={s.skuId || s.id}>
                           {s.skuCode} — {s.name}
                         </option>
                       ))}
@@ -836,13 +925,29 @@ export function BOMRecipesPage() {
                 </div>
 
                 <div style={{ borderTop: "1px dashed var(--border-subtle)", paddingTop: "14px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
                     <label style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)" }}>
                       Recipe Ingredients / BOM Components ({editingBOM.components?.length || 0})
                     </label>
-                    <Button variant="secondary" size="sm" icon={Plus} type="button" onClick={handleEditAddComponent} style={{ fontSize: "11px", padding: "3px 8px" }}>
-                      Add Ingredient
-                    </Button>
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      <QuickCreateButton
+                        label="+ Add Item"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "edit_bom",
+                            editingId: editingBOM.id || editingBOM.bomNumber,
+                            targetField: "componentSkuId",
+                            draft: editingBOM,
+                            targetRoute: "/master-data/items",
+                          })
+                        }
+                      />
+                      <Button variant="secondary" size="sm" icon={Plus} type="button" onClick={handleEditAddComponent} style={{ fontSize: "11px", padding: "3px 8px" }}>
+                        Add Ingredient
+                      </Button>
+                    </div>
                   </div>
 
                   <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>

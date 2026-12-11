@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Clock,
   Plus,
@@ -22,10 +23,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function ChangeoverMatrixPage() {
-  const { changeoverMatrix = [], setChangeoverMatrix, addChangeoverRule, updateChangeoverRule, deleteChangeoverRule, skus = [], productFamilies = [] } = useMasterData();
+  const { changeoverMatrix = [], setChangeoverMatrix, addChangeoverRule, updateChangeoverRule, deleteChangeoverRule, skus = [], setSkus, productFamilies = [] } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [loading, setLoading] = useState(false);
 
@@ -44,11 +54,6 @@ export function ChangeoverMatrixPage() {
       setLoading(false);
     }
   };
-
-  // Live fetch from PostgreSQL database on mount
-  useEffect(() => {
-    fetchLiveChangeover();
-  }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -71,22 +76,41 @@ export function ChangeoverMatrixPage() {
   }, [skus]);
 
   const [newRule, setNewRule] = useState({
-    fromSkuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "SKU-001",
-    toSkuId: finishedSkus[1]?.skuId || finishedSkus[1]?.id || "SKU-002",
+    fromSkuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "",
+    toSkuId: finishedSkus[1]?.skuId || finishedSkus[1]?.id || "",
     changeoverDurationMin: 35,
     sanitationClass: "Class B - Warm Water Flush & Sanitizer Rinse",
     allergenCleaningRequired: false,
     notes: ""
   });
 
+  // Live fetch from PostgreSQL database on mount + resume Quick-Create state
+  useEffect(() => {
+    fetchLiveChangeover();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id) {
+        if (resume.targetField === "fromSkuId") restored.fromSkuId = resume.result.id;
+        if (resume.targetField === "toSkuId") restored.toSkuId = resume.result.id;
+      }
+      setNewRule((prev) => ({ ...prev, ...restored }));
+      setIsModalOpen(true);
+    }
+  }, []);
+
   React.useEffect(() => {
     if (finishedSkus.length > 0) {
-      if (!newRule.fromSkuId || !finishedSkus.some(s => (s.skuId || s.id) === newRule.fromSkuId)) {
-        setNewRule(prev => ({ ...prev, fromSkuId: finishedSkus[0].skuId || finishedSkus[0].id }));
-      }
-      if (!newRule.toSkuId || !finishedSkus.some(s => (s.skuId || s.id) === newRule.toSkuId)) {
-        setNewRule(prev => ({ ...prev, toSkuId: (finishedSkus[1] || finishedSkus[0]).skuId || (finishedSkus[1] || finishedSkus[0]).id }));
-      }
+      setNewRule((prev) => ({
+        ...prev,
+        fromSkuId: prev.fromSkuId || finishedSkus[0].skuId || finishedSkus[0].id,
+        toSkuId: prev.toSkuId || (finishedSkus[1] || finishedSkus[0]).skuId || (finishedSkus[1] || finishedSkus[0]).id,
+      }));
     }
   }, [finishedSkus]);
 
@@ -418,7 +442,22 @@ export function ChangeoverMatrixPage() {
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Previous SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Previous SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_changeover",
+                          targetField: "fromSkuId",
+                          draft: newRule,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRule.fromSkuId}
                     onChange={(e) => setNewRule({ ...newRule, fromSkuId: e.target.value })}
@@ -433,7 +472,22 @@ export function ChangeoverMatrixPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Next SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Next SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_changeover",
+                          targetField: "toSkuId",
+                          draft: newRule,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newRule.toSkuId}
                     onChange={(e) => setNewRule({ ...newRule, toSkuId: e.target.value })}

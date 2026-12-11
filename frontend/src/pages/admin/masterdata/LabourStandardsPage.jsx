@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Users,
   Plus,
@@ -21,6 +22,10 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function LabourStandardsPage() {
   const {
@@ -30,11 +35,17 @@ export function LabourStandardsPage() {
     updateLabourStandard,
     deleteLabourStandard,
     lines = [],
+    setLines,
     employees = [],
     plants = [],
     activePlantId
   } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchLiveLabourStandards = async () => {
     try {
@@ -53,8 +64,33 @@ export function LabourStandardsPage() {
     }
   };
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingStandard, setEditingStandard] = useState(null);
+  const [viewingStandard, setViewingStandard] = useState(null);
+  const [newStandard, setNewStandard] = useState({
+    lineId: lines[0]?.lineId || lines[0]?.id || "LIN-01",
+    standardCrew: 8,
+    stdLaborHoursPer1kUnits: 2.0,
+    directCostPerHour: "$25.00"
+  });
+
   useEffect(() => {
     fetchLiveLabourStandards();
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setLines === "function") setLines(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "lineId") {
+        restored.lineId = resume.result.id;
+      }
+      setNewStandard((prev) => ({ ...prev, ...restored }));
+      setIsModalOpen(true);
+    }
   }, []);
 
   const standards = labourStandards;
@@ -67,17 +103,6 @@ export function LabourStandardsPage() {
       { lineId: "LIN-03", lineCode: "LIN-03", name: "Secondary Packaging Line 3" }
     ];
   }, [lines]);
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingStandard, setEditingStandard] = useState(null);
-  const [viewingStandard, setViewingStandard] = useState(null);
-  const [newStandard, setNewStandard] = useState({
-    lineId: "LIN-01",
-    standardCrew: 8,
-    stdLaborHoursPer1kUnits: 2.0,
-    directCostPerHour: "$25.00"
-  });
 
   const avgManningCost = useMemo(() => {
     if (!standards.length) return "$0.00";
@@ -355,7 +380,22 @@ export function LabourStandardsPage() {
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label className="form-label">Production Line *</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Production Line *</label>
+                  <QuickCreateButton
+                    label="+ Add Line"
+                    allowed={canManageMasterData}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "add_labour_std",
+                        targetField: "lineId",
+                        draft: newStandard,
+                        targetRoute: "/organization/lines",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   value={newStandard.lineId}
                   onChange={(e) => setNewStandard({ ...newStandard, lineId: e.target.value })}

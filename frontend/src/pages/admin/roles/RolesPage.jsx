@@ -21,13 +21,24 @@ import { Button } from "../../../components/common/Button";
 import { StatCard } from "../../../components/common/StatCard";
 import { useAdmin } from "../../../context/AdminContext";
 import { useApp } from "../../../context/AppContext";
-import { useNavigate } from "react-router-dom";
+import { useRole } from "../../../context/RoleContext";
+import { useNavigate, useLocation } from "react-router-dom";
 import { adminService } from "../../../services/adminService";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function RolesPage() {
   const { roles = [], setRoles, addRole, updateRole, deleteRole } = useAdmin() || {};
   const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
+  const { currentRole, role } = useRole() || {};
+  const canManageRoles = isAdminRole(currentRole || role);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   // Trigger live GET /api/v1/admin/roles on mount
   React.useEffect(() => {
@@ -42,6 +53,17 @@ export function RolesPage() {
         }
       })
       .catch((err) => console.warn("Live roles fetch:", err.message));
+
+    const qc = getQuickCreateTargetContext(location, ["/roles", "/admin/roles"]);
+    if (qc) {
+      if (!canManageRoles) {
+        addToast("Unauthorized: Only administrators can create roles.", "error");
+        cancelQuickCreateAndReturn(navigate);
+      } else {
+        setQuickCreateCtx(qc);
+        setIsModalOpen(true);
+      }
+    }
   }, [setRoles]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -103,19 +125,25 @@ export function RolesPage() {
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    if (!canManageRoles) {
+      addToast("Unauthorized: Only administrators can create roles.", "error");
+      return;
+    }
     if (!newRole.name.trim()) {
-      addToast("Please provide a role title.", "warning");
+      addToast("Please provide Role Name.", "warning");
       return;
     }
 
     try {
       setIsSubmitting(true);
-      if (addRole) {
-        await addRole(newRole);
-      }
-      addToast(`Role "${newRole.name}" registered successfully!`, "success");
+      const created = addRole ? await addRole(newRole) : null;
+      addToast(`Role "${created?.name || newRole.name}" registered successfully!`, "success");
       setIsModalOpen(false);
       setNewRole({ name: "", description: "", isSystem: false });
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, created || { name: newRole.name.trim() });
+      }
     } catch (err) {
       addToast("Failed to create role: " + err.message, "error");
     } finally {
@@ -148,9 +176,11 @@ export function RolesPage() {
           <Button variant="secondary" onClick={() => navigate("/roles/permissions")} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Permissions Matrix
           </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Create Custom Role
-          </Button>
+          {canManageRoles && (
+            <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
+              + Add Role
+            </Button>
+          )}
         </div>
       </div>
 
@@ -486,20 +516,37 @@ export function RolesPage() {
 
       {/* CREATE ROLE MODAL */}
       {isModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsModalOpen(false);
+            if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+          }}
+        >
           <div className="modal-content" style={{ maxWidth: "480px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)" }}>
-                Create Custom RBAC Role
+                Add Role
               </h2>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {quickCreateCtx && (
+                <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.1)", border: "1px solid rgba(200, 149, 71, 0.3)", fontSize: "12px", color: "#8C5B23", fontWeight: 600 }}>
+                  Quick Create Mode: After saving, you will return directly to your previous form with this Role selected.
+                </div>
+              )}
               <div>
-                <label className="form-label">Role Title *</label>
+                <label className="form-label">Role *</label>
                 <input
                   type="text"
                   required
@@ -524,11 +571,19 @@ export function RolesPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Save Role
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Role"}
                 </Button>
               </div>
             </form>

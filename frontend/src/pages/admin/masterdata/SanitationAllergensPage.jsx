@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   ShieldAlert,
   Plus,
@@ -21,6 +22,10 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function SanitationAllergensPage() {
   const {
@@ -34,9 +39,15 @@ export function SanitationAllergensPage() {
     addAllergenRule,
     updateAllergenRule,
     deleteAllergenRule,
-    skus = []
+    skus = [],
+    setSkus
   } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchLiveSanitationAndAllergens = async () => {
     try {
@@ -57,10 +68,6 @@ export function SanitationAllergensPage() {
     }
   };
 
-  useEffect(() => {
-    fetchLiveSanitationAndAllergens();
-  }, []);
-
   const [activeTab, setActiveTab] = useState("sanitation"); // "sanitation" | "allergens"
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -80,11 +87,34 @@ export function SanitationAllergensPage() {
 
   const [newAllergen, setNewAllergen] = useState({
     allergenName: "",
-    skuId: skus[0]?.skuId || "SKU-001",
+    skuId: skus[0]?.skuId || skus[0]?.id || "",
     riskLevel: "High Regulatory CCP",
     cleaningProtocol: "Class A Full CIP + ATP Swab Validation < 10 RLU",
     changeoverRestriction: "Mandatory QA clearance sign-off before starting non-allergen SKU"
   });
+
+  useEffect(() => {
+    fetchLiveSanitationAndAllergens();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "skuId") {
+        restored.skuId = resume.result.id;
+      }
+      setActiveTab("allergens");
+      if (resume.modalKey === "edit_allergen") {
+        setEditingAllergen(restored);
+      } else {
+        setNewAllergen((prev) => ({ ...prev, ...restored }));
+        setIsModalOpen(true);
+      }
+    }
+  }, []);
 
   const filteredSanitation = useMemo(() => {
     return sanitationClasses.filter((s) => {
@@ -238,7 +268,7 @@ export function SanitationAllergensPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Sanitation Classes & Allergen Master
+              Cleaning & Allergens
             </h1>
           </div>
         </div>
@@ -624,7 +654,22 @@ export function SanitationAllergensPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Associated Material SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Associated Material SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_allergen",
+                          targetField: "skuId",
+                          draft: newAllergen,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newAllergen.skuId}
                     onChange={(e) => setNewAllergen({ ...newAllergen, skuId: e.target.value })}
@@ -632,7 +677,7 @@ export function SanitationAllergensPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {skus.map((s) => (
-                      <option key={s.skuId} value={s.skuId}>{s.skuCode} — {s.name}</option>
+                      <option key={s.skuId || s.id} value={s.skuId || s.id}>{s.skuCode} — {s.name}</option>
                     ))}
                   </select>
                 </div>
@@ -805,7 +850,23 @@ export function SanitationAllergensPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Associated Material SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Associated Material SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_allergen",
+                          editingId: editingAllergen.id || editingAllergen.allergenId,
+                          targetField: "skuId",
+                          draft: editingAllergen,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingAllergen.skuId || ""}
                     onChange={(e) => setEditingAllergen({ ...editingAllergen, skuId: e.target.value })}
@@ -813,7 +874,7 @@ export function SanitationAllergensPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {skus.map((s) => (
-                      <option key={s.skuId} value={s.skuId}>{s.skuCode} — {s.name}</option>
+                      <option key={s.skuId || s.id} value={s.skuId || s.id}>{s.skuCode} — {s.name}</option>
                     ))}
                   </select>
                 </div>

@@ -1,15 +1,22 @@
 import React, { useState, useEffect } from "react";
 import { Save } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useApp } from "../../../context/AppContext";
 import { useInventory } from "../../../context/InventoryContext";
+import { useRole } from "../../../context/RoleContext";
 import { Card } from "../../../components/common/Card";
 import { Button } from "../../../components/common/Button";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 import warehouseService from "../../../services/warehouseService";
 
 export function ReceiveMaterial() {
   const { addToast } = useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { currentRole, role: authRole } = (useRole ? useRole() : null) || {};
+  const canManageSuppliers = isAdminRole(currentRole || authRole) || ["warehouse", "plant_manager", "planner"].includes(String(currentRole || authRole || "").toLowerCase());
   const { addLot } = useInventory();
 
   const [vendor, setVendor] = useState("");
@@ -30,6 +37,23 @@ export function ReceiveMaterial() {
       const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.suppliers) ? res.suppliers : []));
       setSuppliersList(list);
     }).catch(() => null);
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume?.draft) {
+      const d = resume.draft;
+      if (d.vendor !== undefined) setVendor(d.vendor);
+      if (d.materialCode !== undefined) setMaterialCode(d.materialCode);
+      if (d.material !== undefined) setMaterial(d.material);
+      if (d.category !== undefined) setCategory(d.category);
+      if (d.qty !== undefined) setQty(d.qty);
+      if (d.unit !== undefined) setUnit(d.unit);
+      if (d.costPerUnit !== undefined) setCostPerUnit(d.costPerUnit);
+      if (d.qaStatus !== undefined) setQaStatus(d.qaStatus);
+      if (d.lotNum !== undefined) setLotNum(d.lotNum);
+      if (resume.result && (resume.result.name || resume.result.label)) {
+        setVendor(resume.result.name || resume.result.label);
+      }
+    }
   }, []);
 
   const handleReceive = async (e) => {
@@ -87,7 +111,22 @@ export function ReceiveMaterial() {
         <Card style={{ padding: "32px", display: "flex", flexDirection: "column", gap: "24px" }}>
           <div className="grid-3">
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Carrier / Supplier Vendor</label>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                <label className="form-label" style={{ marginBottom: 0 }}>Supplier</label>
+                <QuickCreateButton
+                  label="+ Add Supplier"
+                  allowed={canManageSuppliers}
+                  onClick={() =>
+                    startQuickCreate(navigate, {
+                      returnTo: location.pathname,
+                      modalKey: "receive_material",
+                      targetField: "vendor",
+                      draft: { vendor, materialCode, material, category, qty, unit, costPerUnit, qaStatus, lotNum },
+                      targetRoute: "/warehouse/suppliers",
+                    })
+                  }
+                />
+              </div>
               <input
                 type="text"
                 list="vendor-suggestions"

@@ -12,11 +12,12 @@ export function authorize(requiredPermission: string | string[]) {
       throw new ForbiddenError("User context not found");
     }
 
-    // Master Admin & System Admin bypass all checks
+    // Master Admin, System Admin & Company Admin bypass permission checks
     if (
       user.isMasterAdmin ||
       user.role === "master_admin" ||
       user.role === "admin" ||
+      user.role === "company_admin" ||
       user.role === "super_admin" ||
       user.role === "system_admin"
     ) {
@@ -93,6 +94,7 @@ export function authorizeRoles(allowedRoles: string[]) {
       user.role === "master_admin" ||
       user.role === "super_admin" ||
       user.role === "admin" ||
+      user.role === "company_admin" ||
       user.role === "system_admin" ||
       allowedRoles.includes(user.role)
     ) {
