@@ -129,15 +129,11 @@ export function ShipmentsDemand() {
 
     try {
       await planningService.updateShipmentStatus(targetId, nextSt);
-      if (shipment.orderId && updateDemandOrder) {
-        const nextOrderSt = nextSt === "Dispatched" ? "Fulfilled" : nextSt === "Staged" ? "Scheduled" : "Open";
-        await updateDemandOrder(shipment.orderId, { status: nextOrderSt }).catch(() => {});
-      }
       await fetchShipments();
       addToast(`Shipment ${shipment.orderRef || shipment.shipmentNumber || targetId} updated to ${nextSt} in Database!`, "success");
     } catch (err) {
       console.error("Failed to update shipment status:", err);
-      addToast(`Failed to update shipment in DB: ${err.message}`, "error");
+      addToast(err?.response?.data?.message || err?.message || "Failed to update shipment in DB", "error");
     } finally {
       setUpdatingId(null);
     }

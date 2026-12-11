@@ -218,7 +218,7 @@ export function AddCompanyModal({ isOpen, onClose }) {
               <div style={{ position: "relative" }}>
                 <input
                   type={showPassword ? "text" : "password"}
-                  placeholder="Minimum 6 characters (e.g. Password@123)"
+                  placeholder="Minimum 6 characters"
                   value={formData.password}
                   onChange={set("password")}
                   className="form-input"

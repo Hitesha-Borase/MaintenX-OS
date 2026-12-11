@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   ShieldCheck,
   Plus,
@@ -26,10 +26,19 @@ import { ApprovalWorkflowModal } from "../../../components/common/ApprovalWorkfl
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function QualitySpecsPage() {
-  const { qualitySpecs = [], setQualitySpecs, addQualitySpec, updateQualitySpec, approveQualitySpec, rejectQualitySpec, deleteQualitySpec, skus = [] } = useMasterData();
+  const { qualitySpecs = [], setQualitySpecs, addQualitySpec, updateQualitySpec, approveQualitySpec, rejectQualitySpec, deleteQualitySpec, skus = [], setSkus } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchLiveSpecs = async () => {
     try {
@@ -44,9 +53,53 @@ export function QualitySpecsPage() {
     }
   };
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [skuFilter, setSkuFilter] = useState("ALL");
+  const [approvalFilter, setApprovalFilter] = useState("ALL");
+  const [ccpOnly, setCcpOnly] = useState(false);
+  const tableRef = useRef(null);
+  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  // Modals
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingSpec, setEditingSpec] = useState(null);
+  const [viewingSpec, setViewingSpec] = useState(null);
+  const [revisionModalSpec, setRevisionModalSpec] = useState(null);
+  const [approvalModalSpec, setApprovalModalSpec] = useState(null);
+  const [deletingSpec, setDeletingSpec] = useState(null);
+
+  const blankSpecState = {
+    skuId: "",
+    specificationTitle: "",
+    parameter: "",
+    target: "",
+    min: "",
+    max: "",
+    uom: "",
+    criticality: "Critical CCP (HACCP-1)",
+    testMethod: ""
+  };
+
+  const [newSpec, setNewSpec] = useState(blankSpecState);
+
   useEffect(() => {
     fetchLiveSpecs();
     fetchCategories();
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "skuId") {
+        restored.skuId = resume.result.id;
+      }
+      setNewSpec((prev) => ({ ...prev, ...restored }));
+      setIsAddModalOpen(true);
+    }
   }, []);
 
   const [activeTab, setActiveTab] = useState("specs");
@@ -108,46 +161,6 @@ export function QualitySpecsPage() {
       c.description?.toLowerCase().includes(q)
     );
   }, [deviationCategories, catSearch]);
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [skuFilter, setSkuFilter] = useState("ALL");
-  const [approvalFilter, setApprovalFilter] = useState("ALL");
-  const [ccpOnly, setCcpOnly] = useState(false);
-  const navigate = useNavigate();
-  const tableRef = useRef(null);
-  const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  // Modals
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [editingSpec, setEditingSpec] = useState(null);
-  const [viewingSpec, setViewingSpec] = useState(null);
-  const [revisionModalSpec, setRevisionModalSpec] = useState(null);
-  const [approvalModalSpec, setApprovalModalSpec] = useState(null);
-  const [deletingSpec, setDeletingSpec] = useState(null);
-
-  const blankSpecState = {
-    skuId: "",
-    specificationTitle: "",
-    parameter: "",
-    target: "",
-    min: "",
-    max: "",
-    uom: "",
-    criticality: "Critical CCP (HACCP-1)",
-    testMethod: ""
-  };
-
-  const [newSpec, setNewSpec] = useState(blankSpecState);
-
-  useEffect(() => {
-    if (!newSpec.skuId && skus.length > 0) {
-      const fg = skus.find((s) => (s.category || "").toLowerCase() === "finished goods") || skus[0];
-      if (fg) {
-        setNewSpec((prev) => ({ ...prev, skuId: fg.skuId || fg.id }));
-      }
-    }
-  }, [skus]);
 
   const filteredSpecs = useMemo(() => {
     return qualitySpecs.filter((s) => {
@@ -227,7 +240,7 @@ export function QualitySpecsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Quality Standards
+              Quality Checks
             </h1>
             <Badge variant="cyan">{qualitySpecs.length} {qualitySpecs.length === 1 ? "Standard" : "Standards"}</Badge>
           </div>
@@ -697,7 +710,22 @@ export function QualitySpecsPage() {
 
             <form onSubmit={handleAddSubmit} style={{ padding: "22px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Target Finished Product SKU *</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "4px" }}>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Target Finished Product SKU *</label>
+                  <QuickCreateButton
+                    label="+ Add Item"
+                    allowed={canManageMasterData}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "add_quality_spec",
+                        targetField: "skuId",
+                        draft: newSpec,
+                        targetRoute: "/master-data/items",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   value={newSpec.skuId}
                   onChange={(e) => setNewSpec({ ...newSpec, skuId: e.target.value })}

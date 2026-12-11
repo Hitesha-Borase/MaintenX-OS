@@ -168,6 +168,12 @@ export const planningService = {
     return unwrapList(response);
   },
 
+  async approveMrpPlan(id = null, approvedBy = undefined) {
+    const url = id ? `/mrp/net-requirements/${id}/approve` : '/mrp/approve';
+    const response = await apiClient.post(url, { id, approvedBy });
+    return unwrapItem(response);
+  },
+
   async updateMrpNetRequirement(id, data) {
     const response = await apiClient.patch(`/mrp/net-requirements/${id}`, data);
     return unwrapItem(response);
@@ -234,6 +240,16 @@ export const planningService = {
     return unwrapItem(response);
   },
 
+  async updateAPSSchedule(id, data) {
+    const response = await apiClient.patch(`/aps/schedules/${id}`, data);
+    return unwrapItem(response);
+  },
+
+  async approveAPSSchedule(id, approvedBy = undefined) {
+    const response = await apiClient.post(`/aps/schedules/${id}/approve`, { approvedBy });
+    return unwrapItem(response);
+  },
+
   async rescheduleAPSSchedule(id, data) {
     const response = await apiClient.patch(`/aps/schedules/${id}/reschedule`, data);
     return unwrapItem(response);
@@ -249,8 +265,8 @@ export const planningService = {
     return unwrapItem(response);
   },
 
-  async getCapacityCalculations() {
-    const response = await apiClient.get('/aps/capacity');
+  async getCapacityCalculations(params = {}) {
+    const response = await apiClient.get('/aps/capacity', { params });
     return unwrapItem(response) || {};
   },
 

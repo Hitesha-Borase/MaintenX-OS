@@ -25,6 +25,7 @@ export function MaterialShortages() {
   const [loading, setLoading] = useState(false);
   const [expeditedItems, setExpeditedItems] = useState({});
   const [loadingExpedite, setLoadingExpedite] = useState({});
+  const [expandedTraceId, setExpandedTraceId] = useState(null);
 
   useEffect(() => {
     async function loadData() {
@@ -147,54 +148,112 @@ export function MaterialShortages() {
         {shortages.length > 0 ? (
           shortages.map((s) => {
             const isExpedited = expeditedItems[s.skuId];
+            const trace = s.calculationTrace || {};
+            const isTraceOpen = expandedTraceId === (s.id || s.skuId);
 
             return (
               <Card
-                key={s.skuId}
+                key={s.id || s.skuId}
                 style={{
                   display: "flex",
-                  flexWrap: "wrap",
-                  gap: "16px",
-                  justifyContent: "space-between",
-                  alignItems: "center",
+                  flexDirection: "column",
+                  gap: "12px",
                   borderLeft: "4px solid #DC2626",
                   padding: "20px"
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: "16px", flex: "1 1 320px" }}>
-                  <div style={{ padding: "12px", backgroundColor: "rgba(220, 38, 38, 0.12)", borderRadius: "10px", flexShrink: 0 }}>
-                    <AlertTriangle size={24} color="#DC2626" />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "16px", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "16px", flex: "1 1 320px" }}>
+                    <div style={{ padding: "12px", backgroundColor: "rgba(220, 38, 38, 0.12)", borderRadius: "10px", flexShrink: 0 }}>
+                      <AlertTriangle size={24} color="#DC2626" />
+                    </div>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>{s.itemName || s.name}</span>
+                        <span style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "#8C5B23", fontWeight: 700 }}>{s.itemCode || s.skuCode}</span>
+                        <Badge variant={s.riskLevel === "CRITICAL" ? "rose" : "amber"}>{s.riskLevel} RISK</Badge>
+                        {isExpedited && <Badge variant="emerald">EXPEDITE CONFIRMED</Badge>}
+                      </div>
+
+                      <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                        Projected Shortage: <strong style={{ color: "#DC2626" }}>−{Number(s.netShortage ?? s.shortage ?? 0).toLocaleString()} {s.unit || s.uom}</strong> • Gross Req: <strong>{Number(s.grossRequirement ?? 0).toLocaleString()} {s.unit || s.uom}</strong> • Safety: <strong>{Number(s.safetyStock ?? 0).toLocaleString()}</strong> • Available: <strong>{Number(s.availableStock ?? s.availableInventory ?? 0).toLocaleString()}</strong> • Incoming: <strong>{Number(s.incomingStock ?? s.scheduledReceipts ?? 0).toLocaleString()}</strong>
+                      </div>
+
+                      {trace.nettingFormula && (
+                        <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-muted)", marginTop: "4px" }}>
+                          Formula: {trace.nettingFormula}
+                        </div>
+                      )}
+
+                      <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px", display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+                        <span>
+                          Supplier: <strong>{s.supplierName || "Unassigned Supplier"}</strong> • Lead Time:{" "}
+                          <strong>{s.leadTimeDays != null ? `${s.leadTimeDays} Days` : "Not Configured"}</strong>
+                        </span>
+                        {s.suggestedOrderByDate && (
+                          <span>• Order By: <strong>{s.suggestedOrderByDate}</strong></span>
+                        )}
+                        {(s.requiresPurchaseOrder || Number(s.netShortage ?? s.shortage ?? 0) > 0) && (
+                          <Badge variant={s.expediteRequired ? "rose" : "amber"}>
+                            {s.expediteRequired ? "PO REQUIRED (EXPEDITE)" : "PO REQUIRED"}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>{s.name}</span>
-                      <span style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "#8C5B23", fontWeight: 700 }}>{s.skuCode}</span>
-                      <Badge variant={s.riskLevel === "CRITICAL" ? "rose" : "amber"}>{s.riskLevel} RISK</Badge>
-                      {isExpedited && <Badge variant="emerald">EXPEDITE CONFIRMED</Badge>}
-                    </div>
 
-                    <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                      Projected Deficit: <strong style={{ color: "#DC2626" }}>−{s.shortage.toLocaleString()} {s.uom}</strong> • Gross Demand: <strong>{s.grossRequirement.toLocaleString()} {s.uom}</strong> • On-Hand: <strong>{s.availableInventory.toLocaleString()} {s.uom}</strong>
-                    </div>
-
-                    <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
-                      Supplier Contract: <strong>Apex Packaging & Specialty Films Ltd</strong> • Standard Lead Time: 5 Days
-                    </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setExpandedTraceId(isTraceOpen ? null : (s.id || s.skuId))}
+                      style={{ fontSize: "12px", padding: "6px 12px" }}
+                    >
+                      {isTraceOpen ? "Hide Trace" : "Calculation Trace"}
+                    </Button>
+                    <Button
+                      variant={isExpedited ? "secondary" : "primary"}
+                      size="sm"
+                      icon={isExpedited ? CheckCircle2 : Send}
+                      onClick={() => handleExpedite(s.skuId, s.itemName || s.name, s.itemCode || s.skuCode)}
+                      disabled={isExpedited || loadingExpedite[s.skuId]}
+                      style={{ fontSize: "12px", padding: "6px 12px" }}
+                    >
+                      {isExpedited ? "Inbound Expedited" : loadingExpedite[s.skuId] ? "Expediting..." : "Expedite Inbound Supply"}
+                    </Button>
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <Button
-                    variant={isExpedited ? "secondary" : "primary"}
-                    size="sm"
-                    icon={isExpedited ? CheckCircle2 : Send}
-                    onClick={() => handleExpedite(s.skuId, s.name, s.skuCode)}
-                    disabled={isExpedited || loadingExpedite[s.skuId]}
-                    style={{ fontSize: "12px", padding: "6px 12px" }}
-                  >
-                    {isExpedited ? "Inbound Expedited" : loadingExpedite[s.skuId] ? "Expediting..." : "Expedite Inbound Supply"}
-                  </Button>
-                </div>
+                {isTraceOpen && (
+                  <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "#FAF8F5", border: "1px solid #E8DDCF", fontSize: "12px", display: "grid", gap: "8px" }}>
+                    <div>
+                      <strong>Calculation Inputs ({s.itemCode || s.skuCode}):</strong>{" "}
+                      On-Hand: {Number(trace.stockSummary?.onHandStock ?? s.onHandStock ?? 0).toLocaleString()} {s.unit || s.uom} |{" "}
+                      Reserved: {Number(trace.stockSummary?.reservedStock ?? s.reservedStock ?? 0).toLocaleString()} |{" "}
+                      Unreserved Available: {Number(trace.stockSummary?.unreservedAvailableStock ?? s.availableStock ?? 0).toLocaleString()} |{" "}
+                      Incoming: {Number(trace.stockSummary?.incomingStock ?? s.incomingStock ?? 0).toLocaleString()} |{" "}
+                      Safety Stock: {Number(trace.safetyStockSource?.value ?? s.safetyStock ?? 0).toLocaleString()}
+                    </div>
+                    {Array.isArray(trace.demandSources) && trace.demandSources.length > 0 && (
+                      <div>
+                        <strong>Demand Sources:</strong>{" "}
+                        {trace.demandSources.map((d, idx) => `${d.type} ${d.reference}: ${d.convertedQuantity} ${d.targetUom}`).join(" | ")}
+                      </div>
+                    )}
+                    {Array.isArray(trace.bomBreakdown) && trace.bomBreakdown.length > 0 && (
+                      <div>
+                        <strong>BOM Explosion Inputs:</strong>
+                        <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                          {trace.bomBreakdown.map((b, idx) => (
+                            <li key={idx} style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                              {b.parentSkuCode} ({b.bomNumber}): {b.formula}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
               </Card>
             );
           })

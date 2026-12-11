@@ -1,20 +1,17 @@
 import React, { useState, useMemo } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Users,
   UserPlus,
   ShieldCheck,
   Building2,
-  CheckCircle2,
-  XCircle,
   Clock,
   Search,
-  Filter,
   Plus,
   X,
   Lock,
   Unlock,
   AlertTriangle,
-  Layers,
   Edit2,
   Trash2,
   Eye,
@@ -25,20 +22,97 @@ import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
 import { StatCard } from "../../../components/common/StatCard";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
 import { useAdmin } from "../../../context/AdminContext";
 import { useMasterData } from "../../../context/MasterDataContext";
+import { useRole } from "../../../context/RoleContext";
 import { useApp } from "../../../context/AppContext";
 import { adminService } from "../../../services/adminService";
 import masterDataService from "../../../services/masterDataService";
+import {
+  CANONICAL_ROLE_NAMES,
+  normalizeRoleDisplayName,
+  isAdminRole,
+} from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+} from "../../../utils/quickCreateNav";
 
 export function UsersPage() {
-  const { users = [], roles = [], setUsers, addUser, editUser, deleteUser, updateUserStatus } = useAdmin() || {};
-  const { plants = [], departments = [] } = (useMasterData ? useMasterData() : null) || {};
-  const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
+  const { users = [], roles = [], setUsers, setRoles, addUser, editUser, deleteUser, updateUserStatus } = useAdmin() || {};
+  const { plants = [], setPlants, departments = [], setDepartments } = useMasterData() || {};
+  const { currentRole } = useRole() || {};
+  const { addToast } = useApp() || { addToast: () => {} };
+  const navigate = useNavigate();
+  const location = useLocation();
+  const canManageAdminResources = isAdminRole(currentRole);
 
   const [liveDepartments, setLiveDepartments] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
 
-  // Trigger live GET /api/v1/admin/users and master-data departments on mount
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [addModalError, setAddModalError] = useState("");
+  const [editModalError, setEditModalError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showModalPassword, setShowModalPassword] = useState(false);
+  const [showEditModalPassword, setShowEditModalPassword] = useState(false);
+
+  // View, Edit & Delete Modal States
+  const [viewingUser, setViewingUser] = useState(null);
+  const [editingUser, setEditingUser] = useState(null);
+  const [deletingUser, setDeletingUser] = useState(null);
+
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    roleId: "",
+    role: "Plant Manager",
+    departmentId: "",
+    department: "",
+    plantId: "",
+    status: "Active"
+  });
+
+  const [editFormData, setEditFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    roleId: "",
+    role: "Plant Manager",
+    departmentId: "",
+    department: "",
+    plantId: "",
+    status: "Active"
+  });
+
+  const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || "").trim());
+
+  const refreshDropdownMasters = React.useCallback(async () => {
+    const [pRes, dRes, rRes] = await Promise.allSettled([
+      masterDataService.getPlants(),
+      masterDataService.getDepartments(),
+      adminService.getRoles(),
+    ]);
+    if (pRes.status === "fulfilled") {
+      const pList = pRes.value?.data !== undefined ? pRes.value.data : pRes.value;
+      if (Array.isArray(pList) && typeof setPlants === "function") setPlants(pList);
+    }
+    if (dRes.status === "fulfilled") {
+      const dList = dRes.value?.data?.data || dRes.value?.data || dRes.value;
+      if (Array.isArray(dList)) {
+        setLiveDepartments(dList);
+        if (typeof setDepartments === "function") setDepartments(dList);
+      }
+    }
+    if (rRes.status === "fulfilled" && Array.isArray(rRes.value) && typeof setRoles === "function") {
+      setRoles(rRes.value.filter((r) => r.code !== "master_admin" && r.name !== "Master Admin"));
+    }
+  }, [setPlants, setDepartments, setRoles]);
+
+  // Trigger live GET on mount and resume preserved form state after quick-create navigation
   React.useEffect(() => {
     adminService
       .getUsers()
@@ -49,15 +123,31 @@ export function UsersPage() {
       })
       .catch((err) => console.warn("Live users fetch:", err.message));
 
-    masterDataService
-      .getDepartments()
-      .then((res) => {
-        const d = res?.data?.data || res?.data || res;
-        if (Array.isArray(d)) {
-          setLiveDepartments(d);
+    refreshDropdownMasters();
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result) {
+        if (resume.targetField === "plantId" && resume.result.id) {
+          restored.plantId = resume.result.id;
+        } else if (resume.targetField === "departmentId") {
+          restored.departmentId = resume.result.id || "";
+          restored.department = resume.result.name || resume.result.label || "";
+        } else if (resume.targetField === "roleId") {
+          restored.roleId = resume.result.id || "";
+          restored.role = resume.result.name || resume.result.label || "";
         }
-      })
-      .catch((err) => console.warn("Live depts fetch:", err.message));
+      }
+      if (resume.modalKey === "edit_user") {
+        setEditingUser(restored._editingUser || { id: resume.editingId });
+        const { _editingUser, ...cleanEdit } = restored;
+        setEditFormData((prev) => ({ ...prev, ...cleanEdit }));
+      } else {
+        setFormData((prev) => ({ ...prev, ...restored }));
+        setIsAddModalOpen(true);
+      }
+    }
   }, [setUsers]);
 
   const allDepartments = useMemo(() => {
@@ -74,82 +164,91 @@ export function UsersPage() {
     return "";
   }, [allDepartments]);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState("ALL");
-
   const availableRoles = useMemo(() => {
-    return (roles || []).filter(
-      (r) => r.code !== "master_admin" && r.name !== "Master Admin"
-    );
+    return (roles || [])
+      .filter((r) => r.code !== "master_admin" && r.name !== "Master Admin")
+      .map((r) => ({
+        ...r,
+        name: normalizeRoleDisplayName(r.code, r.name),
+      }));
   }, [roles]);
 
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [addModalError, setAddModalError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showModalPassword, setShowModalPassword] = useState(false);
-  const [showEditModalPassword, setShowEditModalPassword] = useState(false);
+  const roleFilterOptions = useMemo(() => {
+    const names = new Set(CANONICAL_ROLE_NAMES);
+    availableRoles.forEach((r) => r.name && names.add(r.name));
+    return Array.from(names);
+  }, [availableRoles]);
 
-  // View, Edit & Delete Modal States
-  const [viewingUser, setViewingUser] = useState(null);
-  const [editingUser, setEditingUser] = useState(null);
-  const [deletingUser, setDeletingUser] = useState(null);
+  const defaultPlantId = useMemo(() => plants[0]?.id || "", [plants]);
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "Plant Manager",
-    department: "",
-    plantId: "PLT-01",
-    status: "Active"
-  });
-
-  const [editFormData, setEditFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-    role: "Plant Manager",
-    department: "",
-    plantId: "PLT-01",
-    status: "Active"
-  });
+  // Sync default Plant & Role UUID once loaded when formData fields are blank
+  React.useEffect(() => {
+    setFormData((prev) => {
+      let next = prev;
+      if ((!prev.plantId || !isUuid(prev.plantId)) && defaultPlantId) {
+        next = { ...next, plantId: defaultPlantId };
+      }
+      if (!prev.roleId && availableRoles.length > 0) {
+        const matched = availableRoles.find((r) => r.name === prev.role) || availableRoles[0];
+        if (matched) {
+          next = { ...next, roleId: matched.id || "", role: matched.name };
+        }
+      }
+      return next;
+    });
+  }, [defaultPlantId, availableRoles]);
 
   const handleOpenEditModal = (u) => {
+    setEditModalError("");
     setEditingUser(u);
-    const matchedPlant = plants.find((p) => p.name.toLowerCase().includes((u.plant || "").toLowerCase()) || p.id === u.plantId);
+    const matchedPlant = plants.find((p) => p.id === u.plantId || p.name.toLowerCase().includes((u.plant || "").toLowerCase()));
+    const canonicalUserRole = normalizeRoleDisplayName(u.roleCode, u.role);
+    const matchedRole = availableRoles.find((r) => (u.roleId && r.id === u.roleId) || r.name === canonicalUserRole);
+    const matchedDept = allDepartments.find((d) => (u.departmentId && d.id === u.departmentId) || (d.name || d) === (u.department || ""));
     setEditFormData({
       name: u.name || "",
       email: u.email || "",
       password: "",
-      role: u.role || "Plant Manager",
-      department: u.department || defaultDeptName,
-      plantId: matchedPlant ? matchedPlant.id : (plants[0]?.id || "PLT-01"),
+      roleId: matchedRole?.id || u.roleId || "",
+      role: matchedRole?.name || canonicalUserRole || "Plant Manager",
+      departmentId: matchedDept?.id || u.departmentId || "",
+      department: matchedDept?.name || u.department || defaultDeptName || "",
+      plantId: matchedPlant ? matchedPlant.id : defaultPlantId,
       status: u.status || "Active"
     });
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setEditModalError("");
     if (!editFormData.name.trim() || !editFormData.email.trim()) {
-      addToast("Please fill in all required fields.", "warning");
+      setEditModalError("Full Name and Email Address are required.");
+      return;
+    }
+    if (editFormData.password && editFormData.password.trim() && editFormData.password.trim().length < 6) {
+      setEditModalError("Password must be at least 6 characters.");
       return;
     }
 
     try {
       setIsSubmitting(true);
       const selectedPlant = plants.find((p) => p.id === editFormData.plantId);
-      const plantName = selectedPlant ? selectedPlant.name.split(" - ")[0] : (plants[0]?.name?.split(" - ")[0] || "");
-      const deptToSubmit = editFormData.department || defaultDeptName;
+      const plantName = selectedPlant ? selectedPlant.name.split(" - ")[0] : "";
+      const matchedDept = allDepartments.find((d) => (editFormData.departmentId && d.id === editFormData.departmentId) || (d.name || d) === editFormData.department);
+      const matchedRole = availableRoles.find((r) => (editFormData.roleId && r.id === editFormData.roleId) || r.name === editFormData.role);
 
       if (editUser) {
         await editUser(editingUser.id, {
           name: editFormData.name.trim(),
           email: editFormData.email.trim(),
           password: editFormData.password && editFormData.password.trim() ? editFormData.password.trim() : undefined,
-          role: editFormData.role,
-          department: deptToSubmit,
+          roleId: matchedRole?.id || editFormData.roleId || undefined,
+          role: matchedRole?.name || editFormData.role,
+          departmentId: matchedDept?.id || editFormData.departmentId || undefined,
+          department: matchedDept?.name || editFormData.department || defaultDeptName,
           plant: plantName,
-          plantId: editFormData.plantId || (plants[0]?.id || "PLT-01"),
+          plantId: selectedPlant?.id || editFormData.plantId || undefined,
           status: editFormData.status
         });
       }
@@ -157,6 +256,7 @@ export function UsersPage() {
       addToast(`User ${editFormData.name} successfully updated!`, "success");
       setEditingUser(null);
     } catch (err) {
+      setEditModalError(err.message || "Failed to update user.");
       addToast("Failed to update user: " + err.message, "error");
     } finally {
       setIsSubmitting(false);
@@ -188,7 +288,8 @@ export function UsersPage() {
         (u.email && u.email.toLowerCase().includes(q)) ||
         (u.department && u.department.toLowerCase().includes(q));
 
-      const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
+      const normalizedRole = normalizeRoleDisplayName(u.roleCode, u.role);
+      const matchesRole = roleFilter === "ALL" || normalizedRole === roleFilter || u.role === roleFilter;
       return matchesSearch && matchesRole;
     });
   }, [users, roleFilter, searchQuery]);
@@ -207,38 +308,44 @@ export function UsersPage() {
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!formData.name.trim() || !formData.email.trim()) {
-      addToast("Please fill in all required fields.", "warning");
+      setAddModalError("Full Name and Email Address are required.");
       return;
     }
     if (formData.name.trim().length < 2) {
-      setAddModalError("Name must be at least 2 characters.");
+      setAddModalError("Full Name must be at least 2 characters.");
       return;
     }
-    if (formData.password && formData.password.trim() && formData.password.trim().length < 6) {
-      setAddModalError("Password must be at least 6 characters (or leave blank for default Password@123).");
+    const trimmedPassword = (formData.password || "").trim();
+    if (formData.status !== "Pending Invite" && trimmedPassword.length < 6) {
+      setAddModalError("Please enter a Security Password (min. 6 characters) or set Initial Status to Pending Invite.");
+      return;
+    }
+    if (trimmedPassword && trimmedPassword.length < 6) {
+      setAddModalError("Security Password must be at least 6 characters.");
       return;
     }
 
     try {
       setIsSubmitting(true);
       setAddModalError("");
-      const resolvedPlantId = formData.plantId && plants.some((p) => p.id === formData.plantId)
-        ? formData.plantId
-        : (plants[0]?.id || "PLT-01");
-      const selectedPlant = plants.find((p) => p.id === resolvedPlantId);
-      const plantName = selectedPlant ? selectedPlant.name.split(" - ")[0] : (plants[0]?.name?.split(" - ")[0] || "");
-      const deptToSubmit = formData.department || defaultDeptName;
+      const selectedPlant = plants.find((p) => p.id === formData.plantId) || plants[0];
+      const plantName = selectedPlant ? selectedPlant.name.split(" - ")[0] : "";
+      const matchedDept = allDepartments.find((d) => (formData.departmentId && d.id === formData.departmentId) || (d.name || d) === formData.department);
+      const matchedRole = availableRoles.find((r) => (formData.roleId && r.id === formData.roleId) || r.name === formData.role);
 
       if (addUser) {
         await addUser({
           name: formData.name.trim(),
           email: formData.email.trim(),
-          password: formData.password && formData.password.trim() ? formData.password.trim() : "Password@123",
-          role: formData.role || availableRoles[0]?.name || "Plant Manager",
-          department: deptToSubmit,
+          password: trimmedPassword || undefined,
+          roleId: matchedRole?.id || formData.roleId || undefined,
+          role: matchedRole?.name || formData.role || availableRoles[0]?.name || "Plant Manager",
+          departmentId: matchedDept?.id || formData.departmentId || undefined,
+          department: matchedDept?.name || formData.department || defaultDeptName,
           plant: plantName,
-          plantId: resolvedPlantId,
+          plantId: selectedPlant?.id || undefined,
           status: formData.status || "Active"
         });
       }
@@ -250,9 +357,11 @@ export function UsersPage() {
         name: "",
         email: "",
         password: "",
-        role: "Plant Manager",
+        roleId: availableRoles[0]?.id || "",
+        role: availableRoles[0]?.name || "Plant Manager",
+        departmentId: "",
         department: "",
-        plantId: "PLT-01",
+        plantId: defaultPlantId,
         status: "Active"
       });
     } catch (err) {
@@ -376,11 +485,9 @@ export function UsersPage() {
               style={{ fontSize: "12px", padding: "6px 10px", width: "auto", backgroundColor: "#FFFFFF" }}
             >
               <option value="ALL">All Roles</option>
-              <option value="System Administrator">System Administrator</option>
-              <option value="Plant Manager">Plant Manager</option>
-              <option value="Quality Manager">Quality Manager</option>
-              <option value="Maintenance Lead">Maintenance Lead</option>
-              <option value="Line Operator">Line Operator</option>
+              {roleFilterOptions.map((roleName) => (
+                <option key={roleName} value={roleName}>{roleName}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -390,17 +497,18 @@ export function UsersPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>User Profile</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Assigned Role</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Full Name</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Role</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Department</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredUsers.map((u) => {
-                const plantName = u.plant || plants.find((p) => p.id === u.plantId)?.name?.split(" - ")[0] || plants[0]?.name?.split(" - ")[0] || "Main Facility";
+                const plantName = u.plant || plants.find((p) => p.id === u.plantId)?.name?.split(" - ")[0] || plants[0]?.name?.split(" - ")[0] || "—";
+                const displayRole = normalizeRoleDisplayName(u.roleCode, u.role);
                 return (
                   <tr key={u.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                     <td style={{ padding: "12px 16px" }}>
@@ -408,7 +516,7 @@ export function UsersPage() {
                       <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>{u.email}</div>
                     </td>
                     <td style={{ padding: "12px 16px" }}>
-                      <Badge variant="cyan">{u.role}</Badge>
+                      <Badge variant="cyan">{displayRole}</Badge>
                     </td>
                     <td style={{ padding: "12px 16px", fontSize: "12px", color: "var(--text-secondary)" }}>
                       {u.department || defaultDeptName}
@@ -511,7 +619,7 @@ export function UsersPage() {
       {/* ADD USER MODAL */}
       {isAddModalOpen && (
         <div className="modal-backdrop" onClick={() => setIsAddModalOpen(false)}>
-          <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "560px", width: "100%", maxHeight: "90vh", overflowY: "auto", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <UserPlus size={18} color="#C89547" />
@@ -519,7 +627,7 @@ export function UsersPage() {
                   Add User
                 </h2>
               </div>
-              <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button type="button" onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
               </button>
             </div>
@@ -544,7 +652,7 @@ export function UsersPage() {
                   <span>{addModalError}</span>
                 </div>
               )}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
                 <div>
                   <label className="form-label">Full Name *</label>
                   <input
@@ -571,60 +679,121 @@ export function UsersPage() {
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Role Assignment *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Role Assignment *</label>
+                    <QuickCreateButton
+                      label="+ Add Role"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_user",
+                          targetField: "roleId",
+                          draft: formData,
+                          targetRoute: "/roles",
+                        })
+                      }
+                    />
+                  </div>
                   <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    value={formData.roleId || formData.role}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const matched = availableRoles.find((r) => r.id === val || r.name === val);
+                      setFormData({
+                        ...formData,
+                        roleId: matched?.id || "",
+                        role: matched?.name || val,
+                      });
+                    }}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {availableRoles && availableRoles.length > 0 ? (
                       availableRoles.map((r) => (
-                        <option key={r.id || r.name} value={r.name}>{r.name}</option>
+                        <option key={r.id || r.name} value={r.id || r.name}>{r.name}</option>
                       ))
                     ) : (
-                      <>
-                        <option value="System Administrator">System Administrator</option>
-                        <option value="Plant Manager">Plant Manager</option>
-                        <option value="Quality Manager">Quality Manager</option>
-                        <option value="Maintenance Lead">Maintenance Lead</option>
-                        <option value="Line Operator">Line Operator</option>
-                      </>
+                      CANONICAL_ROLE_NAMES.map((roleName) => (
+                        <option key={roleName} value={roleName}>{roleName}</option>
+                      ))
                     )}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Plant Assignment *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant Assignment *</label>
+                    <QuickCreateButton
+                      label="+ Add Plant"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_user",
+                          targetField: "plantId",
+                          draft: formData,
+                          targetRoute: "/organization/plants",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={formData.plantId}
                     onChange={(e) => setFormData({ ...formData, plantId: e.target.value })}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    {plants.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name.split(" - ")[0]}</option>
-                    ))}
+                    {plants.length === 0 ? (
+                      <option value="">-- Add a Plant first --</option>
+                    ) : (
+                      plants.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name.split(" - ")[0]}</option>
+                      ))
+                    )}
                   </select>
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Department</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Department</label>
+                    <QuickCreateButton
+                      label="+ Add Department"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_user",
+                          targetField: "departmentId",
+                          draft: formData,
+                          targetRoute: "/organization/departments",
+                        })
+                      }
+                    />
+                  </div>
                   <select
-                    value={formData.department || ""}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    value={formData.departmentId || formData.department || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const matched = allDepartments.find((d) => String(d.id || d.name) === val || (d.name || d) === val);
+                      setFormData({
+                        ...formData,
+                        departmentId: matched?.id || "",
+                        department: matched?.name || val,
+                      });
+                    }}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     <option value="">-- Select Department --</option>
                     {allDepartments.map((d) => {
                       const dName = typeof d === "string" ? d : (d.name || d.code || "");
-                      const dKey = typeof d === "string" ? d : (d.id || d.code || d.name);
+                      const dVal = typeof d === "string" ? d : (d.id || dName);
                       return (
-                        <option key={dKey} value={dName}>
+                        <option key={dVal} value={dVal}>
                           {dName}
                         </option>
                       );
@@ -648,12 +817,15 @@ export function UsersPage() {
 
               <div>
                 <label className="form-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Security Password</span>
-                  <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 400 }}>Default: Password@123</span>
+                  <span>Security Password {formData.status === "Pending Invite" ? "(Optional — Invite Setup)" : "*"}</span>
+                  <span style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 400 }}>
+                    {formData.status === "Pending Invite" ? "User sets password via invite" : "Min. 6 characters"}
+                  </span>
                 </label>
                 <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
                   <input
                     type={showModalPassword ? "text" : "password"}
+                    required={formData.status !== "Pending Invite"}
                     placeholder="Enter custom login password (min. 6 characters)"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -683,7 +855,7 @@ export function UsersPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsAddModalOpen(false)} disabled={isSubmitting}>
+                <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)} disabled={isSubmitting}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>
@@ -748,9 +920,9 @@ export function UsersPage() {
               {/* Detail fields grid */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Assigned Role</div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Role</div>
                   <div style={{ marginTop: "6px" }}>
-                    <Badge variant="cyan">{viewingUser.role}</Badge>
+                    <Badge variant="cyan">{normalizeRoleDisplayName(viewingUser.roleCode, viewingUser.role)}</Badge>
                   </div>
                 </div>
 
@@ -762,10 +934,10 @@ export function UsersPage() {
                 </div>
 
                 <div style={{ padding: "12px", borderRadius: "8px", backgroundColor: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</div>
                   <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "6px" }}>
                     <Building2 size={14} color="#C89547" />
-                    <span>{viewingUser.plant || plants.find((p) => p.id === viewingUser.plantId)?.name?.split(" - ")[0] || plants[0]?.name?.split(" - ")[0] || "Main Facility"}</span>
+                    <span>{viewingUser.plant || plants.find((p) => p.id === viewingUser.plantId)?.name?.split(" - ")[0] || plants[0]?.name?.split(" - ")[0] || "—"}</span>
                   </div>
                 </div>
 
@@ -825,6 +997,12 @@ export function UsersPage() {
             </div>
 
             <form onSubmit={handleEditSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {editModalError && (
+                <div style={{ padding: "10px 14px", backgroundColor: "rgba(239, 68, 68, 0.12)", border: "1.5px solid #EF4444", borderRadius: "8px", color: "#DC2626", fontSize: "13px", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px" }}>
+                  <AlertCircle size={18} style={{ flexShrink: 0 }} />
+                  <span>{editModalError}</span>
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
                   <label className="form-label">Full Name *</label>
@@ -852,32 +1030,66 @@ export function UsersPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Role Assignment *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Role Assignment *</label>
+                    <QuickCreateButton
+                      label="+ Add Role"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_user",
+                          editingId: editingUser?.id,
+                          targetField: "roleId",
+                          draft: { ...editFormData, _editingUser: editingUser },
+                          targetRoute: "/roles",
+                        })
+                      }
+                    />
+                  </div>
                   <select
-                    value={editFormData.role}
-                    onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
+                    value={editFormData.roleId || editFormData.role}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const matched = availableRoles.find((r) => r.id === val || r.name === val);
+                      setEditFormData({
+                        ...editFormData,
+                        roleId: matched?.id || "",
+                        role: matched?.name || val,
+                      });
+                    }}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {availableRoles && availableRoles.length > 0 ? (
                       availableRoles.map((r) => (
-                        <option key={r.id || r.name} value={r.name}>{r.name}</option>
+                        <option key={r.id || r.name} value={r.id || r.name}>{r.name}</option>
                       ))
                     ) : (
-                      <>
-                        <option value="System Administrator">System Administrator</option>
-                        <option value="Plant Manager">Plant Manager</option>
-                        <option value="Quality Manager">Quality Manager</option>
-                        <option value="Maintenance Lead">Maintenance Lead</option>
-                        <option value="Line Operator">Line Operator</option>
-                        <option value="Planner / Scheduler">Planner / Scheduler</option>
-                        <option value="Warehouse / Receiver">Warehouse / Receiver</option>
-                      </>
+                      CANONICAL_ROLE_NAMES.map((roleName) => (
+                        <option key={roleName} value={roleName}>{roleName}</option>
+                      ))
                     )}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Plant Assignment *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant Assignment *</label>
+                    <QuickCreateButton
+                      label="+ Add Plant"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_user",
+                          editingId: editingUser?.id,
+                          targetField: "plantId",
+                          draft: { ...editFormData, _editingUser: editingUser },
+                          targetRoute: "/organization/plants",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editFormData.plantId}
                     onChange={(e) => setEditFormData({ ...editFormData, plantId: e.target.value })}
@@ -893,18 +1105,43 @@ export function UsersPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Department</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Department</label>
+                    <QuickCreateButton
+                      label="+ Add Department"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_user",
+                          editingId: editingUser?.id,
+                          targetField: "departmentId",
+                          draft: { ...editFormData, _editingUser: editingUser },
+                          targetRoute: "/organization/departments",
+                        })
+                      }
+                    />
+                  </div>
                   <select
-                    value={editFormData.department || defaultDeptName}
-                    onChange={(e) => setEditFormData({ ...editFormData, department: e.target.value })}
+                    value={editFormData.departmentId || editFormData.department || defaultDeptName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const matched = allDepartments.find((d) => String(d.id || d.name) === val || (d.name || d) === val);
+                      setEditFormData({
+                        ...editFormData,
+                        departmentId: matched?.id || "",
+                        department: matched?.name || val,
+                      });
+                    }}
                     className="form-input"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {allDepartments && allDepartments.length > 0 ? (
                       allDepartments.map((d) => {
                         const val = typeof d === "string" ? d : (d.name || d.code);
+                        const dId = typeof d === "string" ? d : (d.id || val);
                         return (
-                          <option key={d.id || d.departmentId || val} value={val}>
+                          <option key={dId} value={dId}>
                             {val}
                           </option>
                         );
@@ -912,13 +1149,13 @@ export function UsersPage() {
                     ) : (
                       <option value="">-- No Departments Registered --</option>
                     )}
-                    {editFormData.department && !allDepartments.some((d) => (d.name || d.code || d) === editFormData.department) && (
+                    {editFormData.department && !allDepartments.some((d) => (d.id && d.id === editFormData.departmentId) || (d.name || d.code || d) === editFormData.department) && (
                       <option value={editFormData.department}>{editFormData.department}</option>
                     )}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Account Status</label>
+                  <label className="form-label">Status</label>
                   <select
                     value={editFormData.status}
                     onChange={(e) => setEditFormData({ ...editFormData, status: e.target.value })}
@@ -926,43 +1163,8 @@ export function UsersPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     <option value="Active">Active</option>
-                    <option value="Suspended">Suspended</option>
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label className="form-label">Department</label>
-                  <select
-                    value={formData.department || ""}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  >
-                    <option value="">-- Select Department --</option>
-                    {allDepartments.map((d) => {
-                      const dName = typeof d === "string" ? d : (d.name || d.code || "");
-                      const dKey = typeof d === "string" ? d : (d.id || d.code || d.name);
-                      return (
-                        <option key={dKey} value={dName}>
-                          {dName}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="form-label">Initial Status</label>
-                  <select
-                    value={formData.status || "Active"}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF" }}
-                  >
-                    <option value="Active">Active</option>
                     <option value="Pending Invite">Pending Invite</option>
+                    <option value="Suspended">Suspended</option>
                   </select>
                 </div>
               </div>
@@ -1004,7 +1206,7 @@ export function UsersPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setEditingUser(null)} disabled={isSubmitting}>
+                <Button variant="secondary" type="button" onClick={() => setEditingUser(null)} disabled={isSubmitting}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>

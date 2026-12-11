@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Users,
   ShieldCheck,
@@ -20,10 +21,18 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useAdmin } from "../../../context/AdminContext";
 import { useApp } from "../../../context/AppContext";
 import adminService from "../../../services/adminService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { CANONICAL_ROLE_NAMES, normalizeRoleDisplayName, isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function RoleMappingPage() {
   const { users = [], setUsers, updateUserRole, editUser, deleteUser, roles = [], setRoles } = useAdmin() || {};
-  const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
+  const { currentRole, role: authRole } = useRole() || {};
+  const canManageAdminResources = isAdminRole(currentRole || authRole);
+  const { addToast } = useApp() || { addToast: () => {} };
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const displayRoles = React.useMemo(() => {
     return (roles || []).filter(
@@ -54,6 +63,19 @@ export function RoleMappingPage() {
         if (Array.isArray(data) && setUsers) setUsers(data);
       })
       .catch((err) => console.warn("Users load:", err.message));
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result && resume.targetField === "role") {
+        restored.role = resume.result.name || resume.result.label || restored.role;
+      }
+      if (restored._editingUser || resume.editingId) {
+        setEditingUser(restored._editingUser || { id: resume.editingId });
+        const { _editingUser, ...clean } = restored;
+        setEditFormData((prev) => ({ ...prev, ...clean }));
+      }
+    }
   }, [setRoles, setUsers]);
 
   const handleRoleChange = async (userId, newRole, userName) => {
@@ -165,10 +187,10 @@ export function RoleMappingPage() {
           <table className="data-table" style={{ width: "100%", minWidth: "680px" }}>
             <thead>
               <tr>
-                <th>User Account</th>
-                <th>Current Role Assignment</th>
+                <th>Full Name</th>
+                <th>Role</th>
                 <th>Department</th>
-                <th>Plant Scope</th>
+                <th>Plant</th>
                 <th>Change Role</th>
                 <th>Actions</th>
               </tr>
@@ -181,7 +203,7 @@ export function RoleMappingPage() {
                     <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{u.email}</div>
                   </td>
                   <td>
-                    <Badge variant="cyan">{u.role}</Badge>
+                    <Badge variant="cyan">{normalizeRoleDisplayName(u.roleCode, u.role)}</Badge>
                   </td>
                   <td>
                     <span style={{ fontSize: "12px", color: "var(--text-secondary)", fontWeight: 600 }}>{u.department}</span>
@@ -193,22 +215,19 @@ export function RoleMappingPage() {
                     <select
                       className="form-select"
                       style={{ height: "34px", fontSize: "12px", minWidth: "160px", backgroundColor: "#FFFFFF" }}
-                      value={u.role}
+                      value={normalizeRoleDisplayName(u.roleCode, u.role)}
                       onChange={(e) => handleRoleChange(u.id, e.target.value, u.name)}
                     >
                       {displayRoles.length > 0 ? (
                         displayRoles.map((r) => (
-                          <option key={r.id || r.code || r.name} value={r.name}>{r.name}</option>
+                          <option key={r.id || r.code || r.name} value={normalizeRoleDisplayName(r.code, r.name)}>
+                            {normalizeRoleDisplayName(r.code, r.name)}
+                          </option>
                         ))
                       ) : (
-                        <>
-                          <option value="System Administrator">System Administrator</option>
-                          <option value="Plant Manager">Plant Manager</option>
-                          <option value="QA Manager">QA Manager</option>
-                          <option value="Maintenance Lead">Maintenance Lead</option>
-                          <option value="Production Supervisor">Production Supervisor</option>
-                          <option value="Operator / Line Tech">Operator / Line Tech</option>
-                        </>
+                        CANONICAL_ROLE_NAMES.map((roleName) => (
+                          <option key={roleName} value={roleName}>{roleName}</option>
+                        ))
                       )}
                     </select>
                   </td>
@@ -295,7 +314,7 @@ export function RoleMappingPage() {
 
             <form onSubmit={handleEditSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label className="form-label">User Full Name</label>
+                <label className="form-label">Full Name</label>
                 <input
                   type="text"
                   required
@@ -307,15 +326,33 @@ export function RoleMappingPage() {
               </div>
 
               <div>
-                <label className="form-label">Assigned Role</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Role</label>
+                  <QuickCreateButton
+                    label="+ Add Role"
+                    allowed={canManageAdminResources}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "edit_role_mapping",
+                        editingId: editingUser?.id,
+                        targetField: "role",
+                        draft: { ...editFormData, _editingUser: editingUser },
+                        targetRoute: "/roles",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   className="form-select"
                   style={{ backgroundColor: "#FFFFFF" }}
                   value={editFormData.role}
                   onChange={(e) => setEditFormData({ ...editFormData, role: e.target.value })}
                 >
-                  {roles.map((r) => (
-                    <option key={r.id || r.code} value={r.name}>{r.name}</option>
+                  {displayRoles.map((r) => (
+                    <option key={r.id || r.code} value={normalizeRoleDisplayName(r.code, r.name)}>
+                      {normalizeRoleDisplayName(r.code, r.name)}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -332,7 +369,7 @@ export function RoleMappingPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Plant Scope</label>
+                  <label className="form-label">Plant</label>
                   <input
                     type="text"
                     value={editFormData.plant}

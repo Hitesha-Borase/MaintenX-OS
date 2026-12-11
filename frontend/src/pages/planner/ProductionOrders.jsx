@@ -189,24 +189,15 @@ export function ProductionOrders() {
     }
   };
 
-  // Update order status via API
+  // Update order status via API with transition validation
   const handleUpdateStatus = async (orderId, newStatus) => {
-    // Optimistic local update
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
-    if (setCtxOrders) {
-      setCtxOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-      );
-    }
-
     try {
       await productionService.updateOrderStatus(orderId, newStatus);
-      addToast(`Order status updated to ${newStatus} (Connected to API)`, "success");
+      await fetchOrders();
+      addToast(`Order status updated to ${newStatus}`, "success");
     } catch (err) {
-      console.warn("Backend status update fallback:", err.message);
-      addToast(`Status updated to ${newStatus}`, "info");
+      console.error("Order status update rejected:", err);
+      addToast(err?.response?.data?.message || err?.message || `Cannot transition order status to ${newStatus}`, "error");
     }
   };
 

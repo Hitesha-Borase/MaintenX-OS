@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Layers,
   Plus,
@@ -19,10 +20,26 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function LinesPage() {
   const { lines = [], setLines, addLine, updateLine, deleteLine, plants = [], setPlants, assets = [] } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   const fetchLines = async () => {
     try {
@@ -55,6 +72,21 @@ export function LinesPage() {
     } catch (_) {}
     fetchLines();
     fetchPlants();
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "plantId") restored.plantId = resume.result.id;
+      setNewLine((prev) => ({ ...prev, ...restored }));
+      setIsModalOpen(true);
+      return;
+    }
+
+    const qc = getQuickCreateTargetContext(location, ["/organization/lines"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -174,6 +206,13 @@ export function LinesPage() {
       setIsModalOpen(false);
       setNewLine({ lineCode: "", name: "", plantId: plants[0]?.id || "", ratedSpeed: "", type: "Bottling" });
       await fetchLines();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.id || created?.lineId || created?.lineCode || newLine.lineCode,
+          code: created?.lineCode || created?.code || newLine.lineCode.trim().toUpperCase(),
+          name: created?.name || newLine.name.trim(),
+        });
+      }
     } catch (err) {
       addToast(`Failed to register line: ${err.message}`, "error");
     }
@@ -347,7 +386,7 @@ export function LinesPage() {
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Line Code</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Line Cell Name</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Packaging Format</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Nameplate Speed</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
@@ -491,7 +530,24 @@ export function LinesPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Plant Facility</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Plant"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_line",
+                            targetField: "plantId",
+                            draft: newLine,
+                            targetRoute: "/organization/plants",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
                     value={newLine.plantId}
                     onChange={(e) => setNewLine({ ...newLine, plantId: e.target.value })}
@@ -531,7 +587,14 @@ export function LinesPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit">

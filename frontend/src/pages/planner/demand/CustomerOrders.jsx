@@ -4,6 +4,7 @@ import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import planningService from "../../../services/planningService";
 import masterDataService from "../../../services/masterDataService";
+import { STANDARD_PLANNING_UOMS, convertQuantity, normalizeUom } from "../../../utils/unitConverter";
 import { Card } from "../../../components/common/Card";
 import { Button } from "../../../components/common/Button";
 import { Badge } from "../../../components/common/Badge";
@@ -92,7 +93,8 @@ export function CustomerOrders() {
     orderNumber: `PO-CUST-${Math.floor(10000 + Math.random() * 90000)}`,
     customer: "",
     skuId: "",
-    quantity: 24000,
+    quantity: 1000,
+    uom: "Units",
     requestedShipDate: new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10),
     priority: "High",
     plantId: availablePlants[0]?.id || "PLT-01",
@@ -102,7 +104,11 @@ export function CustomerOrders() {
   // Auto-select first SKU once loaded
   useEffect(() => {
     if (defaultSku && !newOrder.skuId) {
-      setNewOrder((prev) => ({ ...prev, skuId: defaultSku.skuId || defaultSku.id || "" }));
+      setNewOrder((prev) => ({
+        ...prev,
+        skuId: defaultSku.skuId || defaultSku.id || "",
+        uom: normalizeUom(defaultSku.uom, "Units")
+      }));
     }
   }, [defaultSku]);
 
@@ -180,19 +186,25 @@ export function CustomerOrders() {
       addToast("Please provide customer name.", "warning");
       return;
     }
-    if (!newOrder.quantity || Number(newOrder.quantity) <= 0) {
-      addToast("Quantity must be greater than 0.", "warning");
+    const qtyNum = Number(newOrder.quantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      addToast("Quantity must be a valid number greater than 0.", "warning");
       return;
     }
 
     try {
       setIsSubmitting(true);
+      const selectedSkuObj = availableSkus.find((s) => (s.id || s.skuId) === newOrder.skuId);
+      const orderUom = newOrder.uom || normalizeUom(selectedSkuObj?.uom, "Units");
       const payload = {
         orderNumber: newOrder.orderNumber,
         customer: newOrder.customer,
         customerName: newOrder.customer,
         skuId: newOrder.skuId,
-        quantity: Number(newOrder.quantity),
+        quantity: qtyNum,
+        uom: orderUom,
+        unit: orderUom,
+        requestedDate: newOrder.requestedShipDate,
         requestedShipDate: newOrder.requestedShipDate,
         priority: newOrder.priority,
         plantId: newOrder.plantId,
@@ -210,8 +222,9 @@ export function CustomerOrders() {
       setNewOrder({
         orderNumber: `PO-CUST-${Math.floor(10000 + Math.random() * 90000)}`,
         customer: "",
-        skuId: defaultSku.skuId || defaultSku.id,
-        quantity: 24000,
+        skuId: defaultSku?.skuId || defaultSku?.id || "",
+        quantity: 1000,
+        uom: normalizeUom(defaultSku?.uom, "Units"),
         requestedShipDate: new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10),
         priority: "High",
         plantId: "PLT-01",
@@ -219,7 +232,7 @@ export function CustomerOrders() {
       });
     } catch (err) {
       console.error("Create order failed:", err);
-      addToast("Failed to create demand order in backend.", "error");
+      addToast(err?.response?.data?.message || err?.message || "Failed to create demand order in backend.", "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -231,18 +244,23 @@ export function CustomerOrders() {
       addToast("Please provide customer name.", "warning");
       return;
     }
-    if (!editingOrder.quantity || Number(editingOrder.quantity) <= 0) {
-      addToast("Quantity must be greater than 0.", "warning");
+    const editQtyNum = Number(editingOrder.quantity);
+    if (!Number.isFinite(editQtyNum) || editQtyNum <= 0) {
+      addToast("Quantity must be a valid number greater than 0.", "warning");
       return;
     }
 
     try {
       setIsSubmitting(true);
+      const orderUom = editingOrder.uom || editingOrder.unit || "Units";
       const payload = {
         customer: editingOrder.customer,
         customerName: editingOrder.customer,
         skuId: editingOrder.skuId,
-        quantity: Number(editingOrder.quantity),
+        quantity: editQtyNum,
+        uom: orderUom,
+        unit: orderUom,
+        requestedDate: editingOrder.requestedShipDate,
         requestedShipDate: editingOrder.requestedShipDate,
         priority: editingOrder.priority,
         status: editingOrder.status,
@@ -716,18 +734,32 @@ export function CustomerOrders() {
                 </div>
               )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 120px 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Ordered Quantity ({resolvedNewSku?.uom || "Units"}) *</label>
+                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Ordered Quantity *</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
+                    step="any"
                     required
                     value={newOrder.quantity}
                     onChange={(e) => setNewOrder({ ...newOrder, quantity: e.target.value })}
                     className="form-input"
                     style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #D1C7BA", outline: "none", backgroundColor: "#FAF8F5" }}
                   />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Unit *</label>
+                  <select
+                    value={newOrder.uom || normalizeUom(resolvedNewSku?.uom, "Units")}
+                    onChange={(e) => setNewOrder({ ...newOrder, uom: e.target.value })}
+                    className="form-input"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid #D1C7BA", outline: "none", backgroundColor: "#FAF8F5" }}
+                  >
+                    {Array.from(new Set([...STANDARD_PLANNING_UOMS, normalizeUom(resolvedNewSku?.uom, "Units")])).map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Requested Delivery Date *</label>
@@ -741,6 +773,16 @@ export function CustomerOrders() {
                   />
                 </div>
               </div>
+              {resolvedNewSku && newOrder.quantity > 0 && (() => {
+                const c = convertQuantity(newOrder.quantity, newOrder.uom || resolvedNewSku.uom, resolvedNewSku.uom);
+                if (!c.compatible) {
+                  return <div style={{ fontSize: "11px", color: "#DC2626", fontWeight: 600 }}>{c.error}</div>;
+                }
+                if (normalizeUom(newOrder.uom, "Units") !== normalizeUom(resolvedNewSku.uom, "Units")) {
+                  return <div style={{ fontSize: "11px", color: "#059669", fontWeight: 600 }}>Normalized Master Qty: {c.convertedQuantity.toLocaleString()} {normalizeUom(resolvedNewSku.uom, "Units")}</div>;
+                }
+                return null;
+              })()}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
@@ -936,18 +978,32 @@ export function CustomerOrders() {
                 </div>
               )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 120px 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Ordered Quantity ({resolvedEditSku?.uom || "Units"}) *</label>
+                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Ordered Quantity *</label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.01"
+                    step="any"
                     required
                     value={editingOrder.quantity}
                     onChange={(e) => setEditingOrder({ ...editingOrder, quantity: e.target.value })}
                     className="form-input"
                     style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #D1C7BA", outline: "none", backgroundColor: "#FAF8F5" }}
                   />
+                </div>
+                <div>
+                  <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Unit *</label>
+                  <select
+                    value={editingOrder.uom || normalizeUom(resolvedEditSku?.uom, "Units")}
+                    onChange={(e) => setEditingOrder({ ...editingOrder, uom: e.target.value })}
+                    className="form-input"
+                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid #D1C7BA", outline: "none", backgroundColor: "#FAF8F5" }}
+                  >
+                    {Array.from(new Set([...STANDARD_PLANNING_UOMS, normalizeUom(resolvedEditSku?.uom, "Units")])).map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="form-label" style={{ fontSize: "12px", fontWeight: 600, display: "block", marginBottom: "4px" }}>Requested Ship Date *</label>

@@ -9,7 +9,15 @@ export async function masterDataRoutes(fastify: FastifyInstance) {
   // Dynamic PostgreSQL RBAC Permission Enforcement Hook
   fastify.addHook("preHandler", async (request, reply) => {
     const user = (request as any).user;
-    if (!user || user.isMasterAdmin || user.role === "admin" || user.role === "master_admin" || user.role === "super_admin" || user.role === "system_admin") {
+    if (
+      !user ||
+      user.isMasterAdmin ||
+      user.role === "admin" ||
+      user.role === "company_admin" ||
+      user.role === "master_admin" ||
+      user.role === "super_admin" ||
+      user.role === "system_admin"
+    ) {
       return;
     }
 
@@ -42,6 +50,18 @@ export async function masterDataRoutes(fastify: FastifyInstance) {
       if (method === "POST") requiredPerm = "employees___skills.create";
       else if (method === "PUT" || method === "PATCH") requiredPerm = "employees___skills.edit";
       else if (method === "DELETE") requiredPerm = "employees___skills.delete";
+    } else if (
+      (url.includes("/plants") ||
+        url.includes("/departments") ||
+        url.includes("/companies") ||
+        url.includes("/product-families") ||
+        url.includes("/uoms") ||
+        url.includes("/pack-configs")) &&
+      (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE")
+    ) {
+      if (method === "POST") requiredPerm = "sku_master.create";
+      else if (method === "PUT" || method === "PATCH") requiredPerm = "sku_master.edit";
+      else if (method === "DELETE") requiredPerm = "sku_master.delete";
     }
 
     if (requiredPerm) {

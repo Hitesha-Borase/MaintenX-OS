@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Users,
   Plus,
@@ -24,10 +25,26 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function SkillsMasterPage() {
-  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], departments = [], activePlantId } = useMasterData();
+  const { employees = [], setEmployees, addEmployee, updateEmployee, deleteEmployee, lines = [], plants = [], departments = [], setDepartments, activePlantId } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
 
   const [liveEmployees, setLiveEmployees] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -92,6 +109,31 @@ export function SkillsMasterPage() {
 
   useEffect(() => {
     fetchLiveStaff();
+    masterDataService.getDepartments().then((res) => {
+      const data = res?.data?.data || res?.data || res;
+      if (Array.isArray(data) && typeof setDepartments === "function") setDepartments(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result && resume.targetField === "department") {
+        restored.department = resume.result.name || resume.result.label || restored.department;
+      }
+      if (resume.modalKey === "edit_staff") {
+        setEditingEmp(restored);
+      } else {
+        setNewEmp((prev) => ({ ...prev, ...restored }));
+        setIsAddModalOpen(true);
+      }
+      return;
+    }
+
+    const qc = getQuickCreateTargetContext(location, ["/master-data/skills"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsAddModalOpen(true);
+    }
   }, []); // Run on mount only
 
   const hasTenantActive = Boolean(typeof window !== "undefined" && (localStorage.getItem("maintenx_tenant_name") || localStorage.getItem("maintenx_tenant_id")));
@@ -256,6 +298,13 @@ export function SkillsMasterPage() {
       setSkillInput("");
       setCertInput("");
       await fetchLiveStaff();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.employeeId || created?.id,
+          code: created?.employeeCode || created?.employeeId,
+          name: created?.name || newEmp.name.trim(),
+        });
+      }
     } catch (err) {
       console.error("Create staff error:", err);
       addToast(err?.response?.data?.message || err?.message || "Failed to onboard employee", "error");
@@ -286,6 +335,13 @@ export function SkillsMasterPage() {
       addToast(`Employee ${editingEmp.employeeId || editingEmp.name} qualifications & profile updated!`, "success");
       setEditingEmp(null);
       await fetchLiveStaff();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.employeeId || created?.id,
+          code: created?.employeeCode || created?.employeeId,
+          name: created?.name || newEmp.name.trim(),
+        });
+      }
     } catch (err) {
       console.error("Update staff error:", err);
       addToast(err?.response?.data?.message || err?.message || "Failed to update employee", "error");
@@ -313,6 +369,13 @@ export function SkillsMasterPage() {
       }
       addToast(`Employee ${emp.employeeId || emp.name} deleted successfully.`, "success");
       await fetchLiveStaff();
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, {
+          id: created?.employeeId || created?.id,
+          code: created?.employeeCode || created?.employeeId,
+          name: created?.name || newEmp.name.trim(),
+        });
+      }
     } catch (err) {
       console.error("Delete staff error:", err);
       addToast(err?.response?.data?.message || err?.message || "Failed to delete employee", "error");
@@ -326,7 +389,7 @@ export function SkillsMasterPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Staff &amp; Skills
+              Skills / Qualifications
             </h1>
             <Badge variant="cyan">{displayEmployees.length} Staff Members</Badge>
           </div>
@@ -713,7 +776,24 @@ export function SkillsMasterPage() {
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Department</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Department</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Department"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_staff",
+                            targetField: "department",
+                            draft: newEmp,
+                            targetRoute: "/organization/departments",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
                     value={newEmp.department}
                     onChange={(e) => setNewEmp({ ...newEmp, department: e.target.value })}
@@ -911,7 +991,15 @@ export function SkillsMasterPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)} style={{ fontSize: "12px" }}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => {
+                    setIsAddModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                  style={{ fontSize: "12px" }}
+                >
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting} style={{ fontSize: "12px" }}>
@@ -1102,7 +1190,23 @@ export function SkillsMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Department</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Department</label>
+                    <QuickCreateButton
+                      label="+ Add Department"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_staff",
+                          editingId: editingEmp.id || editingEmp.employeeId,
+                          targetField: "department",
+                          draft: editingEmp,
+                          targetRoute: "/organization/departments",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingEmp.department || "Maintenance & Reliability"}
                     onChange={(e) => setEditingEmp({ ...editingEmp, department: e.target.value })}

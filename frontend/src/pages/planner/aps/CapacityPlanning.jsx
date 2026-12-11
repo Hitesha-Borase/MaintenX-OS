@@ -95,7 +95,7 @@ export function CapacityPlanning() {
 
   const baseCalculations = apiLines || capacityCalculations;
   const activeCalculations = useMemo(() => {
-    const existing = (baseCalculations && baseCalculations.length > 0 ? baseCalculations : defaultResources).map((c) => {
+    const existing = (baseCalculations && baseCalculations.length > 0 ? baseCalculations : []).map((c) => {
       const isVessel = c.name?.toLowerCase().includes("vessel") || c.name?.toLowerCase().includes("tank") || c.lineCode?.includes("VES");
       return {
         ...c,
@@ -123,9 +123,9 @@ export function CapacityPlanning() {
           type: isVessel ? "PROCESSING_VESSEL" : "PACKAGING_LINE",
           plantName: l.plantName || l.plant || "Plant Facility",
           runRateSpec: speed,
-          availableHours: 120,
+          availableHours: 0,
           plannedHours: 0,
-          remainingHours: 120,
+          remainingHours: 0,
           utilizationPercent: 0,
           assignedOrdersCount: 0,
           hasConflict: false
@@ -133,7 +133,7 @@ export function CapacityPlanning() {
       });
 
     return [...existing, ...extraFromMaster];
-  }, [baseCalculations, defaultResources, lines]);
+  }, [baseCalculations, lines]);
 
   const filtered = activeCalculations.filter((c) => {
     const matchesSearch =
@@ -149,7 +149,7 @@ export function CapacityPlanning() {
     return matchesSearch && matchesType;
   });
 
-  const totalAvailableHrs = filtered.reduce((sum, c) => sum + (c.availableHours || 120), 0);
+  const totalAvailableHrs = filtered.reduce((sum, c) => sum + (Number(c.availableHours) || 0), 0);
   const totalPlannedHrs = filtered.reduce((sum, c) => sum + (c.plannedHours || 0), 0);
   const avgUtilization = Math.round((totalPlannedHrs / (totalAvailableHrs || 1)) * 100);
   const conflictsCount = filtered.filter((c) => c.hasConflict).length;
