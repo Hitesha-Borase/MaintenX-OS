@@ -386,7 +386,10 @@ export function CommandCenter() {
         {/* 3 Balanced Sections: Processing, Packaging, Total */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px" }}>
           {/* SECTION 1: PROCESSING H/B */}
-          <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)" }}>
+          <div
+            onClick={() => navigate("/production/batches")}
+            style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)", cursor: "pointer", transition: "transform 0.15s ease" }}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#0284C7", textTransform: "uppercase" }}>
                 1. Processing (Making Batch)
@@ -406,7 +409,10 @@ export function CommandCenter() {
           </div>
 
           {/* SECTION 2: PACKAGING H/B */}
-          <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)" }}>
+          <div
+            onClick={() => navigate("/production/orders")}
+            style={{ border: "1px solid var(--border-subtle)", borderRadius: "10px", padding: "14px", backgroundColor: "var(--bg-card-subtle)", cursor: "pointer", transition: "transform 0.15s ease" }}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#059669", textTransform: "uppercase" }}>
                 2. Packaging (Packing Units)
@@ -426,7 +432,10 @@ export function CommandCenter() {
           </div>
 
           {/* SECTION 3: TOTAL COMBINED H/B */}
-          <div style={{ border: "1.5px solid #C89547", borderRadius: "10px", padding: "14px", backgroundColor: "rgba(200, 149, 71, 0.04)" }}>
+          <div
+            onClick={() => navigate("/production")}
+            style={{ border: "1.5px solid #C89547", borderRadius: "10px", padding: "14px", backgroundColor: "rgba(200, 149, 71, 0.04)", cursor: "pointer", transition: "transform 0.15s ease" }}
+          >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
               <span style={{ fontSize: "12px", fontWeight: 800, color: "#8C5B23", textTransform: "uppercase" }}>
                 3. Total Plant Output
