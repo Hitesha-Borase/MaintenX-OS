@@ -731,32 +731,25 @@ export function PurchasingSupplierHub() {
           {/* Supplier Specific KPI Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", width: "100%" }}>
             <StatCard
-              title="Approved Active Vendors"
+              title="Approved Suppliers"
               value={(supplierMetrics.activeVendors ?? suppliers.length).toString()}
-              unit="Companies"
+              unit="Active Companies"
               icon={Building2}
               colorVariant="blue"
             />
             <StatCard
-              title="Fleet Mean OTIF"
+              title="On-Time Delivery"
               value={supplierMetrics.meanOtif || "0.0%"}
-              unit="On-Time In-Full"
+              unit="Delivered on Time"
               icon={Truck}
               colorVariant="emerald"
             />
             <StatCard
-              title="Average Lead Time"
+              title="Avg Delivery Time"
               value={supplierMetrics.avgLeadTime || "0.0 Days"}
-              unit="SLA Commitment"
+              unit="Days to Deliver"
               icon={Clock}
               colorVariant="amber"
-            />
-            <StatCard
-              title="Inbound Quality Rate"
-              value={supplierMetrics.inboundQualityRate || "0.0%"}
-              unit="Acceptance Rate"
-              icon={CheckCircle2}
-              colorVariant="cyan"
             />
           </div>
 

@@ -108,7 +108,7 @@ export function ReliabilityInsights() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Reliability Insights & Bad Actor Identification
+              Machine Reliability
             </h1>
             <Badge variant="cyan">REPEAT FAILURE ANALYSIS</Badge>
           </div>
@@ -139,37 +139,37 @@ export function ReliabilityInsights() {
         }}
       >
         <StatCard
-          title={stageFilter === "PROCESSING" ? "Processing MTBF" : stageFilter === "PACKAGING" ? "Packaging MTBF" : "Fleet MTBF"}
+          title={stageFilter === "PROCESSING" ? "Processing Run Time" : stageFilter === "PACKAGING" ? "Packaging Run Time" : "Avg Run Time"}
           value={`${stageStats.mtbf} hrs`}
-          unit="Mean Time Between Failures"
+          unit="Between Breakdowns"
           trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Heavy Thermal / Agitators" : "High-Speed Rotary", isPositive: true, text: "" } : undefined}
           icon={Gauge}
           colorVariant="emerald"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title={stageFilter === "PROCESSING" ? "Processing MTTR" : stageFilter === "PACKAGING" ? "Packaging MTTR" : "Fleet MTTR"}
+          title={stageFilter === "PROCESSING" ? "Processing Repair Time" : stageFilter === "PACKAGING" ? "Packaging Repair Time" : "Avg Repair Time"}
           value={`${stageStats.mttr} min`}
-          unit="Mean Time To Repair"
+          unit="Minutes to Fix"
           trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Sanitary Seals / Valves" : "Pneumatic / Capper", isPositive: true, text: "" } : undefined}
           icon={Clock}
           colorVariant="cyan"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Bad Actor Machines"
+          title="Problem Machines"
           value={`${stageStats.badActors} Machines`}
-          unit=">= 2 Failures"
-          trend={stageStats.badActors > 0 ? { value: "RCA Required", isPositive: false, text: "" } : undefined}
+          unit="Repeated Failures"
+          trend={stageStats.badActors > 0 ? { value: "Needs Check", isPositive: false, text: "" } : undefined}
           icon={AlertOctagon}
           colorVariant={stageStats.badActors > 0 ? "rose" : "emerald"}
           onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Reliability Rate"
+          title="Machine Uptime"
           value={reliabilityRate}
-          unit="Fleet Availability"
-          trend={reliabilityRecords.length > 0 ? { value: "Continuous Monitoring", isPositive: true, text: "" } : undefined}
+          unit="Running Smoothly"
+          trend={reliabilityRecords.length > 0 ? { value: "Live Status", isPositive: true, text: "" } : undefined}
           icon={ShieldCheck}
           colorVariant="emerald"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}

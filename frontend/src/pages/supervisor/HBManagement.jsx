@@ -207,14 +207,7 @@ export function HBManagement() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Live H/B (Hour-by-Hour Headcount Availability)
             </h1>
-            <Badge variant="cyan">Real-time Pacing</Badge>
-            <Badge variant={totalShortage < 0 ? "amber" : "emerald"}>
-              {totalShortage < 0 ? `${Math.abs(totalShortage)} Active Headcount Shortage` : "Full Crew Coverage"}
-            </Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Hourly tracking of planned, required, and actual headcount availability to prevent line starvation and pace loss.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -233,7 +226,6 @@ export function HBManagement() {
           title="Planned H/B (Sum)"
           value={totalPlannedHB}
           unit="Headcount"
-          trend={{ value: "Target allocation", isPositive: true, text: "" }}
           icon={Users}
           colorVariant="blue"
         />
@@ -241,13 +233,6 @@ export function HBManagement() {
           title="Actual H/B (On Floor)"
           value={totalActualHB}
           unit="Headcount"
-          trend={{
-            value: filteredRecords.length === 0
-              ? "No H/B logs recorded"
-              : (totalActualHB >= totalPlannedHB ? "Nominal staffing" : "Shortage detected on floor"),
-            isPositive: totalActualHB >= totalPlannedHB,
-            text: ""
-          }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -255,13 +240,6 @@ export function HBManagement() {
           title="Headcount Shortage"
           value={totalShortage === 0 ? "0" : totalShortage}
           unit="Operators"
-          trend={{
-            value: filteredRecords.length === 0
-              ? "No shortage logged"
-              : (totalShortage < 0 ? "Backup call recommended" : "Full coverage confirmed"),
-            isPositive: totalShortage === 0,
-            text: ""
-          }}
           icon={AlertTriangle}
           colorVariant={totalShortage < 0 ? "amber" : "emerald"}
         />
@@ -271,11 +249,6 @@ export function HBManagement() {
             ? `${(filteredRecords.reduce((acc, r) => acc + (r.requiredHB > 0 ? Math.min(100, (r.actualHB / r.requiredHB) * 100) : 0), 0) / filteredRecords.length).toFixed(1)}%`
             : "0%"}
           unit="On-Schedule"
-          trend={{
-            value: filteredRecords.length > 0 ? "Live H/B coverage ratio" : "No H/B logs recorded",
-            isPositive: filteredRecords.length > 0,
-            text: ""
-          }}
           icon={Clock}
           colorVariant="cyan"
         />

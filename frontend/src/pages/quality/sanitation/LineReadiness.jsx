@@ -132,7 +132,7 @@ export function LineReadiness() {
             </span>
           </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Production Line Readiness & Startup Authorizations
+            Line Readiness & Approval
           </h1>
           <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
             Consolidated safety, sanitation, and mechanical pre-flight verification across all active plant packaging lines.

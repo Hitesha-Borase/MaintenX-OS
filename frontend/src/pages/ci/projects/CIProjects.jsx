@@ -131,7 +131,7 @@ export function CIProjects() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              CI & Kaizen Projects Register
+              Improvement Projects
             </h1>
             <Badge variant="cyan">{ciProjects.length} CONTINUOUS IMPROVEMENT INITIATIVES</Badge>
           </div>

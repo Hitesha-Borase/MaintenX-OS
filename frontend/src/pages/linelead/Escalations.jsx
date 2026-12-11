@@ -196,7 +196,7 @@ export function Escalations() {
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "100%" }}>
       <div>
         <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
-          Line Lead Escalation Console (P1 Control Tower)
+          Line Issues & Escalations
         </h1>
       </div>
 

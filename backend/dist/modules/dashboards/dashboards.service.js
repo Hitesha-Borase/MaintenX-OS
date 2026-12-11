@@ -1168,7 +1168,7 @@ class DashboardsService {
                     target: processingTarget,
                     actual: processingActual,
                     variance: processingActual - processingTarget,
-                    recoveryPace: processingActual > 0 ? `${processingActual.toLocaleString()} L bulk` : "0 units/hr",
+                    recoveryPace: processingActual > 0 ? `${processingActual.toLocaleString()} Units` : "0 units/hr",
                     eodProjection: processingActual,
                     status: processingActual >= processingTarget && processingTarget > 0 ? "Ahead" : (processingActual > 0 ? "On Track" : "Idle"),
                 },
@@ -1211,15 +1211,12 @@ class DashboardsService {
             OR zone ILIKE '%tank%' OR zone ILIKE '%processing%' OR zone ILIKE '%wip%'
             OR name ILIKE '%tank%' OR name ILIKE '%silo%' OR name ILIKE '%buffer%'
          ORDER BY resource_code ASC;`);
-            const holdingTanks = tankRes.rows.map((t) => {
-                const isTank102 = t.resourceCode === 'HT-102';
-                return {
-                    ...t,
-                    qaStatus: isTank102 ? 'Quarantine' : 'QA Released',
-                    cipStatus: isTank102 ? 'Cleaned' : (t.resourceCode === 'ST-201' ? 'In-Use / Sterile' : 'Cleaned & Validated'),
-                    activeLot: isTank102 ? 'LOT-MNG-108' : (t.resourceCode === 'SILO-01' ? 'LOT-SUG-992' : 'LOT-ORG-442'),
-                };
-            });
+            const holdingTanks = tankRes.rows.map((t) => ({
+                ...t,
+                qaStatus: t.status || 'Active',
+                cipStatus: '—',
+                activeLot: null,
+            }));
             // 4. Telemetry and OEE summary from DB
             const teleRes = await client.query(`SELECT count(*) as total, 
                 COALESCE(avg(efficiency_percent), 0) as avg_eff,
@@ -1244,14 +1241,29 @@ class DashboardsService {
             let totalStaffCount = 0;
             let activeStaffCount = 0;
             let totalProducedOrders = 0;
+            let avgMtbfHours = 0;
+            let realPassRate = null;
             try {
                 const holds = await client.query(`SELECT count(*) FROM quality_holds WHERE status = 'ACTIVE_HOLD';`);
                 activeHoldsCount = Number(holds.rows[0]?.count || 0);
             }
             catch { }
             try {
+                const ccpRate = await client.query(`SELECT count(*)::int as total, count(*) FILTER (WHERE status = 'PASS')::int as passed FROM public.ccp_checks;`);
+                const tot = Number(ccpRate.rows[0]?.total || 0);
+                const pas = Number(ccpRate.rows[0]?.passed || 0);
+                if (tot > 0)
+                    realPassRate = (pas / tot) * 100;
+            }
+            catch { }
+            try {
                 const wos = await client.query(`SELECT count(*) FROM work_orders WHERE status = 'IN_PROGRESS' OR status = 'OPEN';`);
                 pendingWOCount = Number(wos.rows[0]?.count || 0);
+            }
+            catch { }
+            try {
+                const mtbfRes = await client.query(`SELECT ROUND(AVG(mtbf_hours)::numeric, 1) as avg_mtbf FROM public.assets WHERE mtbf_hours IS NOT NULL;`);
+                avgMtbfHours = Number(mtbfRes.rows[0]?.avg_mtbf || 0);
             }
             catch { }
             try {
@@ -1302,7 +1314,7 @@ class DashboardsService {
                     status: totalProduced > 0 ? "positive" : "neutral"
                 },
                 qualityYield: {
-                    value: activeHoldsCount === 0 ? "100.0%" : `${Math.max(0, 100 - activeHoldsCount * 5).toFixed(1)}%`,
+                    value: realPassRate !== null ? `${realPassRate.toFixed(1)}%` : (activeHoldsCount === 0 ? "100.0%" : `${Math.max(0, 100 - activeHoldsCount * 5).toFixed(1)}%`),
                     unit: "Pass Rate",
                     trend: `${activeHoldsCount} active lot holds in DB`,
                     status: activeHoldsCount > 0 ? "warning" : "positive"
@@ -1314,7 +1326,7 @@ class DashboardsService {
                     status: "positive"
                 },
                 maintenanceMtbf: {
-                    value: pendingWOCount > 0 ? "120.0" : "0.0",
+                    value: avgMtbfHours > 0 ? avgMtbfHours.toFixed(1) : "0.0",
                     unit: "hrs MTBF",
                     trend: `${pendingWOCount} Active Work Orders in DB`,
                     status: "positive"
@@ -1338,6 +1350,50 @@ class DashboardsService {
                     status: p1Count > 0 ? "warning" : "positive"
                 },
             };
+            let lineStatuses = [];
+            let todayScrapUnits = 0;
+            let todayDowntimeMins = 0;
+            try {
+                const lsRes = await client.query(`
+          SELECT pl.id, pl.name, pl.code, pl.line_type as "lineType", pl.nominal_speed_bpm as "targetSpeed",
+                 po.order_number as "activeOrder", po.status as "orderStatus",
+                 po.produced_quantity as "producedQty", po.target_quantity as "targetQty"
+          FROM public.production_lines pl
+          LEFT JOIN LATERAL (
+            SELECT order_number, status, produced_quantity, target_quantity
+            FROM public.production_orders
+            WHERE line_id = pl.id AND UPPER(status) NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY CASE WHEN UPPER(status) = 'RUNNING' THEN 1 ELSE 2 END, updated_at DESC
+            LIMIT 1
+          ) po ON true
+          ORDER BY pl.name ASC
+        `);
+                lineStatuses = lsRes.rows.map((r) => {
+                    const produced = Number(r.producedQty || 0);
+                    const target = Number(r.targetQty || 0);
+                    return {
+                        id: r.id,
+                        name: r.name,
+                        code: r.code,
+                        lineType: r.lineType || "LINE",
+                        targetSpeed: Number(r.targetSpeed || 0),
+                        activeOrder: r.activeOrder || null,
+                        status: r.orderStatus || "IDLE",
+                        progressPct: target > 0 ? Math.min(100, Math.round((produced / target) * 100)) : 0,
+                    };
+                });
+            }
+            catch { }
+            try {
+                const scRes = await client.query(`SELECT COALESCE(SUM(scrap_quantity), 0)::int as scrap FROM public.production_orders`);
+                todayScrapUnits = Number(scRes.rows[0]?.scrap || 0);
+            }
+            catch { }
+            try {
+                const dtRes = await client.query(`SELECT COALESCE(SUM(duration_minutes), 0)::int as mins FROM public.downtime_logs WHERE start_time >= CURRENT_DATE`);
+                todayDowntimeMins = Number(dtRes.rows[0]?.mins || 0);
+            }
+            catch { }
             return {
                 plantCode: plantId || "PLT-MEAT-01",
                 plantStatus: "LIVE",
@@ -1350,6 +1406,11 @@ class DashboardsService {
                 processingExceptions,
                 packagingExceptions,
                 recentExceptions: exDetailRes.rows,
+                lineStatuses,
+                todayLossSummary: {
+                    scrapUnits: todayScrapUnits,
+                    downtimeMins: todayDowntimeMins,
+                },
             };
         }
         finally {
@@ -4428,9 +4489,24 @@ class DashboardsService {
             catch (pbErr) {
                 console.warn("Processing batches query notice:", pbErr.message);
             }
-            // 2. Fetch Packaging Line Runs from PostgreSQL
+            // 2. Fetch Packaging Line Runs from PostgreSQL (connected to processingBatches)
+            const orderToBatchesMap = new Map();
+            for (const batch of processingBatches) {
+                const linked = Array.isArray(batch.linkedPackagingOrders) ? batch.linkedPackagingOrders : [];
+                for (const po of linked) {
+                    if (po?.orderId && batch.batchNumber) {
+                        const existing = orderToBatchesMap.get(po.orderId) || [];
+                        if (!existing.includes(batch.batchNumber)) {
+                            existing.push(batch.batchNumber);
+                        }
+                        orderToBatchesMap.set(po.orderId, existing);
+                    }
+                }
+            }
             const packagingRuns = dbOrders.map(ord => {
                 const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
+                const linkedBatches = orderToBatchesMap.get(ord.id) || [];
+                const fallbackNoteBatch = ord.notes && ord.notes.includes("BAT-") ? ord.notes : null;
                 return {
                     id: ord.id,
                     orderNumber: ord.orderNumber,
@@ -4442,7 +4518,7 @@ class DashboardsService {
                     producedQuantity: Number(ord.producedQuantity) || 0,
                     scrapQuantity: Number(ord.scrapQuantity) || 0,
                     speedBpm: ln?.nominalSpeedBpm || 0,
-                    linkedBatchNumber: ord.notes && ord.notes.includes("BAT-") ? ord.notes : "—"
+                    linkedBatchNumber: linkedBatches.length > 0 ? linkedBatches.join(", ") : (fallbackNoteBatch || "—")
                 };
             });
             // 3. Stage Labor Allocation (Staff grouped by PROCESSING vs PACKAGING designation)

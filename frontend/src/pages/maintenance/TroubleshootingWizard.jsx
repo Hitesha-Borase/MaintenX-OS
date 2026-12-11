@@ -85,13 +85,13 @@ export function TroubleshootingWizard() {
   };
 
   const steps = [
-    { title: "1. Symptom", subtitle: "Define anomaly" },
-    { title: "2. Diagnostics", subtitle: "Inspection checks" },
-    { title: "3. Evidence", subtitle: "Measurements" },
-    { title: "4. Root Cause", subtitle: "Identify defect" },
-    { title: "5. Repair", subtitle: "Execution steps" },
-    { title: "6. Post Test", subtitle: "Trial verification" },
-    { title: "7. Verify & Save", subtitle: "Verified solution" }
+    { title: "1. Problem", subtitle: "What is wrong?" },
+    { title: "2. Check Machine", subtitle: "Quick inspection" },
+    { title: "3. Readings", subtitle: "Notes & values" },
+    { title: "4. Main Reason", subtitle: "Why it happened" },
+    { title: "5. Fix / Repair", subtitle: "Repair steps" },
+    { title: "6. Test Run", subtitle: "Check if fixed" },
+    { title: "7. Save", subtitle: "Finish & record" }
   ];
 
   const getStepPayload = (stepIdx) => {

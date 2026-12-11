@@ -410,6 +410,10 @@ function RoleProtectedRoute({ children }) {
   }
 
   if (typeof canAccessPath === "function" && !canAccessPath(location.pathname)) {
+    const fallbackRoute = currentRole.id === "admin" ? "/dashboard" : (currentRole.defaultRoute || "/dashboard");
+    if (location.pathname !== fallbackRoute) {
+      return <Navigate to={fallbackRoute} replace />;
+    }
     return (
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "60vh", padding: "40px", textAlign: "center", gap: "20px" }}>
         <div style={{ padding: "16px", borderRadius: "50%", backgroundColor: "rgba(239, 68, 68, 0.15)", color: "#EF4444" }}>

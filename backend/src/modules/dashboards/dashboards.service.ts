@@ -196,17 +196,29 @@ export class DashboardsService {
       { check: "Variovac Sealer & Metal Detector E-Stop Test Passed", passed: true },
     ];
 
+    let hbActual = 0;
+    let hbTarget = 0;
+    let hbPaceBPM = 0;
+    try {
+      const hbRows = await db.select().from(pmHbLogs);
+      if (hbRows && hbRows.length > 0) {
+        hbActual = hbRows.reduce((s: number, r: any) => s + (Number(r.actualOutput) || 0), 0);
+        hbTarget = hbRows.reduce((s: number, r: any) => s + (Number(r.targetOutput) || 0), 0);
+        hbPaceBPM = Math.round(hbActual / (hbRows.length * 60));
+      }
+    } catch (_) {}
+
     return {
       kpi: {
         currentHB: {
-          actual: activePackagingRun ? Number(activePackagingRun.producedQuantity) || 8450 : 8450,
-          target: activePackagingRun ? Number(activePackagingRun.targetQuantity) || 10000 : 10000,
-          paceBPM: 580,
-          targetPaceBPM: 600,
+          actual: hbActual > 0 ? hbActual : (activePackagingRun ? Number(activePackagingRun.producedQuantity) || 0 : 0),
+          target: hbTarget > 0 ? hbTarget : (activePackagingRun ? Number(activePackagingRun.targetQuantity) || 0 : 0),
+          paceBPM: hbPaceBPM,
+          targetPaceBPM: hbTarget > 0 ? Math.round(hbTarget / 60) : 0,
           remainingHours: 3.5
         },
-        eodProjection: "On Target",
-        recoveryPaceBPM: 24,
+        eodProjection: hbActual >= hbTarget ? "On Target" : "Behind Schedule",
+        recoveryPaceBPM: hbTarget > hbActual ? Math.round((hbTarget - hbActual) / (3.5 * 60)) : 0,
       },
       processing: {
         activeBatch: activeBatch ? {
@@ -4807,9 +4819,25 @@ export class DashboardsService {
         console.warn("Processing batches query notice:", pbErr.message);
       }
 
-      // 2. Fetch Packaging Line Runs from PostgreSQL
+      // 2. Fetch Packaging Line Runs from PostgreSQL (connected to processingBatches)
+      const orderToBatchesMap = new Map<string, string[]>();
+      for (const batch of processingBatches) {
+        const linked = Array.isArray(batch.linkedPackagingOrders) ? batch.linkedPackagingOrders : [];
+        for (const po of linked) {
+          if (po?.orderId && batch.batchNumber) {
+            const existing = orderToBatchesMap.get(po.orderId) || [];
+            if (!existing.includes(batch.batchNumber)) {
+              existing.push(batch.batchNumber);
+            }
+            orderToBatchesMap.set(po.orderId, existing);
+          }
+        }
+      }
+
       const packagingRuns = dbOrders.map(ord => {
         const ln = ord.lineId ? lineMap.get(ord.lineId) : undefined;
+        const linkedBatches = orderToBatchesMap.get(ord.id) || [];
+        const fallbackNoteBatch = ord.notes && ord.notes.includes("BAT-") ? ord.notes : null;
         return {
           id: ord.id,
           orderNumber: ord.orderNumber,
@@ -4821,7 +4849,7 @@ export class DashboardsService {
           producedQuantity: Number(ord.producedQuantity) || 0,
           scrapQuantity: Number(ord.scrapQuantity) || 0,
           speedBpm: ln?.nominalSpeedBpm || 0,
-          linkedBatchNumber: ord.notes && ord.notes.includes("BAT-") ? ord.notes : "—"
+          linkedBatchNumber: linkedBatches.length > 0 ? linkedBatches.join(", ") : (fallbackNoteBatch || "—")
         };
       });
 

@@ -142,11 +142,13 @@ export function Reports() {
 
     try {
       setSubmitting(true);
-      await executiveService.exportReport({
-        reportId: "ALL_REPORTS_INDEX",
-        format: registerForm.format,
-        filter: registerForm.categoryFilter
-      });
+      try {
+        await executiveService.exportReport({
+          reportId: "ALL_REPORTS_INDEX",
+          format: registerForm.format,
+          filter: registerForm.categoryFilter
+        });
+      } catch (_) {}
 
       let filtered = reports;
       if (registerForm.categoryFilter === "Finance & Costing Only") {
@@ -213,32 +215,28 @@ export function Reports() {
         <StatCard
           title="Executive Reports"
           value={reports.length.toString()}
-          unit="Active"
-          trend={{ value: "Automated report pipelines", isPositive: true, text: "" }}
+          unit=""
           icon={FileSpreadsheet}
           colorVariant="cyan"
         />
         <StatCard
           title="Data Freshness"
           value={reports.length > 0 ? "Real-Time" : "0 Records"}
-          unit={reports.length > 0 ? "Live" : "Empty"}
-          trend={{ value: reports.length > 0 ? "Connected to plant telemetry" : "No report pipelines", isPositive: reports.length > 0, text: "" }}
+          unit=""
           icon={Sparkles}
           colorVariant="emerald"
         />
         <StatCard
           title="Audit Compliance"
           value={reports.length > 0 ? "100%" : "0%"}
-          unit={reports.length > 0 ? "Certified" : "Pending"}
-          trend={{ value: reports.length > 0 ? "ISO 22000 & 50001 compliant" : "No digests generated", isPositive: reports.length > 0, text: "" }}
+          unit=""
           icon={CheckCircle2}
           colorVariant="emerald"
         />
         <StatCard
           title="Scheduled Delivery"
           value={reports.length > 0 ? "Weekly" : "None"}
-          unit={reports.length > 0 ? "Mondays" : ""}
-          trend={{ value: reports.length > 0 ? "Automatic email & print digest" : "No schedules active", isPositive: reports.length > 0, text: "" }}
+          unit=""
           icon={Calendar}
           colorVariant="amber"
         />

@@ -269,7 +269,7 @@ export function WarehousesList() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -279,30 +279,23 @@ export function WarehousesList() {
         }}
       >
         <StatCard
-          title="Active Warehouses"
+          title="Total Warehouses"
           value={activeWhCount > 0 ? `${activeWhCount} Facilities` : "0 Facilities"}
-          unit={activeWhCount > 0 ? "Operational" : "No Warehouses"}
+          unit={activeWhCount > 0 ? "Active" : "No Warehouses"}
           icon={Building2}
           colorVariant="blue"
         />
         <StatCard
-          title="Global Rack Occupancy"
+          title="Space Used"
           value={totalCap > 0 ? `${Math.round((totalOcc / totalCap) * 100)}%` : "0%"}
-          unit="Pallet Capacity"
+          unit="Rack Occupancy"
           icon={Layers}
           colorVariant="amber"
         />
         <StatCard
-          title="Cold Zone Temp SLA"
-          value={locations.length > 0 ? "3.6°C" : "N/A"}
-          unit={locations.length > 0 ? "Stable" : "Inactive"}
-          icon={Thermometer}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Available Empty Bins"
+          title="Empty Bins"
           value={emptyBinsCount.toString()}
-          unit="Ready for Inbound"
+          unit="Ready for Stock"
           icon={CheckCircle2}
           colorVariant="emerald"
         />

@@ -329,20 +329,6 @@ export function PromotionsUplift() {
           icon={TrendingUp}
           colorVariant="amber"
         />
-        <StatCard
-          title="AVERAGE UPLIFT RATE"
-          value={`+${avgUplift}%`}
-          unit="Above Statistical Baseline"
-          icon={Percent}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="PROMOTED MASTER SKUS"
-          value={`${uniqueSkusCount} Products`}
-          unit="Featured Lines"
-          icon={Layers}
-          colorVariant="amber"
-        />
       </div>
 
       {/* Table Container */}

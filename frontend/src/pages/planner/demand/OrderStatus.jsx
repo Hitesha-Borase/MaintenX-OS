@@ -184,42 +184,24 @@ export function OrderStatus() {
         }}
       >
         <StatCard
-          title="Open Queue"
+          title="Pending Orders"
           value={openCount.toString()}
           unit="Unscheduled Orders"
           icon={Clock}
           colorVariant="amber"
         />
         <StatCard
-          title="Allocated to Lines"
+          title="In Production / Scheduled"
           value={allocatedCount.toString()}
           unit="In APS Planning"
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
-          title="Fulfilled & Dispatched"
+          title="Completed & Shipped"
           value={fulfilledCount.toString()}
           unit="Completed Orders"
           icon={CheckCircle2}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="OTIF Fulfillment Rate"
-          value={
-            orders.length > 0
-              ? `${(
-                  (orders.filter((o) => {
-                    const st = (o.status || "").toLowerCase();
-                    return st === "fulfilled" || st === "dispatched" || st === "completed";
-                  }).length /
-                    orders.length) *
-                  100
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
-          unit="On-Time Delivery Target"
-          icon={Truck}
           colorVariant="amber"
         />
       </div>

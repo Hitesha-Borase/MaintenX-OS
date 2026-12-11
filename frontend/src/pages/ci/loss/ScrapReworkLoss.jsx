@@ -149,20 +149,9 @@ export function ScrapReworkLoss() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Scrap & Rework Loss
-            </h1>
-            <Badge variant={totalScrapCost > 0 ? "rose" : "emerald"}>
-              {totalScrapCost > 0 ? `$${totalScrapCost.toLocaleString()} DISPOSITION LOSS` : "ZERO SCRAP LOSS"}
-            </Badge>
-            <Badge variant={selectedStage === "PACKAGING" ? "cyan" : selectedStage === "PROCESSING" ? "amber" : "slate"}>
-              {selectedStage === "ALL" ? "PLANT-WIDE" : selectedStage}
-            </Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Packaging material defects (bottles, caps, corrugate) & Processing batch rework quarantine.
-          </div>
+          <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
+            Scrap & Rework
+          </h1>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -240,7 +229,7 @@ export function ScrapReworkLoss() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -250,39 +239,30 @@ export function ScrapReworkLoss() {
         }}
       >
         <StatCard
-          title={selectedStage === "PACKAGING" ? "Packaging Scrap Impact" : "Total Scrap Impact"}
+          title="Money Lost"
           value={`$${totalScrapCost.toLocaleString()}`}
-          unit="Financial Loss"
-          trend={{ value: totalScrapCost > 0 ? "Scrap write-off cost" : "Zero scrap logged", isPositive: totalScrapCost === 0, text: "" }}
+          unit="Scrap Cost"
+          trend={{ value: totalScrapCost > 0 ? "Write-off cost" : "No scrap cost", isPositive: totalScrapCost === 0, text: "" }}
           icon={Trash2}
           colorVariant={totalScrapCost > 0 ? "rose" : "emerald"}
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title={selectedStage === "PACKAGING" ? "Defect Units Disposed" : "Scrapped Units"}
+          title="Units Scrapped"
           value={totalUnitsLost.toLocaleString()}
-          unit={selectedStage === "PROCESSING" ? "Liters / kg" : "Units"}
-          trend={{ value: totalUnitsLost > 0 ? "Volume rejected" : "Zero unit loss", isPositive: totalUnitsLost === 0, text: "" }}
+          unit={selectedStage === "PROCESSING" ? "Liters / kg" : "Rejected Units"}
+          trend={{ value: totalUnitsLost > 0 ? "Volume rejected" : "No unit loss", isPositive: totalUnitsLost === 0, text: "" }}
           icon={RotateCcw}
           colorVariant={totalUnitsLost > 0 ? "amber" : "emerald"}
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Logged Events"
+          title="Total Incidents"
           value={scrapEvents.length.toString()}
-          unit="NCRs / Events"
-          trend={{ value: scrapEvents.length > 0 ? "Under active tracking" : "Clean operational run", isPositive: scrapEvents.length === 0, text: "" }}
+          unit="Cases Logged"
+          trend={{ value: scrapEvents.length > 0 ? "Active cases" : "No incidents", isPositive: scrapEvents.length === 0, text: "" }}
           icon={AlertTriangle}
           colorVariant={scrapEvents.length > 0 ? "rose" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-        <StatCard
-          title="Clean Run Rate"
-          value={scrapEvents.length === 0 ? "100.0%" : `${scrapEvents.length} Events`}
-          unit="Scrap Status"
-          trend={{ value: totalScrapCost === 0 ? "Zero material loss" : "Active salvage control", isPositive: totalScrapCost === 0, text: "" }}
-          icon={ShieldCheck}
-          colorVariant="emerald"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>

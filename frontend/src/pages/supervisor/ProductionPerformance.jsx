@@ -171,9 +171,6 @@ export function ProductionPerformance() {
             <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
               Departmental OEE & Performance
             </h1>
-            <p style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-              Live Telemetry & Shift Performance Tracking
-            </p>
           </div>
 
           {productionOrders && productionOrders.length > 0 && (
@@ -205,9 +202,6 @@ export function ProductionPerformance() {
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="secondary" icon={RefreshCw} onClick={handleRefresh} disabled={isRefreshing}>
-            {isRefreshing ? "Refreshing..." : "Refresh"}
-          </Button>
           <Button variant="secondary" icon={Play} onClick={handleOpenUpdateModal}>
             Update Production Run
           </Button>

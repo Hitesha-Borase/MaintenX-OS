@@ -222,7 +222,7 @@ export function PublishSchedule() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
@@ -232,31 +232,24 @@ export function PublishSchedule() {
         }}
       >
         <StatCard
-          title="PUBLICATION GATEWAY"
-          value={isPublishable ? "AUTHORIZED" : "LOCKED"}
-          unit={isPublishable ? "All Feasibility Gates Passed" : "Resolve Blockers"}
+          title="Publish Status"
+          value={isPublishable ? "READY" : "LOCKED"}
+          unit={isPublishable ? "All Checks Passed" : "Fix Errors First"}
           icon={ShieldCheck}
           colorVariant="amber"
         />
         <StatCard
-          title="SCHEDULED RUNS TO RELEASE"
+          title="Orders to Publish"
           value={schedules.length.toString()}
-          unit="Production Orders"
+          unit="Scheduled Runs"
           icon={Layers}
           colorVariant="cyan"
         />
         <StatCard
-          title="TARGET PRODUCTION LINES"
+          title="Production Lines"
           value={lines.length.toString()}
-          unit="Connected HMIs"
+          unit="Active Lines"
           icon={Factory}
-          colorVariant="amber"
-        />
-        <StatCard
-          title="BROADCASTING FREQUENCY"
-          value="Real-Time Sync"
-          unit="WebSocket Channel Active"
-          icon={Radio}
           colorVariant="amber"
         />
       </div>

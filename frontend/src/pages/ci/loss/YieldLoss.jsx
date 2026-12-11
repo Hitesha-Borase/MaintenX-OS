@@ -151,18 +151,9 @@ export function YieldLoss() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Yield & Mass-Balance Loss
-            </h1>
-            <Badge variant={totalYieldCost > 0 ? "amber" : "emerald"}>{yieldPercentage} MATERIAL YIELD</Badge>
-            <Badge variant={selectedStage === "PROCESSING" ? "amber" : selectedStage === "PACKAGING" ? "cyan" : "slate"}>
-              {selectedStage === "ALL" ? "PLANT-WIDE" : selectedStage}
-            </Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Mass-Balance accountability: Bulk ingredient intake vs Processing Hall yield vs Packaging overfill.
-          </div>
+          <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
+            Yield Loss
+          </h1>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -237,7 +228,7 @@ export function YieldLoss() {
 
       {/* KPI Tickers */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
@@ -247,37 +238,28 @@ export function YieldLoss() {
         }}
       >
         <StatCard
-          title={selectedStage === "PROCESSING" ? "Processing Recipe Mass" : "Theoretical Mass Baseline"}
-          value="100%"
-          unit="Target Baseline"
-          trend={{ value: "Ideal mass conversion baseline", isPositive: true, text: "" }}
-          icon={Scale}
-          colorVariant="cyan"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-        <StatCard
-          title={selectedStage === "PROCESSING" ? "Batch Yield Achieved" : "Actual Material Yield"}
+          title="Material Yield"
           value={yieldPercentage}
           unit="Achieved"
-          trend={{ value: totalYieldCost > 0 ? "Loss streams detected" : "100% Conversion", isPositive: totalYieldCost === 0, text: "" }}
+          trend={{ value: totalYieldCost > 0 ? "Loss detected" : "No loss", isPositive: totalYieldCost === 0, text: "" }}
           icon={Sparkles}
           colorVariant="emerald"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Mass-Balance Gap"
-          value={totalYieldCost > 0 ? `${(100 - parseFloat(yieldPercentage)).toFixed(1)}%` : "0.0%"}
-          unit={selectedStage === "PROCESSING" ? "Evaporation / Heel" : "Giveaway Gap"}
-          trend={{ value: `${totalUnitsLost.toLocaleString()} units logged`, isPositive: totalUnitsLost === 0, text: "" }}
+          title="Units Lost"
+          value={totalUnitsLost.toLocaleString()}
+          unit="Total Wasted"
+          trend={{ value: totalUnitsLost > 0 ? "Material lost" : "Zero loss", isPositive: totalUnitsLost === 0, text: "" }}
           icon={Droplets}
-          colorVariant={totalYieldCost > 0 ? "amber" : "emerald"}
+          colorVariant={totalUnitsLost > 0 ? "amber" : "emerald"}
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Yield Financial Loss"
+          title="Money Lost"
           value={`$${totalYieldCost.toLocaleString()}`}
           unit="Direct Loss"
-          trend={{ value: totalYieldCost > 0 ? "Recoverable ingredient value" : "Zero financial loss", isPositive: totalYieldCost === 0, text: "" }}
+          trend={{ value: totalYieldCost > 0 ? "Financial impact" : "No financial loss", isPositive: totalYieldCost === 0, text: "" }}
           icon={TrendingUp}
           colorVariant={totalYieldCost > 0 ? "rose" : "emerald"}
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}

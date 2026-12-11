@@ -138,15 +138,9 @@ export function Recovery() {
           <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
             Departmental Recovery Steering
           </h1>
-          <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
-            Schedule catch-up steering protocols for Processing Hall & Packaging Lines
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="secondary" icon={RefreshCw} onClick={() => fetchCountermeasures(true)} disabled={isLoading}>
-            Refresh
-          </Button>
           <Button variant="secondary" icon={Plus} onClick={() => setIsCreateModalOpen(true)}>
             Propose Action
           </Button>

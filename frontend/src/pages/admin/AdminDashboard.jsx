@@ -154,15 +154,6 @@ export function AdminDashboard() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button
-            variant="secondary"
-            icon={isAuditing ? RefreshCw : RotateCcw}
-            onClick={handleRunAudit}
-            disabled={isAuditing}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            {isAuditing ? "Checking..." : "Check Status"}
-          </Button>
-          <Button
             variant="primary"
             icon={Plus}
             onClick={() => setIsProvisionModalOpen(true)}

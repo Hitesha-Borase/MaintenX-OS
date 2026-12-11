@@ -13,6 +13,8 @@ export const users = pgTable("users", {
   digitalSignaturePinHash: varchar("digital_signature_pin_hash", { length: 255 }),
   isMasterAdmin: boolean("is_master_admin").default(false).notNull(),
   department: varchar("department", { length: 255 }),
+  plantLocation: varchar("plant_location", { length: 255 }),
+  shift: varchar("shift", { length: 100 }),
   status: varchar("status", { length: 50 }).default("ACTIVE").notNull(),
   lastLoginAt: timestamp("last_login_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),

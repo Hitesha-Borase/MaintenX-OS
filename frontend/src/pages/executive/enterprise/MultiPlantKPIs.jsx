@@ -122,14 +122,14 @@ export function MultiPlantKPIs() {
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
       <div>
         <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
-          Multi-Plant KPIs
+          All Plants Summary
         </h1>
       </div>
 
       <div className="grid-3">
-        <StatCard title="Avg Enterprise OEE" value={summary.avgOee || "0%"} description="OEE Target: 85%" icon={Gauge} color="#38BDF8" />
-        <StatCard title="Avg First Pass Yield" value={summary.avgFpy || "0%"} description="Target: 98%" icon={CheckCircle} color="#10B981" />
-        <StatCard title="Enterprise Labour Efficiency" value={summary.labourEfficiency || "0%"} description={kpis.length > 0 ? "Live facility average" : "No facilities logged"} icon={TrendingUp} color="#A855F7" />
+        <StatCard title="Overall Plant Efficiency" value={summary.avgOee || "0%"} description="Target: 85%" icon={Gauge} color="#38BDF8" />
+        <StatCard title="Quality Pass Rate" value={summary.avgFpy || "0%"} description="Target: 98%" icon={CheckCircle} color="#10B981" />
+        <StatCard title="Worker Efficiency" value={summary.labourEfficiency || "0%"} icon={TrendingUp} color="#A855F7" />
       </div>
 
       <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>

@@ -167,12 +167,7 @@ export function LabourTime() {
             <h1 style={{ fontSize: "clamp(20px, 3vw, 24px)", fontWeight: 800, color: "var(--text-primary)" }}>
               Labour Management & Allocations
             </h1>
-            <Badge variant="emerald">{labour.actualLabour} / {labour.plannedLabour} Clocked In</Badge>
-            <Badge variant="cyan">{labour.labourProductivity} Units / Labor Hr</Badge>
           </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            Factory workforce availability, direct vs indirect labor allocation, shift utilization, and line productivity.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -186,72 +181,6 @@ export function LabourTime() {
             Authorize Overtime
           </Button>
         </div>
-      </div>
-
-      {/* Primary KPI Tickers */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px", width: "100%" }}>
-        <StatCard
-          title="Planned Labour"
-          value={labour.plannedLabour}
-          unit="Headcount"
-          trend={{
-            value: labour.plannedLabour > 0 ? "Budgeted shift schedule" : "No shift roster planned",
-            isPositive: true,
-            text: ""
-          }}
-          icon={Users}
-          colorVariant="blue"
-        />
-        <StatCard
-          title="Actual Labour"
-          value={labour.actualLabour}
-          unit="Clocked On Floor"
-          trend={{
-            value: `${labour.actualLabour - labour.plannedLabour >= 0 ? "+" : ""}${labour.actualLabour - labour.plannedLabour} Variance`,
-            isPositive: labour.actualLabour >= labour.plannedLabour,
-            text: ""
-          }}
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
-        <StatCard
-          title="Available Labour"
-          value={labour.availableLabour}
-          unit="Ready at Stations"
-          trend={{
-            value: `${labour.availableLabour} of ${labour.actualLabour} operators active`,
-            isPositive: true,
-            text: ""
-          }}
-          icon={ShieldCheck}
-          colorVariant="cyan"
-        />
-        <StatCard
-          title="Labour Utilization"
-          value={`${labour.labourUtilization}%`}
-          unit="Efficiency"
-          trend={{
-            value: labour.plannedLabour > 0 ? "Target: > 90.0%" : "Awaiting shift plan",
-            isPositive: labour.labourUtilization >= 90,
-            text: ""
-          }}
-          icon={TrendingUp}
-          colorVariant="indigo"
-        />
-        <StatCard
-          title="Labour Productivity"
-          value={labour.labourProductivity}
-          unit="Units / Labor Hr"
-          trend={{
-            value: labour.labourProductivity > 0
-              ? `${labour.labourProductivityTrend} vs target (${labour.labourProductivityTarget} u/hr)`
-              : "No shift production logs",
-            isPositive: labour.labourProductivity >= Number(labour.labourProductivityTarget || 0),
-            text: ""
-          }}
-          icon={Award}
-          colorVariant="emerald"
-        />
       </div>
 
       {/* Labour Allocation Summary Card */}

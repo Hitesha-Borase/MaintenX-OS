@@ -154,7 +154,7 @@ export function AllergenChecks() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Allergen Verification Audits & Swab Clearance
+            Allergen Checks & Swab Tests
           </h1>
           <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
             Real-time tracking of changeover allergen flush verification, lateral flow rapid test strips, and production clearance logs.

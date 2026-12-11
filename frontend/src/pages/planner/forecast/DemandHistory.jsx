@@ -293,35 +293,11 @@ export function DemandHistory() {
           colorVariant="gold"
         />
         <StatCard
-          title="HISTORIC OTIF RATE"
-          value={historyRecords.length > 0 ? `${(historyRecords.reduce((acc, h) => acc + parseFloat(h.otifCompliance || "98"), 0) / historyRecords.length).toFixed(1)}%` : "0.0%"}
-          unit="On-Time Delivery"
-          icon={CheckCircle2}
-          colorVariant="emerald"
-        />
-        <StatCard
           title="SHIPPED VOLUME (YTD)"
           value={`${totalVolume.toLocaleString()} Units`}
           unit="Active Finished Products"
           icon={Clock}
           colorVariant="cyan"
-        />
-        <StatCard
-          title="FORECAST BIAS"
-          value={
-            historyRecords.length > 0
-              ? `${(
-                  historyRecords.reduce((acc, r) => {
-                    const fc = Number(r.forecastedVolume || r.forecastQty || 0);
-                    const ac = Number(r.actualVolume || r.actualQty || 0);
-                    return acc + (fc > 0 ? ((ac - fc) / fc) * 100 : 0);
-                  }, 0) / historyRecords.length
-                ).toFixed(1)}%`
-              : "0.0%"
-          }
-          unit="Slight Under-Forecast"
-          icon={AlertCircle}
-          colorVariant="emerald"
         />
       </div>
 

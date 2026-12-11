@@ -238,13 +238,6 @@ export function ForecastRun() {
           icon={CheckCircle2}
           colorVariant="amber"
         />
-        <StatCard
-          title="STATUS"
-          value={isRunning ? "RUNNING" : "READY"}
-          unit={isRunning ? "Running Forecast..." : "Ready to Run"}
-          icon={AlertCircle}
-          colorVariant={isRunning ? "amber" : "cyan"}
-        />
       </div>
 
       {/* Engine Configuration & Status Grid */}

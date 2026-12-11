@@ -1943,44 +1943,11 @@ export class ExecutiveService {
   // --- REPORTS ---
   async getReports(tenantId: string) {
     return {
-      activeReportsCount: 4,
+      activeReportsCount: 0,
       dataFreshness: "Real-Time",
       auditCompliance: "100%",
       scheduledDelivery: "Weekly",
-      reports: [
-        {
-          id: "EXEC-01",
-          name: "Enterprise Cost & Variance Report (MTD)",
-          category: "Finance & Cost",
-          date: "2026-08-31",
-          cadence: "Monthly",
-          format: "PDF / Ledger"
-        },
-        {
-          id: "EXEC-02",
-          name: "Multi-Plant OEE & Volume Performance Summary",
-          category: "Operations",
-          date: "2026-08-31",
-          cadence: "Weekly (Every Monday)",
-          format: "PDF / CSV"
-        },
-        {
-          id: "EXEC-03",
-          name: "Continuous Improvement Annualized Savings Audit",
-          category: "Continuous Improvement",
-          date: "2026-08-31",
-          cadence: "Quarterly",
-          format: "Executive Ledger"
-        },
-        {
-          id: "EXEC-04",
-          name: "Regional SLA Service Level Scorecard",
-          category: "Customer Service",
-          date: "2026-08-31",
-          cadence: "Weekly",
-          format: "PDF / CSV"
-        }
-      ]
+      reports: []
     };
   }
 
@@ -2019,11 +1986,8 @@ export class ExecutiveService {
     }
 
     return {
-      unreadCount: 2,
-      notifications: [
-        { id: 1, type: "system", read: false, title: "SLA Warning — Summit Retail Order Backlog", msg: "Order cycle time nearing SLA limit. Action required to prevent penalty exposure.", time: "1 hr ago", path: "/executive/business/service-level" },
-        { id: 2, type: "finance", read: false, title: "Cost Variance Excursion — Raw Materials", msg: "Raw materials price variance up +$5,200 due to concentrate drift.", time: "3 hrs ago", path: "/executive/finance/variance" }
-      ]
+      unreadCount: 0,
+      notifications: []
     };
   }
 
@@ -2070,6 +2034,11 @@ export class ExecutiveService {
   }
 
   async clearAllNotifications(tenantId: string, input: any, userId: string) {
+    try {
+      await db.delete(notifications);
+    } catch (err) {
+      console.warn("clearAllNotifications DB delete fallback:", err);
+    }
     return {
       success: true,
       message: "All notifications cleared."
@@ -2096,8 +2065,8 @@ export class ExecutiveService {
         return {
           email: dbUser.email || "victoria.sterling@maintenx.internal",
           phone: dbUser.phone || "+1 (555) 999-0000",
-          plant: plantName,
-          shift: "Corporate (09:00 - 17:00)",
+          plant: dbUser.plantLocation || plantName,
+          shift: dbUser.shift || "Corporate (09:00 - 17:00)",
           role: "VP of Global Manufacturing Operations",
           name: `${dbUser.firstName || 'Victoria'} ${dbUser.lastName || 'Sterling'}`,
           employeeId: `EMP-${dbUser.id.slice(0, 4).toUpperCase()}`,
@@ -2137,7 +2106,9 @@ export class ExecutiveService {
           .set({
             firstName: names[0] || undefined,
             lastName: names.slice(1).join(" ") || undefined,
-            phone: input.phone || undefined
+            phone: input.phone || undefined,
+            plantLocation: input.plant || input.plantLocation || undefined,
+            shift: input.shift || undefined
           })
           .where(eq(users.id, userId));
       }

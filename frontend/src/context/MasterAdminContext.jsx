@@ -342,17 +342,23 @@ export function MasterAdminProvider({ children }) {
     }
   }, []);
 
+  const isMasterAdminRole = ["master_admin", "admin", "system_admin", "super_admin"].includes(currentRole);
+
   useEffect(() => {
-    fetchAllData();
-  }, [fetchAllData, currentRole]);
+    if (isAuthenticated && isMasterAdminRole) {
+      fetchAllData();
+    }
+  }, [fetchAllData, isAuthenticated, isMasterAdminRole]);
 
   useEffect(() => {
     const handleAuthReady = () => {
-      fetchAllData();
+      if (isMasterAdminRole) {
+        fetchAllData();
+      }
     };
     window.addEventListener("maintenx:auth_ready", handleAuthReady);
     return () => window.removeEventListener("maintenx:auth_ready", handleAuthReady);
-  }, [fetchAllData]);
+  }, [fetchAllData, isMasterAdminRole]);
 
   // =========================================================================
   // ACTIONS SYNCHRONIZED WITH POSTGRESQL BACKEND

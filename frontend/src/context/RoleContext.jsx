@@ -201,14 +201,14 @@ export const NAVIGATION_CONFIG = {
     { label: "Profile", path: "/operator/profile", icon: "User" }
   ],
   line_lead: [
-    { label: "Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
-    { label: "H/B Management", path: "/linelead/hb-management", icon: "Clock" },
-    { label: "Downtime & Loss", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
-    { label: "Changeover", path: "/linelead/changeover", icon: "Layers" },
-    { label: "Staffing", path: "/linelead/staffing", icon: "Users" },
-    { label: "Production Performance", path: "/linelead/production-performance", icon: "LineChart" },
-    { label: "Recovery Management", path: "/linelead/recovery-management", icon: "Zap" },
-    { label: "Escalations", path: "/linelead/escalations", icon: "AlertOctagon" },
+    { label: "Line Lead Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
+    { label: "Hourly Output", path: "/linelead/hb-management", icon: "Clock" },
+    { label: "Downtime & Stops", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
+    { label: "Setup & Cleaning", path: "/linelead/changeover", icon: "Layers" },
+    { label: "Operators & Shift", path: "/linelead/staffing", icon: "Users" },
+    { label: "Line Output", path: "/linelead/production-performance", icon: "LineChart" },
+    { label: "Issue Recovery", path: "/linelead/recovery-management", icon: "Zap" },
+    { label: "Alerts & Help", path: "/linelead/escalations", icon: "AlertOctagon" },
     { label: "Notifications", path: "/linelead/notifications", icon: "Bell" },
     { label: "Profile", path: "/linelead/profile", icon: "User" }
   ],
@@ -317,8 +317,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Raw Materials", path: "/warehouse/inventory/raw", icon: "Package" },
         { label: "Packaging Materials", path: "/warehouse/inventory/packaging", icon: "Layers" },
         { label: "Finished Goods", path: "/warehouse/inventory/finished-goods", icon: "ShoppingBag" },
-        { label: "Lots", path: "/warehouse/inventory/lots", icon: "Layers" },
-        { label: "Inventory Status", path: "/warehouse/inventory/status", icon: "ShieldAlert" }
+        { label: "Lots", path: "/warehouse/inventory/lots", icon: "Layers" }
       ]
     },
     {
@@ -445,47 +444,37 @@ export const NAVIGATION_CONFIG = {
   ci_engineer: [
     { label: "Dashboard", path: "/ci/dashboard", icon: "LayoutDashboard" },
     {
-      group: "RCA 2.0",
+      group: "Root Cause (RCA)",
       items: [
         { label: "Investigations", path: "/ci/rca/investigations", icon: "SearchCode" },
-        { label: "Evidence", path: "/ci/rca/evidence", icon: "FileText" },
-        { label: "Hypothesis & Tests", path: "/ci/rca/hypothesis", icon: "Zap" },
-        { label: "Occurrence Cause", path: "/ci/rca/occurrence", icon: "AlertTriangle" },
-        { label: "Escape Cause", path: "/ci/rca/escape", icon: "AlertOctagon" }
+        { label: "Evidence & Files", path: "/ci/rca/evidence", icon: "FileText" }
       ]
     },
     {
-      group: "CAPA",
+      group: "Action Plans",
       items: [
-        { label: "Corrective Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
-        { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" },
-        { label: "Owners & Due Dates", path: "/ci/capa/owners", icon: "Users" },
-        { label: "Effectiveness Verification", path: "/ci/capa/verification", icon: "FileCheck" }
+        { label: "Fix Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
+        { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" }
       ]
     },
     {
-      group: "Loss Analysis",
+      group: "Loss Tracking",
       items: [
-        { label: "Production Loss", path: "/ci/loss/production", icon: "Factory" },
         { label: "Downtime Loss", path: "/ci/loss/downtime", icon: "Clock" },
-        { label: "Quality Loss", path: "/ci/loss/quality", icon: "ShieldAlert" },
         { label: "Yield Loss", path: "/ci/loss/yield", icon: "LineChart" },
-        { label: "Scrap / Rework Loss", path: "/ci/loss/scrap", icon: "Trash2" }
+        { label: "Scrap & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
       ]
     },
     {
-      group: "CI Projects",
+      group: "Improvement Projects",
       items: [
-        { label: "Projects", path: "/ci/projects/list", icon: "Briefcase" },
-        { label: "Project Actions", path: "/ci/projects/actions", icon: "CheckSquare" },
-        { label: "Savings", path: "/ci/projects/savings", icon: "DollarSign" },
-        { label: "Benefits Verification", path: "/ci/projects/benefits", icon: "FileCheck" }
+        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" },
+        { label: "Cost Savings", path: "/ci/projects/savings", icon: "DollarSign" }
       ]
     },
-    { label: "Standards", path: "/ci/standards", icon: "FileText" },
-    { label: "Verified Solutions", path: "/ci/verified-solutions", icon: "FileCheck" },
-    { label: "Engineering", path: "/ci/engineering", icon: "Settings" },
-    { label: "Reliability Insights", path: "/ci/reliability", icon: "Activity" },
+    { label: "SOPs & Standards", path: "/ci/standards", icon: "FileText" },
+    { label: "Proven Fixes", path: "/ci/verified-solutions", icon: "FileCheck" },
+    { label: "Machine Reliability", path: "/ci/reliability", icon: "Activity" },
     { label: "Reports", path: "/ci/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
     { label: "Profile", path: "/ci/profile", icon: "User" }
@@ -494,20 +483,7 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Dashboards",
       items: [
-        { label: "Command Center", path: "/command-center", icon: "LayoutDashboard" },
-        { label: "Control Tower", path: "/exception-control-tower", icon: "AlertTriangle" }
-      ]
-    },
-    {
-      group: "Master Data",
-      items: [
-        { label: "Plants & Facilities", path: "/organization/plants", icon: "Building2" },
-        { label: "SKUs Master", path: "/master-data/items", icon: "Package" },
-        { label: "BOMs & Recipes", path: "/master-data/bom", icon: "FlaskConical" },
-        { label: "Production Lines", path: "/master-data/work-centers", icon: "Layers" },
-        { label: "Machines & Equipment", path: "/master-data/machine-capability", icon: "Cpu" },
-        { label: "Staff & Skills", path: "/master-data/skills", icon: "Users" },
-        { label: "Quality Standards", path: "/master-data/quality-specs", icon: "ShieldCheck" }
+        { label: "Plant Dashboard", path: "/command-center", icon: "LayoutDashboard" }
       ]
     },
     {
@@ -515,7 +491,7 @@ export const NAVIGATION_CONFIG = {
       items: [
         { label: "Floor Dashboard", path: "/production", icon: "Factory" },
         { label: "Production Orders", path: "/production/orders", icon: "Layers" },
-        { label: "Batches (eBR)", path: "/production/batches", icon: "Boxes" },
+        { label: "Batches (Electronic Record)", path: "/production/batches", icon: "Boxes" },
         { label: "Downtime & Loss", path: "/production/downtime-loss", icon: "AlertTriangle" },
         { label: "Shift Performance", path: "/production/shift-performance", icon: "Users" },
         { label: "Machine Efficiency", path: "/performance/oee", icon: "Gauge" }
@@ -524,11 +500,8 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Quality",
       items: [
-        { label: "QA Dashboard", path: "/quality", icon: "LayoutDashboard" },
+        { label: "Quality Dashboard", path: "/quality", icon: "LayoutDashboard" },
         { label: "Quarantine Holds", path: "/quality/events/holds", icon: "AlertOctagon" },
-        { label: "CCP Checks", path: "/quality/checks/ccp", icon: "Clock" },
-        { label: "Product Checks", path: "/quality/checks/product", icon: "Package" },
-        { label: "Pre-Op Checklist", path: "/quality/sanitation/preop", icon: "CheckSquare" },
         { label: "Deviations", path: "/quality/events/deviations", icon: "AlertTriangle" },
         { label: "Release Queue", path: "/quality/release/queue", icon: "FileCheck" }
       ]
@@ -537,7 +510,7 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Maintenance",
       items: [
-        { label: "CMMS Dashboard", path: "/maintenance", icon: "Wrench" },
+        { label: "Maintenance Dashboard", path: "/maintenance", icon: "Wrench" },
         { label: "Work Orders", path: "/maintenance/work-orders", icon: "FileText" },
         { label: "Breakdowns", path: "/maintenance/breakdowns", icon: "AlertOctagon" }
       ]
@@ -547,21 +520,21 @@ export const NAVIGATION_CONFIG = {
   executive: [
     { label: "Executive Dashboard", path: "/executive/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Enterprise Performance",
+      group: "Plant Performance",
       items: [
-        { label: "Multi-Plant KPIs", path: "/executive/enterprise/kpis", icon: "Gauge" }
+        { label: "All Plants Summary", path: "/executive/enterprise/kpis", icon: "Gauge" }
       ]
     },
     {
-      group: "Financial Intelligence",
+      group: "Cost & Savings",
       items: [
-        { label: "Manufacturing Cost", path: "/executive/finance/manufacturing", icon: "DollarSign" },
-        { label: "Cost Variance", path: "/executive/finance/variance", icon: "LineChart" },
+        { label: "Production Cost", path: "/executive/finance/manufacturing", icon: "DollarSign" },
+        { label: "Budget vs Actual", path: "/executive/finance/variance", icon: "LineChart" },
         { label: "Material Cost", path: "/executive/finance/material", icon: "Package" },
         { label: "Labour Cost", path: "/executive/finance/labour", icon: "Users" },
         { label: "Machine Cost", path: "/executive/finance/machine", icon: "Settings" },
         { label: "Scrap / Rework Cost", path: "/executive/finance/scrap", icon: "Trash2" },
-        { label: "CI Savings", path: "/executive/finance/ci-savings", icon: "TrendingUp" }
+        { label: "Cost Savings", path: "/executive/finance/ci-savings", icon: "TrendingUp" }
       ]
     },
     {
