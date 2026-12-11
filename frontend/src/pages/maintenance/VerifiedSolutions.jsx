@@ -178,7 +178,12 @@ export function VerifiedSolutions() {
 
       {/* Solutions Cards Grid */}
       <div style={{ display: "flex", flexDirection: "column", gap: "14px", width: "100%" }}>
-        {filteredSolutions.map((sol) => (
+        {filteredSolutions.length === 0 ? (
+          <Card style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+            No troubleshooting solutions found yet.
+          </Card>
+        ) : (
+          filteredSolutions.map((sol) => (
           <Card
             key={sol.id}
             interactive
@@ -204,7 +209,7 @@ export function VerifiedSolutions() {
               </div>
 
               <Badge variant="emerald">
-                {sol.successfulUsesCount || 12} Verified Fixes
+                {sol.successfulUsesCount ?? 0} Verified Fixes
               </Badge>
             </div>
 
@@ -214,7 +219,7 @@ export function VerifiedSolutions() {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)", fontSize: "12px", color: "var(--text-muted)", flexWrap: "wrap", gap: "10px" }}>
               <div>
-                Verified by: <strong style={{ color: "var(--text-primary)" }}>{sol.verifiedBy}</strong> on {sol.verificationDate || '2026-08-15'}
+                Verified by: <strong style={{ color: "var(--text-primary)" }}>{sol.verifiedBy || "—"}</strong>{sol.verificationDate ? ` on ${sol.verificationDate}` : ""}
               </div>
 
               <div style={{ display: "flex", gap: "6px" }}>
@@ -226,7 +231,7 @@ export function VerifiedSolutions() {
               </div>
             </div>
           </Card>
-        ))}
+        )))}
       </div>
 
       {/* Solution Detail Modal */}

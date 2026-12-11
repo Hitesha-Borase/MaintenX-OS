@@ -423,19 +423,15 @@ export const NAVIGATION_CONFIG = {
   ],
   maintenance: [
     {
-      group: "MAINTAIN",
+      group: "MAINTENANCE",
       items: [
-        { label: "CMMS Dashboard", path: "/maintenance", icon: "LayoutDashboard" },
-        { label: "Asset List", path: "/maintenance/assets", icon: "Layers" },
-        { label: "Asset Details", path: "/maintenance/asset-detail", icon: "Cpu" },
-        { label: "Asset 360°", path: "/maintenance/asset-360", icon: "Wrench" },
-        { label: "Preventive Maintenance", path: "/maintenance/pm", icon: "CheckSquare" },
+        { label: "Dashboard", path: "/maintenance", icon: "LayoutDashboard" },
+        { label: "Machines & Equipment", path: "/maintenance/assets", icon: "Layers" },
+        { label: "Scheduled Service", path: "/maintenance/pm", icon: "CheckSquare" },
         { label: "Work Orders", path: "/maintenance/work-orders", icon: "FileText" },
-        { label: "Maintenance Calendar", path: "/maintenance/calendar", icon: "CalendarRange" },
-        { label: "Breakdown", path: "/maintenance/breakdowns", icon: "AlertOctagon" },
-        { label: "Maintenance History", path: "/maintenance/history", icon: "Clock" },
-        { label: "Reliability", path: "/maintenance/reliability", icon: "Activity" },
-        { label: "Troubleshooting", path: "/maintenance/troubleshooting", icon: "SearchCode" }
+        { label: "Machine Breakdowns", path: "/maintenance/breakdowns", icon: "AlertOctagon" },
+        { label: "Repair History", path: "/maintenance/history", icon: "Clock" },
+        { label: "Machine Reliability", path: "/maintenance/reliability", icon: "Activity" }
       ]
     },
     { label: "Notifications", path: "/maintenance/notifications", icon: "Bell" },
@@ -444,16 +440,16 @@ export const NAVIGATION_CONFIG = {
   ci_engineer: [
     { label: "Dashboard", path: "/ci/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Root Cause (RCA)",
+      group: "Root Cause Analysis",
       items: [
         { label: "Investigations", path: "/ci/rca/investigations", icon: "SearchCode" },
-        { label: "Evidence & Files", path: "/ci/rca/evidence", icon: "FileText" }
+        { label: "Evidence", path: "/ci/rca/evidence", icon: "FileText" }
       ]
     },
     {
       group: "Action Plans",
       items: [
-        { label: "Fix Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
+        { label: "Corrective Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
         { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" }
       ]
     },
@@ -468,16 +464,9 @@ export const NAVIGATION_CONFIG = {
     {
       group: "Improvement Projects",
       items: [
-        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" },
-        { label: "Cost Savings", path: "/ci/projects/savings", icon: "DollarSign" }
+        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" }
       ]
-    },
-    { label: "SOPs & Standards", path: "/ci/standards", icon: "FileText" },
-    { label: "Proven Fixes", path: "/ci/verified-solutions", icon: "FileCheck" },
-    { label: "Machine Reliability", path: "/ci/reliability", icon: "Activity" },
-    { label: "Reports", path: "/ci/reports", icon: "FileSpreadsheet" },
-    { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
-    { label: "Profile", path: "/ci/profile", icon: "User" }
+    }
   ],
   plant_manager: [
     {

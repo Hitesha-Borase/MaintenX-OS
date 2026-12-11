@@ -152,7 +152,7 @@ export function BreakdownDetail() {
             Production Units Lost
           </span>
           <div className="stat-value" style={{ color: "#F59E0B", margin: "8px 0" }}>
-            {bd.impact?.productionLossUnits?.toLocaleString() || "4,200"}
+            {bd.impact?.productionLossUnits != null ? bd.impact.productionLossUnits.toLocaleString() : "0"}
           </div>
           <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Units of scheduled SKU</span>
         </Card>
@@ -162,7 +162,7 @@ export function BreakdownDetail() {
             Financial Loss Impact
           </span>
           <div className="stat-value" style={{ color: "#EF4444", margin: "8px 0" }}>
-            ${bd.impact?.downtimeCostUSD?.toLocaleString() || "12,600"}
+            ${bd.impact?.downtimeCostUSD != null ? bd.impact.downtimeCostUSD.toLocaleString() : "0"}
           </div>
           <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Absorbed plant cost</span>
         </Card>
@@ -172,7 +172,7 @@ export function BreakdownDetail() {
             Scrap Rate Impact
           </span>
           <div className="stat-value" style={{ color: "#38BDF8", margin: "8px 0" }}>
-            {bd.impact?.scrapRatePercent || "4.8"}%
+            {bd.impact?.scrapRatePercent != null ? `${bd.impact.scrapRatePercent}%` : "N/A"}
           </div>
           <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Material variance</span>
         </Card>
@@ -204,7 +204,7 @@ export function BreakdownDetail() {
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--border-subtle)" }}>
               <span style={{ color: "var(--text-muted)" }}>Linked Work Order:</span>
-              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{bd.linkedWorkOrder || "WO-2026-0888"}</span>
+              <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{bd.linkedWorkOrder || "—"}</span>
             </div>
           </div>
         </Card>

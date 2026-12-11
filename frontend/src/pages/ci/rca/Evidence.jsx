@@ -61,14 +61,29 @@ export function Evidence() {
     refreshInvestigations?.();
   }, [refreshEvidence, refreshInvestigations]);
 
+  const EVIDENCE_TYPES = [
+    "Inspection Photo",
+    "Machine / Sensor Data",
+    "Lab Report",
+    "Maintenance Record",
+    "Quality Inspection",
+    "Production Record",
+    "Other"
+  ];
+
   const [newEvidence, setNewEvidence] = useState({
     rcaId: investigations[0]?.id || "",
-    type: "Physical Photo",
+    type: "Inspection Photo",
     title: "",
+    sampleId: "",
     details: "",
     fileUrl: "",
+    fileName: "",
     uploadedBy: currentUser?.name || currentUser || ""
   });
+  const [selectedFileObj, setSelectedFileObj] = useState(null);
+  const [evidenceErrors, setEvidenceErrors] = useState({});
+  const [isUploading, setIsUploading] = useState(false);
 
   // Keep default RCA in sync
   useEffect(() => {
@@ -77,40 +92,95 @@ export function Evidence() {
     }
   }, [investigations, newEvidence.rcaId]);
 
-  const handleAdd = async (e) => {
-    e.preventDefault();
-    if (!newEvidence.rcaId) {
-      addToast("Please select a linked RCA investigation.", "warning");
+  const readFileAsBase64 = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.readAsDataURL(file);
+    });
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const allowedExts = [".jpg", ".jpeg", ".png", ".pdf", ".csv", ".xls", ".xlsx", ".txt"];
+    const lowerName = file.name.toLowerCase();
+    if (!allowedExts.some((ext) => lowerName.endsWith(ext))) {
+      setEvidenceErrors((p) => ({
+        ...p,
+        file: "Unsupported file type. Allowed: JPG, JPEG, PNG, PDF, CSV, XLS, XLSX, TXT."
+      }));
+      setSelectedFileObj(null);
       return;
     }
-    if (!newEvidence.title.trim() || !newEvidence.details.trim()) {
-      addToast("Please provide both evidence title and empirical details.", "warning");
+    if (file.size > 10 * 1024 * 1024) {
+      setEvidenceErrors((p) => ({ ...p, file: "File size must be under 10 MB." }));
+      setSelectedFileObj(null);
+      return;
+    }
+    setSelectedFileObj(file);
+    setNewEvidence((prev) => ({ ...prev, fileName: file.name }));
+    setEvidenceErrors((p) => ({ ...p, file: undefined }));
+  };
+
+  const handleAdd = async (e) => {
+    e.preventDefault();
+    const errors = {};
+    if (!newEvidence.rcaId) errors.rcaId = "Please select a Related Investigation.";
+    if (!newEvidence.type) errors.type = "Please select an Evidence Type.";
+    if (!newEvidence.title.trim()) errors.title = "Evidence Name is required.";
+    if (!selectedFileObj && !newEvidence.fileUrl) errors.file = "Please upload an evidence file.";
+    if (!newEvidence.details.trim()) errors.details = "Evidence Notes are required.";
+
+    if (Object.keys(errors).length > 0) {
+      setEvidenceErrors(errors);
+      addToast("Please fill in all required fields.", "warning");
       return;
     }
 
+    setIsUploading(true);
     try {
+      let uploadedFileUrl = newEvidence.fileUrl || null;
+      if (selectedFileObj) {
+        const base64Data = await readFileAsBase64(selectedFileObj);
+        const uploadRes = await ciService.uploadEvidenceFile({
+          fileName: selectedFileObj.name,
+          mimeType: selectedFileObj.type,
+          base64Data
+        });
+        const uploadData = uploadRes?.data || uploadRes;
+        uploadedFileUrl = uploadData?.fileUrl || uploadedFileUrl;
+      }
+
       await addEvidence({
         rcaId: newEvidence.rcaId,
         type: newEvidence.type,
         title: newEvidence.title.trim(),
+        sampleId: newEvidence.sampleId?.trim() || null,
         details: newEvidence.details.trim(),
-        fileUrl: newEvidence.fileUrl || null,
-        uploadedBy: newEvidence.uploadedBy || currentUser?.name || "",
+        fileUrl: uploadedFileUrl,
+        uploadedBy: newEvidence.uploadedBy || currentUser?.name || currentUser || "",
         date: new Date().toISOString().substring(0, 10)
       });
 
       setIsAddModalOpen(false);
+      setSelectedFileObj(null);
+      setEvidenceErrors({});
       setNewEvidence({
-        rcaId: investigations[0]?.id || "RCA-2026-01",
-        type: "Physical Photo",
+        rcaId: investigations[0]?.id || "",
+        type: "Inspection Photo",
         title: "",
+        sampleId: "",
         details: "",
         fileUrl: "",
-        uploadedBy: currentUser?.name || "Alex Morgan"
+        fileName: "",
+        uploadedBy: currentUser?.name || currentUser || ""
       });
       await refreshEvidence?.();
     } catch (err) {
-      addToast(`Error adding evidence: ${err.message}`, "error");
+      addToast(`Error saving evidence: ${err.message}`, "error");
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -120,32 +190,32 @@ export function Evidence() {
       rcaId: ev.rcaId,
       type: ev.type,
       title: ev.title || "",
+      sampleId: ev.sampleId || "",
       details: ev.details || "",
       fileUrl: ev.fileUrl || "",
-      uploadedBy: ev.uploadedBy || "Alex Morgan"
+      uploadedBy: ev.uploadedBy || ""
     });
   };
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingEvidence) return;
+    if (!editingEvidence.title.trim() || !editingEvidence.details.trim()) {
+      addToast("Evidence Name and Evidence Notes are required.", "warning");
+      return;
+    }
     try {
+      const payload = {
+        rcaId: editingEvidence.rcaId,
+        type: editingEvidence.type,
+        title: editingEvidence.title.trim(),
+        sampleId: editingEvidence.sampleId?.trim() || null,
+        details: editingEvidence.details.trim()
+      };
       if (updateEvidence) {
-        await updateEvidence(editingEvidence.id, {
-          rcaId: editingEvidence.rcaId,
-          type: editingEvidence.type,
-          title: editingEvidence.title.trim(),
-          details: editingEvidence.details.trim(),
-          fileUrl: editingEvidence.fileUrl || null
-        });
+        await updateEvidence(editingEvidence.id, payload);
       } else {
-        await ciService.updateEvidence(editingEvidence.id, {
-          rcaId: editingEvidence.rcaId,
-          type: editingEvidence.type,
-          title: editingEvidence.title.trim(),
-          details: editingEvidence.details.trim(),
-          fileUrl: editingEvidence.fileUrl || null
-        });
+        await ciService.updateEvidence(editingEvidence.id, payload);
       }
       setEditingEvidence(null);
       await refreshEvidence?.();
@@ -227,9 +297,9 @@ export function Evidence() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Evidence & Files
+              Evidence
             </h1>
-            <Badge variant="cyan">{evidenceList.length} ARTIFACTS ARCHIVED</Badge>
+            <Badge variant="cyan">{evidenceList.length} FILES</Badge>
           </div>
         </div>
 
@@ -237,11 +307,8 @@ export function Evidence() {
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export CSV
           </Button>
-          <Button variant="secondary" onClick={() => navigate("/ci/rca/hypothesis")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Hypothesis Testing →
-          </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setIsAddModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            + Log Evidence
+          <Button variant="primary" icon={Plus} onClick={() => { setEvidenceErrors({}); setSelectedFileObj(null); setIsAddModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            + Add Evidence
           </Button>
         </div>
       </div>
@@ -258,7 +325,7 @@ export function Evidence() {
         }}
       >
         <StatCard
-          title="Total Files"
+          title="Total Evidence Files"
           value={evidenceList.length.toString()}
           unit="All Records"
           icon={FileText}
@@ -267,25 +334,28 @@ export function Evidence() {
           onClick={() => { setSelectedCategoryFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Sensor Logs"
-          value={evidenceList.filter((i) => (i.type || "").toLowerCase().includes("scada")).length.toString()}
-          unit="Machine Data"
-          icon={Activity}
-          colorVariant="emerald"
-          style={selectedCategoryFilter === "SCADA Trend" ? { border: "2px solid #059669" } : undefined}
-          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "SCADA Trend" ? "ALL" : "SCADA Trend")); scrollToTable(); }}
-        />
-        <StatCard
-          title="Photos & Lab Reports"
+          title="Machine Data"
           value={evidenceList.filter((i) => {
             const t = (i.type || "").toLowerCase();
-            return t.includes("lab") || t.includes("photo") || t.includes("physical");
+            return t.includes("machine") || t.includes("sensor") || t.includes("scada");
+          }).length.toString()}
+          unit="Sensor Logs"
+          icon={Activity}
+          colorVariant="emerald"
+          style={selectedCategoryFilter === "Machine / Sensor Data" ? { border: "2px solid #059669" } : undefined}
+          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "Machine / Sensor Data" ? "ALL" : "Machine / Sensor Data")); scrollToTable(); }}
+        />
+        <StatCard
+          title="Photos & Reports"
+          value={evidenceList.filter((i) => {
+            const t = (i.type || "").toLowerCase();
+            return t.includes("lab") || t.includes("photo") || t.includes("physical") || t.includes("report");
           }).length.toString()}
           unit="Proof Files"
           icon={ShieldCheck}
           colorVariant="amber"
-          style={selectedCategoryFilter === "Physical Photo" ? { border: "2px solid #D97706" } : undefined}
-          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "Physical Photo" ? "ALL" : "Physical Photo")); scrollToTable(); }}
+          style={selectedCategoryFilter === "Inspection Photo" ? { border: "2px solid #D97706" } : undefined}
+          onClick={() => { setSelectedCategoryFilter((prev) => (prev === "Inspection Photo" ? "ALL" : "Inspection Photo")); scrollToTable(); }}
         />
       </div>
 
@@ -345,11 +415,10 @@ export function Evidence() {
               className="form-input"
               style={{ fontSize: "12px", padding: "6px 10px", width: "auto", backgroundColor: "#FFFFFF" }}
             >
-              <option value="ALL">All Categories</option>
-              <option value="Physical Photo">Physical Photo</option>
-              <option value="SCADA Trend">SCADA Trend</option>
-              <option value="Lab QC Report">Lab QC Report</option>
-              <option value="Work Order Log">Work Order Log</option>
+              <option value="ALL">All Evidence Types</option>
+              {EVIDENCE_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
             </select>
 
             <select
@@ -358,7 +427,7 @@ export function Evidence() {
               className="form-input"
               style={{ fontSize: "12px", padding: "6px 10px", width: "auto", backgroundColor: "#FFFFFF" }}
             >
-              <option value="ALL">All Active RCAs ({investigations.length})</option>
+              <option value="ALL">All Investigations ({investigations.length})</option>
               {investigations.map((inv) => (
                 <option key={inv.id} value={inv.id}>
                   {inv.id} — {inv.title.substring(0, 26)}...
@@ -600,43 +669,82 @@ export function Evidence() {
                 </h3>
               </div>
 
-              {/* Empirical Observations Box */}
+              {/* Evidence Notes Box */}
               <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "14px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  Empirical Findings & Observations
+                  Evidence Notes
                 </div>
                 <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "6px", lineHeight: 1.5 }}>
                   {viewingEvidence.details}
                 </div>
+                {viewingEvidence.sampleId && (
+                  <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "8px" }}>
+                    <strong>Batch / Sample ID:</strong> {viewingEvidence.sampleId}
+                  </div>
+                )}
               </div>
 
               {/* Attachment Preview Box */}
               <div style={{ backgroundColor: "rgba(2, 132, 199, 0.04)", padding: "14px", borderRadius: "8px", border: "1px solid rgba(2, 132, 199, 0.2)" }}>
                 <div style={{ fontSize: "11px", fontWeight: 700, color: "#0284C7", textTransform: "uppercase", display: "flex", alignItems: "center", gap: "6px" }}>
                   <Paperclip size={13} />
-                  Attached File / Artifact Proof
+                  Attached File
                 </div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "8px", gap: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
                     {getAttachmentIcon(viewingEvidence.fileUrl, viewingEvidence.type)}
-                    <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                      {viewingEvidence.fileUrl || "bearing_thermal_scan_AST001.png"}
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-mono)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {viewingEvidence.fileUrl || "No file attached"}
                     </span>
                   </div>
-                  <Badge variant="emerald">VERIFIED SHA-256</Badge>
+                  {viewingEvidence.fileUrl && (
+                    <a href={viewingEvidence.fileUrl} target="_blank" rel="noreferrer" style={{ fontSize: "11px", fontWeight: 700, color: "#0284C7", whiteSpace: "nowrap" }}>
+                      Open File
+                    </a>
+                  )}
                 </div>
               </div>
 
-              {/* Chain of Custody & Audit Info */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", fontSize: "12px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "12px" }}>
-                <div>
-                  <span style={{ color: "var(--text-muted)" }}>Logged By:</span>
-                  <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{viewingEvidence.uploadedBy}</div>
+              {/* Evidence History */}
+              <div style={{ borderTop: "1px dashed var(--border-subtle)", paddingTop: "12px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: "8px" }}>
+                  Evidence History
                 </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)" }}>Date Recorded:</span>
-                  <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--text-primary)" }}>{viewingEvidence.date}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", fontSize: "12px" }}>
+                  <div>
+                    <span style={{ color: "var(--text-muted)" }}>Uploaded By:</span>
+                    <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{viewingEvidence.uploadedBy || "-"}</div>
+                  </div>
+                  <div>
+                    <span style={{ color: "var(--text-muted)" }}>Uploaded Date &amp; Time:</span>
+                    <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--text-primary)" }}>
+                      {viewingEvidence.createdAt ? new Date(viewingEvidence.createdAt).toLocaleString() : viewingEvidence.date}
+                    </div>
+                  </div>
+                  {viewingEvidence.updatedBy && (
+                    <div>
+                      <span style={{ color: "var(--text-muted)" }}>Last Updated By:</span>
+                      <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{viewingEvidence.updatedBy}</div>
+                    </div>
+                  )}
+                  {viewingEvidence.updatedAt && (
+                    <div>
+                      <span style={{ color: "var(--text-muted)" }}>Last Updated Date:</span>
+                      <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "var(--text-primary)" }}>
+                        {new Date(viewingEvidence.updatedAt).toLocaleString()}
+                      </div>
+                    </div>
+                  )}
                 </div>
+                {Array.isArray(viewingEvidence.activityHistory) && viewingEvidence.activityHistory.length > 0 && (
+                  <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", gap: "4px" }}>
+                    {viewingEvidence.activityHistory.map((item, idx) => (
+                      <div key={idx} style={{ fontSize: "11px", color: "var(--text-secondary)", backgroundColor: "var(--bg-card-subtle)", padding: "5px 8px", borderRadius: "4px" }}>
+                        <strong>{item.action}</strong> by {item.by} ({item.at ? new Date(item.at).toLocaleString() : "-"}) {item.details ? `— ${item.details}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons */}
@@ -645,7 +753,7 @@ export function Evidence() {
                   Close
                 </Button>
                 <Button
-                  variant="secondary"
+                  variant="primary"
                   onClick={() => {
                     const ev = viewingEvidence;
                     setViewingEvidence(null);
@@ -653,15 +761,6 @@ export function Evidence() {
                   }}
                 >
                   Edit Evidence
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    setViewingEvidence(null);
-                    navigate("/ci/rca/hypothesis");
-                  }}
-                >
-                  Proceed to Hypothesis Testing →
                 </Button>
               </div>
             </div>
@@ -679,7 +778,7 @@ export function Evidence() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <Pencil size={18} color="#0284C7" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Edit Evidence Artifact {editingEvidence.id}
+                  Edit Evidence {editingEvidence.id}
                 </h2>
               </div>
               <button onClick={() => setEditingEvidence(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -690,7 +789,7 @@ export function Evidence() {
             <form onSubmit={handleSaveEdit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Linked RCA Investigation</label>
+                  <label className="form-label">Related Investigation</label>
                   <select
                     value={editingEvidence.rcaId}
                     onChange={(e) => setEditingEvidence({ ...editingEvidence, rcaId: e.target.value })}
@@ -706,23 +805,22 @@ export function Evidence() {
                 </div>
 
                 <div>
-                  <label className="form-label">Artifact Category</label>
+                  <label className="form-label">Evidence Type</label>
                   <select
                     value={editingEvidence.type}
                     onChange={(e) => setEditingEvidence({ ...editingEvidence, type: e.target.value })}
                     className="form-select"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Physical Photo">Physical Photo</option>
-                    <option value="SCADA Trend">SCADA Trend</option>
-                    <option value="Lab QC Report">Lab QC Report</option>
-                    <option value="Work Order Log">Work Order Log</option>
+                    {EVIDENCE_TYPES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="form-label">Evidence Title *</label>
+                <label className="form-label">Evidence Name *</label>
                 <input
                   type="text"
                   required
@@ -734,19 +832,26 @@ export function Evidence() {
               </div>
 
               <div>
-                <label className="form-label">Attachment File Reference / URL</label>
+                <label className="form-label">Batch / Sample ID (Optional)</label>
                 <input
                   type="text"
-                  placeholder="e.g. bearing_crack_AST001.png or scada_trace.csv"
-                  value={editingEvidence.fileUrl}
-                  onChange={(e) => setEditingEvidence({ ...editingEvidence, fileUrl: e.target.value })}
+                  placeholder="Optional batch or sample reference"
+                  value={editingEvidence.sampleId || ""}
+                  onChange={(e) => setEditingEvidence({ ...editingEvidence, sampleId: e.target.value })}
                   className="form-input"
-                  style={{ backgroundColor: "#FFFFFF", fontFamily: "var(--font-mono)" }}
+                  style={{ backgroundColor: "#FFFFFF" }}
                 />
               </div>
 
               <div>
-                <label className="form-label">Empirical Observations & Findings *</label>
+                <label className="form-label">Original Uploaded File (Preserved)</label>
+                <div style={{ padding: "8px 10px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)", fontSize: "12px", fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+                  {editingEvidence.fileUrl || "No file attached"}
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label">Evidence Notes *</label>
                 <textarea
                   rows={3}
                   required
@@ -780,7 +885,7 @@ export function Evidence() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <FileText size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log Forensic Evidence Artifact
+                  Add Evidence
                 </h2>
               </div>
               <button onClick={() => setIsAddModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -788,105 +893,118 @@ export function Evidence() {
               </button>
             </div>
 
-            <form onSubmit={handleAdd} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-                <div>
-                  <label className="form-label">Linked Investigation *</label>
+            <form onSubmit={handleAdd} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px", maxHeight: "82vh", overflowY: "auto" }}>
+              <div>
+                <label className="form-label">Related Investigation *</label>
+                {investigations.length === 0 ? (
+                  <div style={{ padding: "10px 12px", borderRadius: "8px", backgroundColor: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)", fontSize: "12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <span style={{ color: "#92400E" }}>No investigations found. Create an investigation first to link evidence.</span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => { setIsAddModalOpen(false); navigate("/ci/rca/investigations"); }}
+                      style={{ fontSize: "11px", whiteSpace: "nowrap" }}
+                    >
+                      Go to Investigations
+                    </Button>
+                  </div>
+                ) : (
                   <select
                     value={newEvidence.rcaId}
-                    onChange={(e) => setNewEvidence({ ...newEvidence, rcaId: e.target.value })}
+                    onChange={(e) => { setNewEvidence({ ...newEvidence, rcaId: e.target.value }); setEvidenceErrors((p) => ({ ...p, rcaId: undefined })); }}
                     className="form-select"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="">-- Select Linked RCA --</option>
+                    <option value="">-- Select Related Investigation --</option>
                     {investigations.map((inv) => (
                       <option key={inv.id} value={inv.id}>
-                        {inv.id} — {inv.title.substring(0, 26)}...
+                        {inv.id} — {inv.title}
                       </option>
                     ))}
                   </select>
-                </div>
+                )}
+                {evidenceErrors.rcaId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{evidenceErrors.rcaId}</div>}
+              </div>
 
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Artifact Category</label>
+                  <label className="form-label">Evidence Type *</label>
                   <select
                     value={newEvidence.type}
-                    onChange={(e) => setNewEvidence({ ...newEvidence, type: e.target.value })}
+                    onChange={(e) => { setNewEvidence({ ...newEvidence, type: e.target.value }); setEvidenceErrors((p) => ({ ...p, type: undefined })); }}
                     className="form-select"
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Physical Photo">Physical Photo (Inspection)</option>
-                    <option value="SCADA Trend">SCADA Telemetry Export</option>
-                    <option value="Lab QC Report">Lab Quality Assay</option>
-                    <option value="Work Order Log">Maintenance Work Order Log</option>
+                    {EVIDENCE_TYPES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
                   </select>
+                  {evidenceErrors.type && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{evidenceErrors.type}</div>}
+                </div>
+
+                <div>
+                  <label className="form-label">Batch / Sample ID (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. BATCH-2026-104"
+                    value={newEvidence.sampleId}
+                    onChange={(e) => setNewEvidence({ ...newEvidence, sampleId: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
                 </div>
               </div>
 
               <div>
-                <label className="form-label">Evidence Title *</label>
+                <label className="form-label">Evidence Name *</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. Drive Shaft Bearing Thermal Imaging Overheat Spike"
+                  placeholder="Enter a clear name (e.g., Door Gasket Inspection Photo)"
                   value={newEvidence.title}
-                  onChange={(e) => setNewEvidence({ ...newEvidence, title: e.target.value })}
+                  onChange={(e) => { setNewEvidence({ ...newEvidence, title: e.target.value }); setEvidenceErrors((p) => ({ ...p, title: undefined })); }}
                   className="form-input"
                   style={{ backgroundColor: "#FFFFFF" }}
                 />
+                {evidenceErrors.title && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{evidenceErrors.title}</div>}
               </div>
 
               <div>
-                <label className="form-label">Attachment File / Screenshot Reference</label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <input
-                    type="text"
-                    placeholder="e.g. bearing_thermal_scan_AST001.png"
-                    value={newEvidence.fileUrl}
-                    onChange={(e) => setNewEvidence({ ...newEvidence, fileUrl: e.target.value })}
-                    className="form-input"
-                    style={{ backgroundColor: "#FFFFFF", fontFamily: "var(--font-mono)", flex: 1 }}
-                  />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      const samples = [
-                        "bearing_thermal_scan_AST001.png",
-                        "scada_torque_pressure_trend.csv",
-                        "lab_grease_viscosity_assay.pdf",
-                        "microscope_metal_spalling_0917.jpg"
-                      ];
-                      const chosen = samples[Math.floor(Math.random() * samples.length)];
-                      setNewEvidence((prev) => ({ ...prev, fileUrl: chosen }));
-                      addToast(`Attached sample proof: ${chosen}`, "info");
-                    }}
-                    style={{ fontSize: "11px", whiteSpace: "nowrap" }}
-                  >
-                    Sample Proof
-                  </Button>
-                </div>
+                <label className="form-label">Upload File * (JPG, PNG, PDF, CSV, XLS, XLSX, TXT)</label>
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf,.csv,.xls,.xlsx,.txt"
+                  onChange={handleFileChange}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF", padding: "6px 10px" }}
+                />
+                {selectedFileObj && (
+                  <div style={{ fontSize: "11px", color: "#059669", marginTop: "4px", fontWeight: 600 }}>
+                    Selected: {selectedFileObj.name} ({Math.max(1, Math.round(selectedFileObj.size / 1024))} KB)
+                  </div>
+                )}
+                {evidenceErrors.file && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{evidenceErrors.file}</div>}
               </div>
 
               <div>
-                <label className="form-label">Empirical Findings & Sensor Observations *</label>
+                <label className="form-label">Evidence Notes *</label>
                 <textarea
                   rows={3}
-                  required
-                  placeholder="Describe exact temperatures, pressures, vibration spikes, physical wear marks, or sensor log deviations..."
+                  placeholder="Write your observations for this photo, lab report, machine data, or maintenance record..."
                   value={newEvidence.details}
-                  onChange={(e) => setNewEvidence({ ...newEvidence, details: e.target.value })}
+                  onChange={(e) => { setNewEvidence({ ...newEvidence, details: e.target.value }); setEvidenceErrors((p) => ({ ...p, details: undefined })); }}
                   className="form-textarea"
                   style={{ backgroundColor: "#FFFFFF" }}
                 />
+                {evidenceErrors.details && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{evidenceErrors.details}</div>}
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsAddModalOpen(false)}>
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Save Evidence
+                <Button variant="primary" type="submit" disabled={isUploading || investigations.length === 0}>
+                  {isUploading ? "Uploading..." : "Save Evidence"}
                 </Button>
               </div>
             </form>
