@@ -720,41 +720,49 @@ export function PlanningProvider({ children }) {
     const rawSkus = skus.filter((s) => s.category !== "Finished Goods");
 
     return rawSkus.map((sku) => {
-      const gross = Math.round(ingredientGrossReq[sku.skuId] || 3500);
-      const safetyStock = sku.uom === "Kg" ? 500 : sku.uom === "Liters" ? 3000 : 15000;
-      const availableInventory = sku.skuCode === "PKG-2001" ? 14000 : sku.skuCode === "ING-1002" ? 850 : 22000;
+      const gross = Math.round(ingredientGrossReq[sku.skuId] || 0);
+      const safetyStock = Number(sku.minStockLevel ?? 0) || 0;
+      const availableInventory = 0;
       const allocatedInventory = materialReservations
         .filter((r) => r.skuId === sku.skuId)
-        .reduce((sum, r) => sum + (r.reservedQty || 0), 0);
-      const inboundSupply = sku.skuCode === "PKG-2001" ? 5000 : 8000;
+        .reduce((sum, r) => sum + (Number(r.reservedQty) || 0), 0);
+      const inboundSupply = 0;
       const openProduction = 0;
 
       // Transparent MRP Formula:
-      // Net Requirement = Gross Requirement + Safety Stock - (Available Inventory - Allocated + Inbound Supply + Open Production)
-      const effectiveStock = availableInventory - allocatedInventory + inboundSupply + openProduction;
+      // Net Requirement = Gross Requirement + Safety Stock - (max(0, Available Inventory - Allocated) + Inbound Supply + Open Production)
+      const effectiveStock = Math.max(0, availableInventory - allocatedInventory) + inboundSupply + openProduction;
       const totalNeed = gross + safetyStock;
       const netRequirement = Math.max(0, totalNeed - effectiveStock);
       const shortage = netRequirement > 0 ? netRequirement : 0;
       const riskLevel = shortage > 8000 ? "CRITICAL" : shortage > 0 ? "HIGH" : "LOW";
       const suggestedAction =
         shortage > 0
-          ? `Raise Expedited Purchase Order for ${shortage.toLocaleString()} ${sku.uom}`
+          ? `Raise Purchase Requisition for ${shortage.toLocaleString()} ${sku.uom || "Units"}`
           : "Safety Stock Buffer Sufficient";
 
       return {
         skuId: sku.skuId,
+        itemId: sku.skuId,
         skuCode: sku.skuCode,
+        itemCode: sku.skuCode,
         name: sku.name,
+        itemName: sku.name,
         category: sku.category,
-        uom: sku.uom,
+        uom: sku.uom || "Units",
+        unit: sku.uom || "Units",
         grossRequirement: gross,
         safetyStock,
         availableInventory,
+        availableStock: availableInventory,
         allocatedInventory,
+        reservedStock: allocatedInventory,
         inboundSupply,
+        incomingStock: inboundSupply,
         openProduction,
         netRequirement,
         shortage,
+        netShortage: shortage,
         riskLevel,
         suggestedAction
       };

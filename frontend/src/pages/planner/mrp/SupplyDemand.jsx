@@ -51,24 +51,25 @@ export function SupplyDemand() {
     : skus;
 
   const balanceRecords = apiBalanceRecords || finishedSkus.map((sku) => {
+    const skuKey = sku.id || sku.skuId;
     const demandSum = demandOrders
-      .filter((d) => d.skuId === sku.skuId && d.status !== "Cancelled")
-      .reduce((sum, d) => sum + (Number(d.quantity) || 0), 0);
+      .filter((d) => (d.skuId === skuKey || d.productCode === sku.skuCode) && d.status !== "Cancelled")
+      .reduce((sum, d) => sum + (Number(d.baseQuantity ?? d.quantity) || 0), 0);
 
     const forecastSum = forecasts
-      .filter((f) => f.skuId === sku.skuId)
-      .reduce((sum, f) => sum + (Number(f.finalForecast) || 0), 0);
+      .filter((f) => f.skuId === skuKey || f.productCode === sku.skuCode)
+      .reduce((sum, f) => sum + (Number(f.baseQuantity ?? f.finalForecast) || 0), 0);
 
-    const totalDemand = demandSum > 0 ? demandSum : forecastSum || 48000;
-    const availableSupply = sku.skuCode === "SKU-5001" ? 52000 : sku.skuCode === "SKU-5002" ? 22000 : 36000;
+    const totalDemand = Math.max(demandSum, forecastSum);
+    const availableSupply = 0;
     const netBalance = availableSupply - totalDemand;
     const isSurplus = netBalance >= 0;
 
     return {
-      skuId: sku.skuId,
+      skuId: skuKey,
       skuCode: sku.skuCode,
       name: sku.name,
-      uom: sku.uom,
+      uom: sku.uom || "Units",
       totalDemand,
       availableSupply,
       netBalance,

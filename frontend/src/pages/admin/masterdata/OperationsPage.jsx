@@ -132,7 +132,7 @@ export function OperationsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Standard Operations Catalogue
+              Operations
             </h1>
             <Badge variant="cyan">{operations.length} STANDARD OPERATIONS</Badge>
           </div>

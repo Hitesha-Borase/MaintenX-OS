@@ -144,7 +144,12 @@ export function RepeatFailures() {
           Identified Chronic Repeat Defect Patterns
         </h3>
 
-        {repeatFailures.map((rep) => (
+        {repeatFailures.length === 0 ? (
+          <Card style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+            Reliability information will appear when sufficient machine history is available.
+          </Card>
+        ) : (
+          repeatFailures.map((rep) => (
           <Card
             key={rep.id}
             style={{
@@ -228,7 +233,7 @@ export function RepeatFailures() {
               </div>
             </div>
           </Card>
-        ))}
+        )))}
       </div>
     </div>
   );

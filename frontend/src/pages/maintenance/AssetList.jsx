@@ -31,7 +31,7 @@ import masterDataService from "../../services/masterDataService";
 
 export function AssetList() {
   const { assets, updateAssetStatus, addAsset, updateAsset, deleteAsset, refreshAssets } = useCMMS();
-  const { logAudit } = useMasterData();
+  const { logAudit, lines = [], currentPlant } = useMasterData();
   const { openQrModal, addToast } = useApp();
   const navigate = useNavigate();
 
@@ -48,15 +48,15 @@ export function AssetList() {
   const [newId, setNewId] = useState("");
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("Packaging & Bottling");
-  const [newPlant, setNewPlant] = useState("Plant 1 - North Facility");
-  const [newLine, setNewLine] = useState("Line 1 (Aseptic Bottling)");
+  const [newPlant, setNewPlant] = useState(currentPlant?.name || "");
+  const [newLine, setNewLine] = useState(lines[0]?.name || "");
   const [newLocation, setNewLocation] = useState("");
   const [newCriticality, setNewCriticality] = useState("Medium");
 
   // Edit asset form
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState("Packaging & Bottling");
-  const [editLine, setEditLine] = useState("Line 1 (Aseptic Bottling)");
+  const [editLine, setEditLine] = useState("");
   const [editStatus, setEditStatus] = useState("Operational");
   const [editHealth, setEditHealth] = useState(100);
   const [editCriticality, setEditCriticality] = useState("Medium");
@@ -116,14 +116,14 @@ export function AssetList() {
         id: cleanId,
         name: cleanName,
         type: newType,
-        plant: newPlant,
-        department: "Packaging",
+        plant: newPlant || currentPlant?.name || "",
+        department: newType,
         line: newLine,
-        location: newLocation.trim() || "Bay 4A - Main Hall",
+        location: newLocation.trim() || "",
         criticality: newCriticality,
         status: "Operational",
-        health: 100,
-        manufacturer: "Standard OEM",
+        health: null,
+        manufacturer: "",
         model: newType,
         serialNumber: `SN-${cleanId}`,
         commissionDate: new Date().toISOString().substring(0, 10),
@@ -321,6 +321,9 @@ export function AssetList() {
       header: "Health Index",
       accessor: "health",
       render: (val) => {
+        if (val === null || val === undefined || val === "") {
+          return <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>N/A</span>;
+        }
         const healthNum = Number(val) || 0;
         return (
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -337,26 +340,36 @@ export function AssetList() {
     {
       header: "Telemetry (VIB/TEMP)",
       accessor: "vibration",
-      render: (val, row) => (
-        <div style={{ fontSize: "12px", fontFamily: "var(--font-mono)" }}>
-          <span style={{ color: (row.vibration || 1.5) > 3.0 ? "#EF4444" : "var(--text-primary)" }}>
-            {row.vibration || "1.5"} mm/s
-          </span>
-          <span style={{ color: "var(--text-muted)", margin: "0 4px" }}>•</span>
-          <span style={{ color: "var(--text-secondary)" }}>
-            {row.temperature || "55.0"}°C
-          </span>
-        </div>
-      )
+      render: (val, row) => {
+        if (row.vibration == null && row.temperature == null) {
+          return <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Live machine data unavailable</span>;
+        }
+        return (
+          <div style={{ fontSize: "12px", fontFamily: "var(--font-mono)" }}>
+            <span style={{ color: Number(row.vibration) > 3.0 ? "#EF4444" : "var(--text-primary)" }}>
+              {row.vibration != null ? `${row.vibration} mm/s` : "—"}
+            </span>
+            <span style={{ color: "var(--text-muted)", margin: "0 4px" }}>•</span>
+            <span style={{ color: "var(--text-secondary)" }}>
+              {row.temperature != null ? `${row.temperature}°C` : "—"}
+            </span>
+          </div>
+        );
+      }
     },
     {
       header: "MTBF / MTTR",
       accessor: "mtbf",
-      render: (val, row) => (
-        <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
-          {row.mtbf || 350}h MTBF / {row.mttr || 1.5}h MTTR
-        </div>
-      )
+      render: (val, row) => {
+        if (!row.mtbf && !row.mttr) {
+          return <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>N/A</span>;
+        }
+        return (
+          <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+            {row.mtbf ? `${row.mtbf}h MTBF` : "N/A"} / {row.mttr ? `${row.mttr}h MTTR` : "N/A"}
+          </div>
+        );
+      }
     },
     {
       header: "Actions",
@@ -478,10 +491,12 @@ export function AssetList() {
             <div className="form-group">
               <label className="form-label">Production Line</label>
               <select className="form-select" value={newLine} onChange={(e) => setNewLine(e.target.value)}>
-                <option value="Line 1 (Aseptic Bottling)">Line 1 (Aseptic Bottling)</option>
-                <option value="Line 2 (Formulation & Blending)">Line 2 (Formulation & Blending)</option>
-                <option value="Line 3 (Canning Line)">Line 3 (Canning Line)</option>
-                <option value="Plant Utilities Backbone">Plant Utilities Backbone</option>
+                <option value="">-- Select Production Line --</option>
+                {lines.map((l) => (
+                  <option key={l.id} value={l.name || l.code || l.id}>
+                    {l.name || l.code || l.id}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -592,10 +607,15 @@ export function AssetList() {
             <div className="form-group">
               <label className="form-label">Production Line</label>
               <select className="form-select" value={editLine} onChange={(e) => setEditLine(e.target.value)}>
-                <option value="Line 1 (Aseptic Bottling)">Line 1 (Aseptic Bottling)</option>
-                <option value="Line 2 (Formulation & Blending)">Line 2 (Formulation & Blending)</option>
-                <option value="Line 3 (Canning Line)">Line 3 (Canning Line)</option>
-                <option value="Plant Utilities Backbone">Plant Utilities Backbone</option>
+                <option value="">-- Select Production Line --</option>
+                {editLine && !lines.some((l) => (l.name || l.code || l.id) === editLine) && (
+                  <option value={editLine}>{editLine}</option>
+                )}
+                {lines.map((l) => (
+                  <option key={l.id} value={l.name || l.code || l.id}>
+                    {l.name || l.code || l.id}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

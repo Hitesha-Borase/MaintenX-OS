@@ -3,6 +3,7 @@ import { db } from "../../config/database.js";
 import { users, roles, userRoles, tenants, plants, permissions, rolePermissions, subscriptions, tenantModules } from "../../db/schema/index.js";
 import { eq, or } from "drizzle-orm";
 import { UnauthorizedError, NotFoundError } from "../../shared/errors/AppError.js";
+import { normalizeRoleDisplayName } from "../../shared/utils/roleNormalizer.js";
 import { LoginInput } from "./auth.schema.js";
 
 export class AuthService {
@@ -75,26 +76,42 @@ export class AuthService {
     // Get user's roles
     const userRoleRecords = await db.select().from(userRoles).where(eq(userRoles.userId, user.id));
     let primaryRole = "admin";
-    let roleName = "Administrator";
-    let roleId: string | undefined;
+    let roleName = "System Administrator";
+    let roleId: string | undefined = user.roleId || undefined;
+    let rolePlantId: string | undefined = user.plantId || undefined;
 
     if (userRoleRecords.length > 0) {
       const [roleRecord] = await db.select().from(roles).where(eq(roles.id, userRoleRecords[0].roleId)).limit(1);
       if (roleRecord) {
         primaryRole = roleRecord.code;
-        roleName = roleRecord.name;
+        roleName = normalizeRoleDisplayName(roleRecord.code, roleRecord.name);
         roleId = roleRecord.id;
+      }
+      if (!rolePlantId && userRoleRecords[0].plantId) {
+        rolePlantId = userRoleRecords[0].plantId;
+      }
+    } else if (roleId) {
+      const [roleRecord] = await db.select().from(roles).where(eq(roles.id, roleId)).limit(1);
+      if (roleRecord) {
+        primaryRole = roleRecord.code;
+        roleName = normalizeRoleDisplayName(roleRecord.code, roleRecord.name);
       }
     }
 
     if (user.isMasterAdmin) {
       primaryRole = "master_admin";
-      roleName = "Master Administrator";
+      roleName = "Master Admin";
     }
 
     // Query active permissions for role from PostgreSQL
     let userPermissions: string[] = [];
-    if (user.isMasterAdmin || primaryRole === "master_admin" || primaryRole === "admin") {
+    if (
+      user.isMasterAdmin ||
+      primaryRole === "master_admin" ||
+      primaryRole === "admin" ||
+      primaryRole === "company_admin" ||
+      primaryRole === "system_admin"
+    ) {
       userPermissions = ["*"];
     } else {
       try {
@@ -189,7 +206,9 @@ export class AuthService {
         lastName: user.lastName,
         name: `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email,
         tenantId: user.tenantId,
-        plantId: input.plantId || defaultPlant?.id,
+        plantId: input.plantId || rolePlantId || defaultPlant?.id,
+        departmentId: user.departmentId || undefined,
+        department: user.department || undefined,
         role: primaryRole,
         roleId,
         roleName,

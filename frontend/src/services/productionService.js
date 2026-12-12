@@ -25,6 +25,14 @@ export const productionService = {
     return apiClient.patch(`/production/orders/${orderId}/status`, { status });
   },
 
+  async generateOrderFromSchedule(data) {
+    return apiClient.post("/production/orders/from-schedule", data);
+  },
+
+  async recordOrderOutput(orderId, data) {
+    return apiClient.post(`/production/orders/${orderId}/output`, data);
+  },
+
   async deleteOrder(orderId) {
     return apiClient.delete(`/production/orders/${orderId}`);
   },

@@ -269,6 +269,8 @@ export function Sidebar() {
     users: true,
     roles: true,
     org: true,
+    productSetup: true,
+    lineQualityMachines: true,
     masterData: true,
     "Master Data": true,
     integrations: true,
@@ -613,23 +615,23 @@ export function Sidebar() {
                   )}
                 </div>
 
-                {/* 5. Master Data */}
+                {/* 5. Product Setup */}
                 <div>
                   <div
-                    onClick={() => toggleGroup("masterData")}
-                    style={groupHeaderStyle(isGroupActive(["/master-data"]))}
-                    title="Master Data"
+                    onClick={() => toggleGroup("productSetup")}
+                    style={groupHeaderStyle(isGroupActive(["/master-data/items", "/master-data/product-families", "/master-data/uom", "/master-data/packaging", "/master-data/bom", "/master-data/routings"]))}
+                    title="Product Setup"
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <Database size={18} color="#8B5CF6" style={{ flexShrink: 0 }} />
-                      {!sidebarCollapsed && <span>5. Master Data</span>}
+                      <Layers size={18} color="#8B5CF6" style={{ flexShrink: 0 }} />
+                      {!sidebarCollapsed && <span>5. Product Setup</span>}
                     </div>
                     {!sidebarCollapsed && (
-                      openGroups.masterData ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
+                      openGroups.productSetup ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
                     )}
                   </div>
 
-                  {!sidebarCollapsed && openGroups.masterData && (
+                  {!sidebarCollapsed && openGroups.productSetup && (
                     <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
                       <NavLink to="/master-data/items" end style={subNavItemStyle}>
                         <span>Products & Materials</span>
@@ -649,6 +651,28 @@ export function Sidebar() {
                       <NavLink to="/master-data/routings" end style={subNavItemStyle}>
                         <span>Production Steps</span>
                       </NavLink>
+                    </div>
+                  )}
+                </div>
+
+                {/* 6. Line, Quality & Machines */}
+                <div>
+                  <div
+                    onClick={() => toggleGroup("lineQualityMachines")}
+                    style={groupHeaderStyle(isGroupActive(["/master-data/operations", "/master-data/work-centers", "/master-data/line-targets", "/master-data/changeover-matrix", "/master-data/sanitation-allergens", "/master-data/skills", "/master-data/quality-specs", "/master-data/ccp-limits", "/master-data/machine-capability"]))}
+                    title="Line, Quality & Machines"
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                      <Wrench size={18} color="#D97706" style={{ flexShrink: 0 }} />
+                      {!sidebarCollapsed && <span>6. Line, Quality & Machines</span>}
+                    </div>
+                    {!sidebarCollapsed && (
+                      openGroups.lineQualityMachines ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
+                    )}
+                  </div>
+
+                  {!sidebarCollapsed && openGroups.lineQualityMachines && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
                       <NavLink to="/master-data/operations" end style={subNavItemStyle}>
                         <span>Operations</span>
                       </NavLink>
@@ -676,12 +700,11 @@ export function Sidebar() {
                       <NavLink to="/master-data/machine-capability" end style={subNavItemStyle}>
                         <span>Machines & Assets</span>
                       </NavLink>
-
                     </div>
                   )}
                 </div>
 
-                {/* 6. Integrations */}
+                {/* 7. Integrations */}
                 <div>
                   <div
                     onClick={() => toggleGroup("integrations")}
@@ -690,7 +713,7 @@ export function Sidebar() {
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                       <Cpu size={18} color="#0284C7" style={{ flexShrink: 0 }} />
-                      {!sidebarCollapsed && <span>6. Integrations</span>}
+                      {!sidebarCollapsed && <span>7. Integrations</span>}
                     </div>
                     {!sidebarCollapsed && (
                       openGroups.integrations ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
@@ -709,16 +732,16 @@ export function Sidebar() {
                   )}
                 </div>
 
-                {/* 7. Data Health */}
+                {/* 8. Data Check */}
                 <div>
                   <div
                     onClick={() => toggleGroup("dataHealth")}
                     style={groupHeaderStyle(isGroupActive(["/data-health"]))}
-                    title="Data Health"
+                    title="Data Check"
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                       <HeartPulse size={18} color="#EF4444" style={{ flexShrink: 0 }} />
-                      {!sidebarCollapsed && <span>7. Data Check</span>}
+                      {!sidebarCollapsed && <span>8. Data Check</span>}
                     </div>
                     {!sidebarCollapsed && (
                       openGroups.dataHealth ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
@@ -737,34 +760,34 @@ export function Sidebar() {
                   )}
                 </div>
 
-                {/* 8. Security */}
+                {/* 9. Security */}
                 <NavLink to="/security" end style={navItemStyle} title="Security">
                   <Lock size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>8. Security</span>}
+                  {!sidebarCollapsed && <span>9. Security</span>}
                 </NavLink>
 
-                {/* 9. Settings */}
+                {/* 10. Settings */}
                 <NavLink to="/configuration" end style={navItemStyle} title="Settings">
                   <Sliders size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>9. Settings</span>}
+                  {!sidebarCollapsed && <span>10. Settings</span>}
                 </NavLink>
 
-                {/* 10. Activity History */}
+                {/* 11. Activity History */}
                 <NavLink to="/audit-logs" end style={navItemStyle} title="Activity History">
                   <FileText size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>10. Activity History</span>}
+                  {!sidebarCollapsed && <span>11. Activity History</span>}
                 </NavLink>
 
-                {/* 11. Reports */}
+                {/* 12. Reports */}
                 <NavLink to="/system-reports" end style={navItemStyle} title="Reports">
                   <FileSpreadsheet size={18} style={{ flexShrink: 0 }} />
-                  {!sidebarCollapsed && <span>11. Reports</span>}
+                  {!sidebarCollapsed && <span>12. Reports</span>}
                 </NavLink>
 
-                {/* 12. Support & Helpdesk */}
+                {/* 13. Support & Helpdesk */}
                 <NavLink to="/support" end style={navItemStyle} title="Support & Helpdesk">
                   <Headset size={18} style={{ flexShrink: 0 }} color="#0284C7" />
-                  {!sidebarCollapsed && <span>12. Support</span>}
+                  {!sidebarCollapsed && <span>13. Support</span>}
                 </NavLink>
               </>
             ) : currentRole?.module && currentRole.module !== "admin" && typeof isModuleEnabled === "function" && isModuleEnabled(currentRole.module) === false ? (

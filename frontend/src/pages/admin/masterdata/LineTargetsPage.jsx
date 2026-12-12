@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Gauge,
   Plus,
@@ -21,10 +22,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import { masterDataService } from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function LineTargetsPage() {
-  const { lineTargets = [], setLineTargets, addLineTarget, updateLineTarget, deleteLineTarget, lines = [], skus = [], plants = [], activePlantId } = useMasterData();
+  const { lineTargets = [], setLineTargets, addLineTarget, updateLineTarget, deleteLineTarget, lines = [], setLines, skus = [], setSkus, plants = [], activePlantId } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [plantFilter, setPlantFilter] = useState("ALL");
@@ -41,11 +51,6 @@ export function LineTargetsPage() {
       }
     }).catch((err) => console.warn("LineTargets live load:", err.message));
   };
-
-  // Live fetch from backend API on mount
-  useEffect(() => {
-    fetchLiveLineTargets();
-  }, []);
 
   const finishedSkus = useMemo(() => {
     if (!Array.isArray(skus) || skus.length === 0) return [];
@@ -64,8 +69,8 @@ export function LineTargetsPage() {
 
   const [newTarget, setNewTarget] = useState({
     plantId: activePlantId || "PLT-01",
-    lineId: lines[0]?.lineId || lines[0]?.id || "LIN-01",
-    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "SKU-001",
+    lineId: lines[0]?.lineId || lines[0]?.id || "",
+    skuId: finishedSkus[0]?.skuId || finishedSkus[0]?.id || "",
     shift: "Morning Shift (06:00 - 14:00)",
     targetQuantity: 300000,
     targetHB: "37,500 Bottles/Hour",
@@ -73,16 +78,40 @@ export function LineTargetsPage() {
     oeeTargetPct: 88.5
   });
 
-  // Ensure default lineId and skuId are always valid when datasets load
+  // Live fetch from backend API on mount + resume Quick-Create state
+  useEffect(() => {
+    fetchLiveLineTargets();
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setLines === "function") setLines(data);
+    }).catch(() => {});
+    masterDataService.getSkus().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setSkus === "function") setSkus(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id) {
+        if (resume.targetField === "lineId") restored.lineId = resume.result.id;
+        if (resume.targetField === "skuId") restored.skuId = resume.result.id;
+      }
+      setNewTarget((prev) => ({ ...prev, ...restored }));
+      setIsModalOpen(true);
+    }
+  }, []);
+
+  // Ensure default lineId and skuId are filled only when empty
   React.useEffect(() => {
-    if (lines.length > 0 && (!newTarget.lineId || !lines.some((l) => (l.lineId || l.id) === newTarget.lineId))) {
-      setNewTarget((prev) => ({ ...prev, lineId: lines[0].lineId || lines[0].id }));
+    if (lines.length > 0) {
+      setNewTarget((prev) => prev.lineId ? prev : { ...prev, lineId: lines[0].lineId || lines[0].id });
     }
   }, [lines]);
 
   React.useEffect(() => {
-    if (finishedSkus.length > 0 && (!newTarget.skuId || !finishedSkus.some((s) => (s.skuId || s.id) === newTarget.skuId))) {
-      setNewTarget((prev) => ({ ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id }));
+    if (finishedSkus.length > 0) {
+      setNewTarget((prev) => prev.skuId ? prev : { ...prev, skuId: finishedSkus[0].skuId || finishedSkus[0].id });
     }
   }, [finishedSkus]);
 
@@ -182,7 +211,7 @@ export function LineTargetsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Line Targets & Operational Standards
+              Line Targets
             </h1>
             <Badge variant="cyan">{lineTargets.length} BASELINES ACTIVE</Badge>
           </div>
@@ -437,7 +466,22 @@ export function LineTargetsPage() {
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Work Center / Line *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Work Center / Line *</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_target",
+                          targetField: "lineId",
+                          draft: newTarget,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newTarget.lineId}
                     onChange={(e) => setNewTarget({ ...newTarget, lineId: e.target.value })}
@@ -452,7 +496,22 @@ export function LineTargetsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Master SKU *</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Master SKU *</label>
+                    <QuickCreateButton
+                      label="+ Add Item"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_target",
+                          targetField: "skuId",
+                          draft: newTarget,
+                          targetRoute: "/master-data/items",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newTarget.skuId}
                     onChange={(e) => setNewTarget({ ...newTarget, skuId: e.target.value })}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   UserPlus,
   Send,
@@ -20,15 +21,29 @@ import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
 import { StatCard } from "../../../components/common/StatCard";
 import { useAdmin } from "../../../context/AdminContext";
+import { useRole } from "../../../context/RoleContext";
 import { useApp } from "../../../context/AppContext";
 import adminService from "../../../services/adminService";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { CANONICAL_ROLE_NAMES, normalizeRoleDisplayName, isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function UserInvitationsPage() {
-  const { invitations = [], setInvitations, addInvitation, updateInvitation, resendInvitation, deleteInvitation } = useAdmin() || {};
-  const { addToast } = useApp ? useApp() : { addToast: () => {} };
+  const { invitations = [], roles = [], setRoles, setInvitations, addInvitation, updateInvitation, resendInvitation, deleteInvitation } = useAdmin() || {};
+  const { currentRole, role: authRole } = useRole() || {};
+  const { addToast } = useApp() || { addToast: () => {} };
+  const navigate = useNavigate();
+  const location = useLocation();
+  const canManageAdminResources = isAdminRole(currentRole || authRole);
 
   const [departmentsList, setDepartmentsList] = useState([]);
+
+  const availableRoles = React.useMemo(() => {
+    return (roles || [])
+      .filter((r) => r.code !== "master_admin" && r.name !== "Master Admin")
+      .map((r) => ({ ...r, name: normalizeRoleDisplayName(r.code, r.name) }));
+  }, [roles]);
 
   useEffect(() => {
     adminService
@@ -40,6 +55,15 @@ export function UserInvitationsPage() {
       })
       .catch((err) => console.warn("Invitations load:", err.message));
 
+    adminService
+      .getRoles()
+      .then((data) => {
+        if (Array.isArray(data) && typeof setRoles === "function") {
+          setRoles(data.filter((r) => r.code !== "master_admin" && r.name !== "Master Admin"));
+        }
+      })
+      .catch(() => {});
+
     masterDataService
       .getDepartments()
       .then((res) => {
@@ -47,6 +71,23 @@ export function UserInvitationsPage() {
         if (Array.isArray(d)) setDepartmentsList(d);
       })
       .catch((err) => console.warn("Depts load:", err.message));
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result) {
+        if (resume.targetField === "role") restored.role = resume.result.name || resume.result.label || "";
+        if (resume.targetField === "department") restored.department = resume.result.name || resume.result.label || "";
+      }
+      if (resume.modalKey === "edit_invite") {
+        setEditingInvite(restored._editingInvite || { id: resume.editingId });
+        const { _editingInvite, ...clean } = restored;
+        setEditForm((prev) => ({ ...prev, ...clean }));
+      } else {
+        setNewInvite((prev) => ({ ...prev, ...restored }));
+        setIsModalOpen(true);
+      }
+    }
   }, [setInvitations]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -57,13 +98,13 @@ export function UserInvitationsPage() {
 
   const [newInvite, setNewInvite] = useState({
     email: "",
-    role: "Quality Analyst",
+    role: "Quality / QA",
     department: ""
   });
 
   const [editForm, setEditForm] = useState({
     email: "",
-    role: "Quality Analyst",
+    role: "Quality / QA",
     department: "",
     status: "Pending"
   });
@@ -176,7 +217,7 @@ export function UserInvitationsPage() {
       }
       addToast(`Invitation sent to ${newInvite.email} and saved in database!`, "success");
       setIsModalOpen(false);
-      setNewInvite({ email: "", role: "Quality Analyst", department: "" });
+      setNewInvite({ email: "", role: "Quality / QA", department: "" });
     } catch (err) {
       addToast("Failed to send invitation: " + err.message, "error");
     } finally {
@@ -246,8 +287,8 @@ export function UserInvitationsPage() {
             <thead>
               <tr>
                 <th>Invite ID</th>
-                <th>Recipient Email</th>
-                <th>Assigned Role</th>
+                <th>Email Address</th>
+                <th>Role</th>
                 <th>Department</th>
                 <th>Date Dispatched</th>
                 <th>Status</th>
@@ -369,11 +410,11 @@ export function UserInvitationsPage() {
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
-                <label className="form-label">Recipient Corporate Email *</label>
+                <label className="form-label">Email Address *</label>
                 <input
                   type="email"
                   required
-                  placeholder="e.g. employee@flowstate.io"
+                  placeholder="e.g. employee@maintenx.com"
                   value={newInvite.email}
                   onChange={(e) => setNewInvite({ ...newInvite, email: e.target.value })}
                   className="form-input"
@@ -382,22 +423,57 @@ export function UserInvitationsPage() {
               </div>
 
               <div>
-                <label className="form-label">Pre-Assigned Role</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Role *</label>
+                  <QuickCreateButton
+                    label="+ Add Role"
+                    allowed={canManageAdminResources}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "add_invite",
+                        targetField: "role",
+                        draft: newInvite,
+                        targetRoute: "/roles",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   className="form-select"
                   value={newInvite.role}
                   onChange={(e) => setNewInvite({ ...newInvite, role: e.target.value })}
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="Operator / Line Tech">Operator / Line Tech</option>
-                  <option value="Maintenance Lead">Maintenance Lead</option>
-                  <option value="Quality Analyst">Quality Analyst</option>
-                  <option value="Plant Manager">Plant Manager</option>
+                  {availableRoles.length > 0 ? (
+                    availableRoles.map((r) => (
+                      <option key={r.id || r.name} value={r.name}>{r.name}</option>
+                    ))
+                  ) : (
+                    CANONICAL_ROLE_NAMES.map((roleName) => (
+                      <option key={roleName} value={roleName}>{roleName}</option>
+                    ))
+                  )}
                 </select>
               </div>
 
               <div>
-                <label className="form-label">Department</label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>Department</label>
+                  <QuickCreateButton
+                    label="+ Add Department"
+                    allowed={canManageAdminResources}
+                    onClick={() =>
+                      startQuickCreate(navigate, {
+                        returnTo: location.pathname,
+                        modalKey: "add_invite",
+                        targetField: "department",
+                        draft: newInvite,
+                        targetRoute: "/organization/departments",
+                      })
+                    }
+                  />
+                </div>
                 <select
                   className="form-select"
                   value={newInvite.department}
@@ -542,11 +618,27 @@ export function UserInvitationsPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "6px" }}>
-                    Assigned Role
-                  </label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>
+                      Role
+                    </label>
+                    <QuickCreateButton
+                      label="+ Add Role"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_invite",
+                          editingId: editingInvite?.id,
+                          targetField: "role",
+                          draft: { ...editForm, _editingInvite: editingInvite },
+                          targetRoute: "/roles",
+                        })
+                      }
+                    />
+                  </div>
                   <select
-                    value={editForm.role}
+                    value={normalizeRoleDisplayName(editForm.role, editForm.role)}
                     onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
                     style={{
                       width: "100%",
@@ -558,21 +650,38 @@ export function UserInvitationsPage() {
                       fontSize: "13px"
                     }}
                   >
-                    <option value="System Administrator">System Administrator</option>
-                    <option value="Plant Manager">Plant Manager</option>
-                    <option value="Maintenance Lead">Maintenance Lead</option>
-                    <option value="Quality Analyst">Quality Analyst</option>
-                    <option value="QA Manager">QA Manager</option>
-                    <option value="Production Supervisor">Production Supervisor</option>
-                    <option value="Operator / Line Tech">Operator / Line Tech</option>
-                    <option value="Warehouse Specialist">Warehouse Specialist</option>
+                    {availableRoles.length > 0 ? (
+                      availableRoles.map((r) => (
+                        <option key={r.id || r.name} value={r.name}>{r.name}</option>
+                      ))
+                    ) : (
+                      CANONICAL_ROLE_NAMES.map((roleName) => (
+                        <option key={roleName} value={roleName}>{roleName}</option>
+                      ))
+                    )}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "6px" }}>
-                    Department
-                  </label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--text-secondary)", margin: 0 }}>
+                      Department
+                    </label>
+                    <QuickCreateButton
+                      label="+ Add Department"
+                      allowed={canManageAdminResources}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_invite",
+                          editingId: editingInvite?.id,
+                          targetField: "department",
+                          draft: { ...editForm, _editingInvite: editingInvite },
+                          targetRoute: "/organization/departments",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editForm.department}
                     onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}

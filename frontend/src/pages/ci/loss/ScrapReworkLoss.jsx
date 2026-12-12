@@ -1,26 +1,22 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Trash2,
   Download,
-  RotateCcw,
-  AlertTriangle,
-  ArrowRight,
-  ShieldCheck,
-  SearchCode,
-  Layers,
-  Package,
-  FlaskConical,
   Plus,
-  X
+  DollarSign,
+  PackageX,
+  ClipboardList,
+  Search,
+  X,
+  ExternalLink
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { StatCard } from "../../../components/common/StatCard";
 import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
-import { useApp } from "../../../context/AppContext";
 import { useCI } from "../../../context/CIContext";
-import { ciService } from "../../../services/ciService";
+import { useApp } from "../../../context/AppContext";
 
 export function ScrapReworkLoss() {
   const navigate = useNavigate();
@@ -30,536 +26,590 @@ export function ScrapReworkLoss() {
     createLoss,
     deleteLoss,
     refreshLosses,
-    initiateRCA
+    availableAssets = [],
+    availableLines = [],
+    investigations = [],
+    currentUser
   } = useCI();
-
-  const [selectedStage, setSelectedStage] = useState("ALL"); // ALL | PACKAGING | PROCESSING
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    eventName: "",
-    category: "Scrap Loss",
-    stage: "PACKAGING",
-    assetId: "PACK-FILL-01",
-    lineId: "",
-    hoursLost: "0",
-    unitsLost: "",
-    financialImpactUSD: ""
-  });
 
   useEffect(() => {
     refreshLosses?.();
   }, [refreshLosses]);
 
-  const scrapLossRecords = useMemo(() => {
-    return lossRecords.filter((l) => {
-      const cat = (l.category || "").toLowerCase();
-      const matchCat =
-        cat.includes("scrap") ||
-        cat.includes("rework") ||
-        cat.includes("defect") ||
-        cat.includes("reject");
-      const matchStage = selectedStage === "ALL" || (l.stage || "PACKAGING") === selectedStage;
-      return matchCat && matchStage;
+  const [selectedStage, setSelectedStage] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const reporterName = typeof currentUser === "string" ? currentUser : currentUser?.name || currentUser?.email || "";
+  const todayStr = new Date().toISOString().substring(0, 10);
+
+  const [formData, setFormData] = useState({
+    stage: "PACKAGING",
+    assetId: "",
+    lineId: "",
+    recordType: "Scrap",
+    materialName: "",
+    unitsLost: "",
+    reworkQuantity: "",
+    eventName: "",
+    financialImpactUSD: "",
+    linkedRcaId: "",
+    date: todayStr
+  });
+
+  const assetMap = useMemo(() => {
+    const map = {};
+    availableAssets.forEach((a) => {
+      map[a.id] = a;
+      if (a.assetCode) map[a.assetCode] = a;
     });
-  }, [lossRecords, selectedStage]);
+    return map;
+  }, [availableAssets]);
 
-  const totalScrapCost = useMemo(() => {
-    return scrapLossRecords.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
-  }, [scrapLossRecords]);
+  const lineMap = useMemo(() => {
+    const map = {};
+    availableLines.forEach((l) => {
+      map[l.id] = l;
+      if (l.code) map[l.code] = l;
+    });
+    return map;
+  }, [availableLines]);
 
-  const totalUnitsLost = useMemo(() => {
-    return scrapLossRecords.reduce((acc, l) => acc + (Number(l.unitsLost) || 0), 0);
-  }, [scrapLossRecords]);
+  const investigationMap = useMemo(() => {
+    const map = {};
+    investigations.forEach((inv) => {
+      map[inv.id] = inv;
+    });
+    return map;
+  }, [investigations]);
 
-  const scrapEvents = useMemo(() => {
-    if (scrapLossRecords.length === 0) return [];
-    return scrapLossRecords.map((ev) => ({
-      id: ev.id,
-      batch: ev.assetId || "NCR Log",
-      stage: ev.stage || (ev.eventName?.toLowerCase().includes("mix") || ev.eventName?.toLowerCase().includes("past") ? "PROCESSING" : "PACKAGING"),
-      reason: ev.eventName || ev.category,
-      cost: `$${(Number(ev.financialImpactUSD) || 0).toLocaleString()}`,
-      units: Number(ev.unitsLost) || 0,
-      disposition: ev.linkedRcaId ? "Quarantined for RCA Investigation" : "Disposition Pending",
-      rcaRef: ev.linkedRcaId || "Pending",
-      status: ev.category?.toLowerCase().includes("rework") ? "Rework" : "Scrap",
-      linkedRcaId: ev.linkedRcaId
+  const scrapLosses = useMemo(() => {
+    return lossRecords.filter(
+      (l) => l.category?.toLowerCase().includes("scrap") || l.category?.toLowerCase().includes("rework")
+    );
+  }, [lossRecords]);
+
+  const stageLosses = useMemo(() => {
+    if (selectedStage === "ALL") return scrapLosses;
+    return scrapLosses.filter((l) => (l.stage || "PACKAGING") === selectedStage);
+  }, [scrapLosses, selectedStage]);
+
+  const filteredLosses = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return stageLosses.filter((l) => {
+      const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "";
+      const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "";
+      const matchesSearch =
+        !q ||
+        (l.id || "").toLowerCase().includes(q) ||
+        (l.eventName || "").toLowerCase().includes(q) ||
+        (l.materialName || "").toLowerCase().includes(q) ||
+        assetLabel.toLowerCase().includes(q) ||
+        lineLabel.toLowerCase().includes(q);
+      const matchesFrom = !dateFrom || (l.date && l.date >= dateFrom);
+      const matchesTo = !dateTo || (l.date && l.date <= dateTo);
+      return matchesSearch && matchesFrom && matchesTo;
+    });
+  }, [stageLosses, searchQuery, dateFrom, dateTo, assetMap, lineMap]);
+
+  const totalRejectedUnits = useMemo(() => {
+    return stageLosses.reduce((acc, l) => acc + (Number(l.unitsLost) || 0), 0);
+  }, [stageLosses]);
+
+  const totalFinancialLoss = useMemo(() => {
+    return stageLosses.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
+  }, [stageLosses]);
+
+  const handleAssetChange = (assetId) => {
+    const selected = availableAssets.find((a) => a.id === assetId);
+    setFormData((prev) => ({
+      ...prev,
+      assetId,
+      lineId: selected?.lineId || prev.lineId
     }));
-  }, [scrapLossRecords]);
+  };
 
   const handleExportCSV = () => {
-    const headers = "Loss ID,Asset / Batch ID,Stage,Failure Reason,Units Lost,Financial Loss,Disposition,RCA Reference,Category\n";
-    const rows = scrapEvents
-      .map((s) => `"${s.id}","${s.batch}","${s.stage}","${s.reason}",${s.units},"${s.cost}","${s.disposition}","${s.rcaRef}","${s.status}"`)
+    if (filteredLosses.length === 0) {
+      addToast("No scrap or reprocessing records to export.", "info");
+      return;
+    }
+    const headers = "Loss ID,Record Type,Material / Product,Production Stage,Machine / Production Line,Rejected Qty,Reprocessing Qty,Reason,Scrap Cost ($),Related Investigation,Reported By,Date\n";
+    const rows = filteredLosses
+      .map((l) => {
+        const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "-";
+        const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "-";
+        return `"${l.id}","${l.recordType || "Scrap"}","${(l.materialName || "-").replace(/"/g, '""')}","${l.stage || "PACKAGING"}","${assetLabel} / ${lineLabel}",${l.unitsLost},${l.reworkQuantity || 0},"${(l.eventName || "").replace(/"/g, '""')}",${l.financialImpactUSD},"${l.linkedRcaId || "-"}","${l.reportedBy || "-"}","${l.date}"`;
+      })
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Scrap_Rework_Loss_${selectedStage}_${new Date().toISOString().substring(0, 10)}.csv`;
+    a.download = `Scrap_Reprocessing_${todayStr}.csv`;
     a.click();
-    addToast("Scrap & Rework logs exported to CSV.", "info");
+    addToast("Scrap & reprocessing records exported to CSV.", "info");
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.eventName.trim()) {
-      addToast("Please provide a reason / event description.", "warning");
-      return;
-    }
+    const errors = {};
+    if (!formData.lineId && !formData.assetId) errors.lineId = "Please select a Machine or Production Line.";
+    if (!formData.materialName.trim()) errors.materialName = "Please enter Material / Product.";
+    if (!formData.eventName.trim()) errors.eventName = "Please enter a reason.";
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const selectedAsset = availableAssets.find((a) => a.id === formData.assetId);
+    const selectedLine = availableLines.find((l) => l.id === formData.lineId);
+
     setIsSubmitting(true);
     try {
       await createLoss({
-        eventName: formData.eventName.trim(),
-        category: formData.category,
+        category: "Scrap / Rework Loss",
         stage: formData.stage,
-        assetId: formData.assetId || "PACK-FILL-01",
+        assetId: formData.assetId || "",
+        assetName: selectedAsset?.name || formData.assetId || null,
         lineId: formData.lineId || "",
-        hoursLost: 0,
+        lineName: selectedLine?.name || formData.lineId || null,
+        recordType: formData.recordType,
+        materialName: formData.materialName.trim(),
         unitsLost: Number(formData.unitsLost) || 0,
-        financialImpactUSD: Number(formData.financialImpactUSD) || 0
+        reworkQuantity: Number(formData.reworkQuantity) || 0,
+        eventName: formData.eventName.trim(),
+        financialImpactUSD: Number(formData.financialImpactUSD) || 0,
+        linkedRcaId: formData.linkedRcaId || null,
+        reportedBy: reporterName || null,
+        date: formData.date || todayStr
       });
       setIsCreateModalOpen(false);
+      setFormErrors({});
       setFormData({
-        eventName: "",
-        category: "Scrap Loss",
         stage: "PACKAGING",
-        assetId: "PACK-FILL-01",
+        assetId: "",
         lineId: "",
-        hoursLost: "0",
+        recordType: "Scrap",
+        materialName: "",
         unitsLost: "",
-        financialImpactUSD: ""
+        reworkQuantity: "",
+        eventName: "",
+        financialImpactUSD: "",
+        linkedRcaId: "",
+        date: todayStr
       });
     } catch (err) {
-      console.error("Create scrap loss error:", err);
+      console.error("Create scrap/rework error:", err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (id, name) => {
-    if (window.confirm(`Delete scrap/rework record "${name || id}"?`)) {
+    if (window.confirm(`Delete record "${name || id}"?`)) {
       await deleteLoss(id);
     }
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1200px", margin: "0 auto", minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-            Scrap & Rework
+            Scrap & Reprocessing
           </h1>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "4px" }}>
+            Track rejected material, reprocessing quantities, and scrap costs across production stages.
+          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          {/* Stage Filter Buttons */}
-          <div style={{ display: "flex", backgroundColor: "var(--bg-card-subtle)", padding: "2px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-            <button
-              onClick={() => setSelectedStage("ALL")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "ALL" ? "var(--bg-surface)" : "transparent",
-                color: selectedStage === "ALL" ? "var(--text-primary)" : "var(--text-muted)",
-                boxShadow: selectedStage === "ALL" ? "0 1px 3px rgba(0,0,0,0.08)" : "none"
-              }}
-            >
-              All Stages
-            </button>
-            <button
-              onClick={() => setSelectedStage("PACKAGING")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "PACKAGING" ? "#0284C7" : "transparent",
-                color: selectedStage === "PACKAGING" ? "#FFFFFF" : "var(--text-muted)",
-                boxShadow: selectedStage === "PACKAGING" ? "0 1px 3px rgba(0,0,0,0.15)" : "none"
-              }}
-            >
-              Packaging Scrap & Rejects
-            </button>
-            <button
-              onClick={() => setSelectedStage("PROCESSING")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "PROCESSING" ? "#D97706" : "transparent",
-                color: selectedStage === "PROCESSING" ? "#FFFFFF" : "var(--text-muted)",
-                boxShadow: selectedStage === "PROCESSING" ? "0 1px 3px rgba(0,0,0,0.15)" : "none"
-              }}
-            >
-              Processing Rework
-            </button>
-          </div>
-
           <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => setIsCreateModalOpen(true)}
+            variant={selectedStage === "ALL" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("ALL")}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            Log Scrap / Rework
+            All Stages
+          </Button>
+          <Button
+            variant={selectedStage === "PACKAGING" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("PACKAGING")}
+            style={{ fontSize: "12px", padding: "7px 12px" }}
+          >
+            Packaging Scrap & Rejects
+          </Button>
+          <Button
+            variant={selectedStage === "PROCESSING" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("PROCESSING")}
+            style={{ fontSize: "12px", padding: "7px 12px" }}
+          >
+            Processing Rework
           </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export CSV
           </Button>
-          <Button variant="secondary" onClick={() => navigate("/ci/loss/yield")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Yield Loss
-          </Button>
-          <Button variant="secondary" icon={ArrowRight} onClick={() => navigate("/ci/projects/list")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            CI Kaizen Projects
+          <Button variant="primary" icon={Plus} onClick={() => { setFormErrors({}); setIsCreateModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            Report Scrap or Reprocessing
           </Button>
         </div>
       </div>
 
-      {/* KPI Tickers */}
+      {/* KPI Cards */}
       <div
         className="kpi-grid-responsive"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: "12px",
           width: "100%",
           minWidth: 0
         }}
       >
         <StatCard
-          title="Money Lost"
-          value={`$${totalScrapCost.toLocaleString()}`}
-          unit="Scrap Cost"
-          trend={{ value: totalScrapCost > 0 ? "Write-off cost" : "No scrap cost", isPositive: totalScrapCost === 0, text: "" }}
-          icon={Trash2}
-          colorVariant={totalScrapCost > 0 ? "rose" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          title="Scrap Cost"
+          value={`$${totalFinancialLoss.toLocaleString()}`}
+          unit="Financial impact from scrap & rework"
+          icon={DollarSign}
+          colorVariant="rose"
         />
         <StatCard
-          title="Units Scrapped"
-          value={totalUnitsLost.toLocaleString()}
-          unit={selectedStage === "PROCESSING" ? "Liters / kg" : "Rejected Units"}
-          trend={{ value: totalUnitsLost > 0 ? "Volume rejected" : "No unit loss", isPositive: totalUnitsLost === 0, text: "" }}
-          icon={RotateCcw}
-          colorVariant={totalUnitsLost > 0 ? "amber" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          title="Rejected Units"
+          value={totalRejectedUnits.toLocaleString()}
+          unit="Total rejected / scrapped units"
+          icon={PackageX}
+          colorVariant="amber"
         />
         <StatCard
-          title="Total Incidents"
-          value={scrapEvents.length.toString()}
-          unit="Cases Logged"
-          trend={{ value: scrapEvents.length > 0 ? "Active cases" : "No incidents", isPositive: scrapEvents.length === 0, text: "" }}
-          icon={AlertTriangle}
-          colorVariant={scrapEvents.length > 0 ? "rose" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          title="Total Scrap Cases"
+          value={stageLosses.length.toString()}
+          unit="Logged cases in database"
+          icon={ClipboardList}
+          colorVariant="cyan"
         />
       </div>
 
-      {/* Packaging Rejects Callout */}
-      {selectedStage !== "PROCESSING" && (
-        <div
-          style={{
-            padding: "14px 18px",
-            borderRadius: "12px",
-            backgroundColor: "#F0F9FF",
-            border: "1px solid #BAE6FD",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: "12px"
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <Package size={20} style={{ color: "#0284C7" }} />
-            <div>
-              <div style={{ fontSize: "13px", fontWeight: 800, color: "#0369A1" }}>
-                Packaging Line Scrap & Defect Monitoring Active
-              </div>
-              <div style={{ fontSize: "12px", color: "#0284C7" }}>
-                Tracks preform neck ovality, capper stripped thread scrap, vision reject bottles, and outer case packer corrugate jams.
-              </div>
-            </div>
-          </div>
-          <Badge variant="cyan">LINE SCRAP COUNTERS LIVE</Badge>
-        </div>
-      )}
-
-      {/* Scrap & Rework Events Card */}
+      {/* Table Card */}
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={16} style={{ color: "var(--text-secondary)" }} />
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-              {selectedStage === "PACKAGING" ? "Packaging Line Scrap & Rejects" : selectedStage === "PROCESSING" ? "Processing Off-Spec Rework Records" : "Logged Scrap & Rework Disposition Records"}
-            </h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+          <h2 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+            Scrap & Reprocessing Records
+          </h2>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", minWidth: "220px" }}>
+              <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+              <input
+                type="text"
+                placeholder="Search by ID, material, machine, or reason..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="form-input"
+                style={{ paddingLeft: "32px", fontSize: "12px", width: "100%" }}
+              />
+            </div>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              title="From Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              title="To Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
           </div>
-          <Badge variant="cyan">{scrapEvents.length} DISPOSITION EVENTS LOGGED</Badge>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {scrapEvents.length === 0 ? (
-            <div style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-              No scrap or rework disposition records logged for {selectedStage}.
-            </div>
-          ) : (
-            scrapEvents.map((ev) => {
-              const isScrap = ev.status === "Scrap";
-
-              return (
-                <div
-                  key={ev.id}
-                  style={{
-                    padding: "12px 14px",
-                    borderRadius: "10px",
-                    backgroundColor: "var(--bg-card-subtle)",
-                    border: isScrap ? "1px solid rgba(220, 38, 38, 0.3)" : "1px solid rgba(217, 119, 6, 0.3)",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    flexWrap: "wrap",
-                    gap: "10px"
-                  }}
-                >
-                  <div style={{ minWidth: "220px", flex: 1 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                        {ev.batch}
-                      </span>
-                      <Badge variant={ev.stage === "PROCESSING" ? "amber" : "cyan"}>
-                        {ev.stage}
-                      </Badge>
-                      <Badge variant={isScrap ? "rose" : "amber"}>{ev.status}</Badge>
-                      <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                        {ev.disposition}
-                      </span>
-                    </div>
-
-                    <p style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "4px", fontWeight: 600 }}>
-                      {ev.reason}
-                    </p>
-
-                    <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                      <span>ID: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{ev.id}</strong></span>
-                      <span>Units Lost: <strong style={{ color: "var(--text-primary)" }}>{ev.units.toLocaleString()}</strong></span>
-                      <span>Financial Loss: <strong style={{ color: "#DC2626" }}>{ev.cost}</strong></span>
-                      <span>RCA Reference: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{ev.rcaRef}</strong></span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <button
-                      onClick={() => {
-                        if (ev.linkedRcaId) {
-                          navigate("/ci/rca/investigations");
-                        } else {
-                          initiateRCA(ev.batch, null, `Scrap/Rework Investigation — ${ev.reason}`);
-                          navigate("/ci/rca/investigations");
-                        }
-                      }}
-                      style={{
-                        padding: "5px 10px",
-                        borderRadius: "6px",
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        background: "linear-gradient(180deg, #E2B670 0%, #C89547 100%)",
-                        color: "#261603",
-                        border: "1px solid #E8C182",
-                        boxShadow: "0 2px 6px rgba(178, 126, 51, 0.25)",
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px"
-                      }}
-                    >
-                      <SearchCode size={12} />
-                      <span>View 8D Dossier</span>
-                    </button>
-
-                    <button
-                      onClick={() => handleDelete(ev.id, ev.reason)}
-                      title="Delete record"
-                      style={{
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "6px",
-                        backgroundColor: "transparent",
-                        color: "#DC2626",
-                        border: "1px solid rgba(220, 38, 38, 0.2)",
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center"
-                      }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
+        <div style={{ overflowX: "auto", width: "100%" }}>
+          <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Loss ID</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Material / Reason</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Type & Stage</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Machine / Production Line</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Rejected / Reprocess Qty</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Scrap Cost</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Related Investigation</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Date</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLosses.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No scrap or reprocessing records found. Click <strong>Report Scrap or Reprocessing</strong> to add a record.
+                  </td>
+                </tr>
+              ) : (
+                filteredLosses.map((l) => {
+                  const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "—";
+                  const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "—";
+                  const linkedInv = l.linkedRcaId ? investigationMap[l.linkedRcaId] : null;
+                  return (
+                    <tr key={l.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>
+                        {l.id}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}>{l.materialName || l.eventName}</div>
+                        {l.materialName && <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{l.eventName}</div>}
+                        {l.reportedBy && <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Reported by: {l.reportedBy}</div>}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <Badge variant={l.recordType === "Reprocessing" ? "amber" : "rose"}>{l.recordType || "Scrap"}</Badge>
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "3px" }}>{l.stage || "PACKAGING"}</div>
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>{assetLabel}</div>
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{lineLabel}</div>
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px" }}>
+                        <div>Rejected: <strong>{Number(l.unitsLost || 0).toLocaleString()}</strong></div>
+                        {Number(l.reworkQuantity) > 0 && (
+                          <div style={{ color: "#D97706" }}>Reprocess: <strong>{Number(l.reworkQuantity).toLocaleString()}</strong></div>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626", fontSize: "13px" }}>
+                        ${Number(l.financialImpactUSD || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        {l.linkedRcaId ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/ci/rca/investigations/${l.linkedRcaId}`)}
+                            style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", color: "#8C5B23", textAlign: "left" }}
+                          >
+                            <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              {l.linkedRcaId} <ExternalLink size={11} />
+                            </div>
+                            {linkedInv && (
+                              <div style={{ fontSize: "11px", color: "var(--text-muted)", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {linkedInv.title}
+                              </div>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {l.date}
+                      </td>
+                      <td style={{ padding: "12px 14px", textAlign: "right" }}>
+                        <button
+                          onClick={() => handleDelete(l.id, l.eventName)}
+                          title="Delete Record"
+                          style={{ width: "30px", height: "30px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", color: "#EF4444", border: "1px solid var(--border-subtle)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
 
-      {/* ========================================================================= */}
-      {/* LOG SCRAP / REWORK EVENT MODAL */}
-      {/* ========================================================================= */}
+      {/* Report Scrap or Reprocessing Modal */}
       {isCreateModalOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "16px"
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#FFFFFF",
-              borderRadius: "14px",
-              padding: "24px",
-              width: "100%",
-              maxWidth: "520px",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
-              border: "1px solid var(--border-subtle)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        <div className="modal-backdrop" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: "560px", margin: "16px", width: "100%" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Trash2 size={20} color="#DC2626" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log Scrap / Rework Disposition Event
-                </h3>
+                <Trash2 size={18} color="#C89547" />
+                <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                  Report Scrap or Reprocessing
+                </h2>
               </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
-              >
+              <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Failure Reason / Defect Event *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Preform Neck Ovality Blow-Molder Rejects"
-                  value={formData.eventName}
-                  onChange={(e) => setFormData({ ...formData, eventName: e.target.value })}
-                  style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <form onSubmit={handleCreateSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", maxHeight: "82vh", overflowY: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Plant Stage
-                  </label>
+                  <label className="form-label">Record Type *</label>
+                  <select
+                    value={formData.recordType}
+                    onChange={(e) => setFormData({ ...formData, recordType: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="Scrap">Scrap (Rejected)</option>
+                    <option value="Reprocessing">Reprocessing (Rework)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">Production Stage *</label>
                   <select
                     value={formData.stage}
                     onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="PACKAGING">Packaging Lines</option>
-                    <option value="PROCESSING">Processing Hall</option>
+                    <option value="PACKAGING">Packaging</option>
+                    <option value="PROCESSING">Processing</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Machine / Equipment</label>
+                  <select
+                    value={formData.assetId}
+                    onChange={(e) => handleAssetChange(e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="">-- Select Machine --</option>
+                    {availableAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name || a.assetCode || a.id}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Disposition Category
-                  </label>
+                  <label className="form-label">Production Line *</label>
                   <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    value={formData.lineId}
+                    onChange={(e) => {
+                      setFormData({ ...formData, lineId: e.target.value });
+                      if (formErrors.lineId) setFormErrors((p) => ({ ...p, lineId: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Scrap Loss">Scrap Loss (Disposed)</option>
-                    <option value="Rework Loss">Rework Loss (Re-processed)</option>
+                    <option value="">-- Select Production Line --</option>
+                    {availableLines.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name || l.code || l.id}
+                      </option>
+                    ))}
                   </select>
+                  {formErrors.lineId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.lineId}</div>}
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Asset / Batch ID
-                </label>
+                <label className="form-label">Material / Product *</label>
+                <input
+                  type="text"
+                  placeholder="e.g., Vacuum Pouches, Smoked Sausage Batch, Outer Cartons"
+                  value={formData.materialName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, materialName: e.target.value });
+                    if (formErrors.materialName) setFormErrors((p) => ({ ...p, materialName: "" }));
+                  }}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.materialName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.materialName}</div>}
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Rejected Quantity</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={formData.unitsLost}
+                    onChange={(e) => setFormData({ ...formData, unitsLost: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Reprocessing Qty</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={formData.reworkQuantity}
+                    onChange={(e) => setFormData({ ...formData, reworkQuantity: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Financial Loss ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={formData.financialImpactUSD}
+                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label">Reason *</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe why the material was scrapped or sent for reprocessing..."
+                  value={formData.eventName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, eventName: e.target.value });
+                    if (formErrors.eventName) setFormErrors((p) => ({ ...p, eventName: "" }));
+                  }}
+                  className="form-textarea"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.eventName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.eventName}</div>}
+              </div>
+
+              <div>
+                <label className="form-label">Related Investigation (Optional)</label>
                 <select
-                  value={formData.assetId}
-                  onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                  value={formData.linkedRcaId}
+                  onChange={(e) => setFormData({ ...formData, linkedRcaId: e.target.value })}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="PACK-FILL-01">PACK-FILL-01 (Rotary Aseptic Filler)</option>
-                  <option value="PACK-CAPP-01">PACK-CAPP-01 (High-Speed Capper)</option>
-                  <option value="PACK-CASE-01">PACK-CASE-01 (Case Packer L1)</option>
-                  <option value="PROC-MIX-01">PROC-MIX-01 (High-Shear Mixer)</option>
-                  <option value="PROC-PAST-01">PROC-PAST-01 (HTST Pasteurizer)</option>
+                  <option value="">-- None (Optional) --</option>
+                  {investigations.map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.id} — {inv.title}
+                      {inv.assetName || inv.lineName ? ` (${inv.assetName || inv.lineName})` : ""}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Units Scrapped / Reworked *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="850"
-                    value={formData.unitsLost}
-                    onChange={(e) => setFormData({ ...formData, unitsLost: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Financial Loss ($) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="1020"
-                    value={formData.financialImpactUSD}
-                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
+              <div style={{ padding: "10px 12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "11px", color: "var(--text-muted)" }}>
+                Reported By: <strong>{reporterName || "Current User"}</strong>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsCreateModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Save Scrap Event to DB"}
+                  {isSubmitting ? "Saving..." : "Report Scrap or Reprocessing"}
                 </Button>
               </div>
             </form>
@@ -569,4 +619,3 @@ export function ScrapReworkLoss() {
     </div>
   );
 }
-

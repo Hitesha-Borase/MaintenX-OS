@@ -814,70 +814,61 @@ export function MasterDataProvider({ children }) {
   // ============================================================================
   // 0. PLANT FACILITIES MUTATIONS
   // ============================================================================
-  const addPlant = (plantData) => {
-    const newId = plantData.id || plantData.plantId || `PLT-0${plants.length + 1}`;
-    const newRecord = {
-      id: newId,
-      plantId: newId,
-      companyId: plantData.companyId || companies[0]?.id || "CMP-01",
-      code: (plantData.code || `PLT-${plants.length + 1}`).toUpperCase(),
-      name: plantData.name,
-      location: plantData.location || `${plantData.city || ""}${plantData.state ? `, ${plantData.state}` : ""}${plantData.country ? `, ${plantData.country}` : ""}`.replace(/^,\s*/, ""),
+  const addPlant = async (plantData) => {
+    const res = await masterDataService.createPlant({
+      code: (plantData.code || "").trim().toUpperCase(),
+      name: (plantData.name || "").trim(),
+      location: plantData.location || [plantData.city, plantData.state, plantData.country].filter(Boolean).join(", "),
       city: plantData.city || "",
       state: plantData.state || "",
       country: plantData.country || "India",
-      capacity: plantData.dailyCapacity || plantData.capacity || "350,000 Units/Day",
       dailyCapacity: plantData.dailyCapacity || plantData.capacity || "350,000 Units/Day",
       operatingShifts: Number(plantData.operatingShifts) || 3,
-      linesCount: Number(plantData.linesCount) || 0,
       status: plantData.status || "Active",
       timezone: plantData.timezone || "Asia/Kolkata (IST)",
-      effectiveFrom: new Date().toISOString().substring(0, 10),
-      effectiveTo: "2030-12-31"
-    };
-    setPlants((prev) => [newRecord, ...(prev || []).filter((p) => p.id !== newRecord.id && p.code !== newRecord.code)]);
-    if (!plantData.id && !plantData.plantId) {
-      masterDataService.createPlant(newRecord).catch((err) => console.warn("API createPlant:", err.message));
+    });
+    const created = res?.data !== undefined ? res.data : res;
+    if (created?.id) {
+      setPlants((prev) => [created, ...(prev || []).filter((p) => p.id !== created.id && p.code !== created.code)]);
+      logAudit({ entityId: created.code || created.id, entityType: "Plant", action: "Provisioned", newValue: `${created.name} (${created.code})` });
     }
-    logAudit({ entityId: newRecord.code, entityType: "Plant Facility", action: "Provisioned", newValue: `${newRecord.name} (${newRecord.code})` });
-    return newRecord;
+    return created;
   };
 
   const updatePlant = (plantId, updated) => {
     setPlants((prev) =>
-      prev.map((p) => (p.id === plantId || p.plantId === plantId || p.code === plantId ? { ...p, ...updated } : p))
+      prev.map((p) => (p.id === plantId || p.code === plantId ? { ...p, ...updated } : p))
     );
     masterDataService.updatePlant(plantId, updated).catch((err) => console.warn("API updatePlant:", err.message));
-    logAudit({ entityId: plantId, entityType: "Plant Facility", action: "Updated", notes: "Plant configuration modified" });
+    logAudit({ entityId: plantId, entityType: "Plant", action: "Updated", notes: "Plant configuration modified" });
   };
 
   const deletePlant = (plantId) => {
-    setPlants((prev) => prev.filter((p) => p.id !== plantId && p.plantId !== plantId));
+    setPlants((prev) => prev.filter((p) => p.id !== plantId));
     masterDataService.deletePlant(plantId).catch((err) => console.warn("API deletePlant:", err.message));
-    logAudit({ entityId: plantId, entityType: "Plant Facility", action: "Deleted" });
+    logAudit({ entityId: plantId, entityType: "Plant", action: "Deleted" });
   };
 
   // ============================================================================
   // 0.1 DEPARTMENTS MUTATIONS
   // ============================================================================
-  const addDepartment = (deptData) => {
-    const newId = `DEP-0${departments.length + 1}`;
-    const newRecord = {
-      id: newId,
-      departmentId: newId,
+  const addDepartment = async (deptData) => {
+    const payload = {
       plantId: deptData.plantId || activePlantId || (plants[0]?.id || ""),
-      code: (deptData.code || `DEP-0${departments.length + 1}`).toUpperCase(),
-      name: deptData.name,
+      code: (deptData.code || "").trim().toUpperCase(),
+      name: (deptData.name || "").trim(),
       deptHead: deptData.deptHead || deptData.managerName || "",
-      managerName: deptData.deptHead || deptData.managerName || "",
       costCenter: deptData.costCenter || "",
       operatingShifts: deptData.operatingShifts || "General Shift",
       status: deptData.status || "Active",
     };
-    setDepartments((prev) => [newRecord, ...prev]);
-    masterDataService.createDepartment(newRecord).catch((err) => console.warn("API createDepartment:", err.message));
-    logAudit({ entityId: newRecord.code, entityType: "Department", action: "Created", newValue: `${newRecord.name} (${newRecord.code})` });
-    return newRecord;
+    const res = await masterDataService.createDepartment(payload);
+    const created = res?.data !== undefined ? res.data : res;
+    if (created?.id) {
+      setDepartments((prev) => [created, ...(prev || []).filter((d) => d.id !== created.id && d.code !== created.code)]);
+      logAudit({ entityId: created.code || created.id, entityType: "Department", action: "Created", newValue: `${created.name} (${created.code})` });
+    }
+    return created;
   };
 
   const updateDepartment = (departmentId, updated) => {

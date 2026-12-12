@@ -162,19 +162,29 @@ export function NetRequirements() {
     e.preventDefault();
     if (!editingRequirement) return;
 
+    const gross = Number(editingRequirement.grossRequirement);
+    const safety = Number(editingRequirement.safetyStock);
+    const available = Number(editingRequirement.availableStock);
+    const allocated = Number(editingRequirement.reservedStock);
+    const inbound = Number(editingRequirement.scheduledReceipts);
+
+    if (
+      [gross, safety, available, allocated, inbound].some(
+        (v) => !Number.isFinite(v) || v < 0
+      )
+    ) {
+      addToast("Quantities cannot be negative or invalid.", "warning");
+      return;
+    }
+
     setIsUpdating(true);
     try {
-      const gross = Number(editingRequirement.grossRequirement) || 0;
-      const safety = Number(editingRequirement.safetyStock) || 0;
-      const available = Number(editingRequirement.availableStock) || 0;
-      const allocated = Number(editingRequirement.reservedStock) || 0;
-      const inbound = Number(editingRequirement.scheduledReceipts) || 0;
-      const effective = available - allocated + inbound;
+      const effective = Math.max(0, available) + inbound;
       const net = Math.max(0, (gross + safety) - effective);
       const shortage = net;
       const risk = shortage > 8000 ? "CRITICAL" : shortage > 0 ? "HIGH" : "LOW";
       const suggested = shortage > 0
-        ? `Raise Expedited Purchase Order for ${shortage.toLocaleString()} ${editingRequirement.uom || "Units"}`
+        ? `Raise Purchase Requisition for ${shortage.toLocaleString()} ${editingRequirement.uom || "Units"}`
         : "Safety Stock Buffer Sufficient";
 
       const payload = {
@@ -237,36 +247,14 @@ export function NetRequirements() {
         setMrpRunResults(data.explodedItems);
       } else if (Array.isArray(data)) {
         setMrpRunResults(data);
+      } else {
+        setMrpRunResults([]);
       }
-      addToast(res?.message || "MRP calculation complete! Requirements exploded across BOM levels.", "success");
+      addToast(res?.message || "MRP calculation complete! Requirements exploded across live DB BOM levels.", "success");
     } catch (err) {
-      console.warn("MRP Engine calculation API fallback:", err.message);
-      // Client fallback simulation
-      setMrpRunResults([
-        {
-          product: "500ml Sparkling Citrus Soda (SKU-5001)",
-          requiredUnits: 100000,
-          plant: mrpPlant,
-          materials: [
-            { component: "500ml PET Bottles", required: 100000, available: 14000, shortage: 86000, plannedPurchase: 90000, plannedProduction: 0, uom: "Units", status: "PO Recommended" },
-            { component: "28mm Tamper HDPE Cap", required: 100000, available: 45000, shortage: 55000, plannedPurchase: 60000, plannedProduction: 0, uom: "Units", status: "PO Recommended" },
-            { component: "Full-Body Shrink Label", required: 102000, available: 120000, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
-            { component: "Organic Orange Concentrate 65°Bx", required: 5000, available: 1200, shortage: 3800, plannedPurchase: 4000, plannedProduction: 0, uom: "Kg", status: "Expedite Purchase" },
-            { component: "Liquid Cane Sugar 67°Bx", required: 8500, available: 18500, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Liters", status: "Covered" }
-          ]
-        },
-        {
-          product: "1L Tonic Water Natural Quinine (SKU-5002)",
-          requiredUnits: 40000,
-          plant: mrpPlant,
-          materials: [
-            { component: "1L Glass Bottle Standard", required: 40000, available: 50000, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Units", status: "Covered" },
-            { component: "Crown Metal Cap", required: 41000, available: 20000, shortage: 21000, plannedPurchase: 25000, plannedProduction: 0, uom: "Units", status: "PO Recommended" },
-            { component: "Natural Quinine Extract", required: 200, available: 350, shortage: 0, plannedPurchase: 0, plannedProduction: 0, uom: "Kg", status: "Covered" }
-          ]
-        }
-      ]);
-      addToast("MRP calculation completed via offline engine.", "success");
+      console.error("MRP Engine calculation API error:", err);
+      setMrpRunResults([]);
+      addToast(err?.response?.data?.message || err?.message || "Failed to execute MRP calculation.", "error");
     } finally {
       setIsCalculatingMRP(false);
     }
@@ -342,6 +330,22 @@ export function NetRequirements() {
           </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export MRP Data
+          </Button>
+          <Button
+            variant="secondary"
+            icon={CheckCircle2}
+            onClick={async () => {
+              try {
+                await planningService.approveMrpPlan();
+                addToast("MRP plans approved and released to Production Scheduling!", "success");
+                loadRequirements();
+              } catch (err) {
+                addToast(err?.response?.data?.message || err?.message || "Failed to approve MRP plans.", "error");
+              }
+            }}
+            style={{ fontSize: "12px", padding: "7px 12px", fontWeight: 700 }}
+          >
+            Approve MRP Plans
           </Button>
           <Button
             variant="primary"
@@ -810,9 +814,11 @@ export function NetRequirements() {
                     style={{ height: "34px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
                   >
                     <option value="ALL">All Master Product SKUs</option>
-                    <option value="SKU-5001">500ml Sparkling Citrus Soda</option>
-                    <option value="SKU-5002">1L Tonic Water Natural Quinine</option>
-                    <option value="SKU-5003">330ml Organic Ginger Beer</option>
+                    {skus.map((s) => (
+                      <option key={s.id || s.skuCode} value={s.skuCode}>
+                        {s.name} ({s.skuCode})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -976,11 +982,48 @@ export function NetRequirements() {
 
               {/* Action Banner */}
               <div style={{ padding: "12px 14px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.12)", border: "1px solid rgba(200, 149, 71, 0.3)" }}>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "#8C5B23" }}>MRP Suggested Action</div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "#8C5B23" }}>MRP Suggested Action & Procurement Lead Time</div>
                 <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
                   {viewingRequirement.suggestedAction || "Safety Stock Buffer Sufficient"}
                 </div>
+                <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                  Supplier: <strong>{viewingRequirement.supplierName || "Unassigned"}</strong> • Lead Time:{" "}
+                  <strong>{viewingRequirement.leadTimeDays != null ? `${viewingRequirement.leadTimeDays} Days` : "Not Configured"}</strong>
+                  {viewingRequirement.requiresPurchaseOrder ? " • PO Required: YES" : ""}
+                </div>
               </div>
+
+              {/* Calculation Traceability Breakdown */}
+              {viewingRequirement.calculationTrace && (
+                <div style={{ padding: "12px 14px", borderRadius: "8px", backgroundColor: "#FAF8F5", border: "1px solid #E8DDCF", fontSize: "12px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div style={{ fontSize: "11px", fontWeight: 800, color: "#8C5B23", textTransform: "uppercase" }}>Calculation Input Trace</div>
+                  {viewingRequirement.calculationTrace.nettingFormula && (
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--text-primary)", backgroundColor: "#FFFFFF", padding: "6px 8px", borderRadius: "6px", border: "1px solid #E8DDCF" }}>
+                      {viewingRequirement.calculationTrace.nettingFormula}
+                    </div>
+                  )}
+                  {Array.isArray(viewingRequirement.calculationTrace.demandSources) && viewingRequirement.calculationTrace.demandSources.length > 0 && (
+                    <div>
+                      <strong>Demand Sources:</strong>{" "}
+                      {viewingRequirement.calculationTrace.demandSources
+                        .map((d) => `${d.type} (${d.reference}): ${d.convertedQuantity} ${d.targetUom}`)
+                        .join(" | ")}
+                    </div>
+                  )}
+                  {Array.isArray(viewingRequirement.calculationTrace.bomBreakdown) && viewingRequirement.calculationTrace.bomBreakdown.length > 0 && (
+                    <div>
+                      <strong>BOM Explosion Inputs:</strong>
+                      <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                        {viewingRequirement.calculationTrace.bomBreakdown.map((b, idx) => (
+                          <li key={idx} style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                            {b.parentSkuCode} [{b.bomNumber}]: {b.formula}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", padding: "14px 20px", borderTop: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>

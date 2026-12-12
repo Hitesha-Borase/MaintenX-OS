@@ -26,11 +26,18 @@ import { useApp } from "../../../context/AppContext";
 import adminService from "../../../services/adminService";
 
 const ROLES_LIST = [
-  { id: "admin", label: "Super Admin / System Administrator" },
+  { id: "admin", label: "System Administrator" },
+  { id: "company_admin", label: "Company Administrator" },
   { id: "plant_manager", label: "Plant Manager" },
-  { id: "qa_manager", label: "Quality Manager" },
-  { id: "maintenance", label: "Maintenance Manager / Lead" },
-  { id: "operator", label: "Line Operator" }
+  { id: "planner", label: "Planner / Scheduler" },
+  { id: "warehouse", label: "Warehouse / Receiver" },
+  { id: "maintenance", label: "Maintenance" },
+  { id: "supervisor", label: "Operations Supervisor" },
+  { id: "line_lead", label: "Line Lead" },
+  { id: "operator", label: "Line Operator" },
+  { id: "quality", label: "Quality / QA" },
+  { id: "ci_engineer", label: "CI / Engineering" },
+  { id: "executive", label: "Executive" },
 ];
 
 const MODULES_LIST = [

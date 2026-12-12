@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Scale,
   Plus,
@@ -21,10 +22,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import {
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function UOMPage() {
   const { uoms = [], setUoms, addUOM, updateUOM, toggleUOMStatus, deleteUOM } = useMasterData();
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchUoms = React.useCallback(async () => {
     try {
@@ -40,6 +50,11 @@ export function UOMPage() {
 
   useEffect(() => {
     fetchUoms();
+    const qc = getQuickCreateTargetContext(location, ["/master-data/uom"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []); // Run on mount only
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -77,14 +92,15 @@ export function UOMPage() {
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const codeVal = (newUOM.uomCode || "").trim().toUpperCase();
     if (!codeVal || !newUOM.name.trim()) {
-      addToast("Please provide UOM code and description.", "warning");
+      addToast("Please provide Unit Code and Description.", "warning");
       return;
     }
 
     if (uoms.some((u) => (u.uomCode || u.code || "").toUpperCase() === codeVal)) {
-      addToast(`UOM Code "${codeVal}" already exists in Master Data!`, "warning");
+      addToast(`Unit Code "${codeVal}" already exists in Master Data!`, "warning");
       return;
     }
 
@@ -95,13 +111,18 @@ export function UOMPage() {
       conversionFactor: Number(newUOM.conversionFactor) || 1.0
     };
 
+    let created = null;
     try {
-      await masterDataService.createUom(payload);
-      addToast(`UOM "${codeVal}" registered in database!`, "success");
+      setIsSubmitting(true);
+      const res = await masterDataService.createUom(payload);
+      created = res?.data !== undefined ? res.data : res;
+      addToast(`Unit "${codeVal}" registered in database!`, "success");
       await fetchUoms();
     } catch (err) {
       console.warn("Add UOM error:", err);
-      addUOM(payload);
+      created = addUOM(payload);
+    } finally {
+      setIsSubmitting(false);
     }
     setIsModalOpen(false);
     setNewUOM({
@@ -113,6 +134,13 @@ export function UOMPage() {
       effectiveFrom: new Date().toISOString().substring(0, 10),
       effectiveTo: "2030-12-31"
     });
+    if (quickCreateCtx) {
+      completeQuickCreateAndReturn(navigate, {
+        id: created?.id || codeVal,
+        code: codeVal,
+        name: payload.name,
+      });
+    }
   };
 
   const handleEditSubmit = async (e) => {
@@ -170,7 +198,7 @@ export function UOMPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Units of Measure (UOM) & Conversions
+              Units (Kg, Pcs)
             </h1>
             <Badge variant="cyan">{uoms.length} UOMS CONFIGURED</Badge>
           </div>
@@ -423,12 +451,23 @@ export function UOMPage() {
                   Add UOM & Conversion Factor
                 </h2>
               </div>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {quickCreateCtx && (
+                <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.1)", border: "1px solid rgba(200, 149, 71, 0.3)", fontSize: "12px", color: "#8C5B23", fontWeight: 600 }}>
+                  Quick Create Mode: After saving, you will return directly to your previous form with this Unit selected.
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
                   <label className="form-label">Unit *</label>
@@ -501,11 +540,19 @@ export function UOMPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Save UOM Factor
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Unit"}
                 </Button>
               </div>
             </form>

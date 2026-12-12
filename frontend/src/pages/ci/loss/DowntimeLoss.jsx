@@ -3,18 +3,12 @@ import { useNavigate } from "react-router-dom";
 import {
   Clock,
   Download,
-  AlertOctagon,
-  ArrowRight,
-  TrendingDown,
-  Activity,
   Plus,
-  SearchCode,
   DollarSign,
-  Layers,
   Search,
-  Filter,
   Trash2,
-  X
+  X,
+  ExternalLink
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { StatCard } from "../../../components/common/StatCard";
@@ -22,19 +16,19 @@ import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
 import { useCI } from "../../../context/CIContext";
 import { useApp } from "../../../context/AppContext";
-import { ciService } from "../../../services/ciService";
 
 export function DowntimeLoss() {
   const navigate = useNavigate();
   const { addToast } = useApp();
   const {
     lossRecords = [],
-    initiateRCA,
     createLoss,
     deleteLoss,
     refreshLosses,
     availableAssets = [],
-    availableLines = []
+    availableLines = [],
+    investigations = [],
+    currentUser
   } = useCI();
 
   useEffect(() => {
@@ -42,21 +36,60 @@ export function DowntimeLoss() {
   }, [refreshLosses]);
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [stageFilter, setStageFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const reporterName = typeof currentUser === "string" ? currentUser : currentUser?.name || currentUser?.email || "";
+  const todayStr = new Date().toISOString().substring(0, 10);
+
   const [formData, setFormData] = useState({
-    eventName: "",
-    category: "Downtime Loss",
-    stage: "PACKAGING",
     assetId: "",
     lineId: "",
+    stage: "PACKAGING",
+    startTime: "",
+    endTime: "",
     hoursLost: "",
+    eventName: "",
     unitsLost: "",
-    financialImpactUSD: ""
+    financialImpactUSD: "",
+    linkedRcaId: "",
+    date: todayStr
   });
 
+  const assetMap = useMemo(() => {
+    const map = {};
+    availableAssets.forEach((a) => {
+      map[a.id] = a;
+      if (a.assetCode) map[a.assetCode] = a;
+    });
+    return map;
+  }, [availableAssets]);
+
+  const lineMap = useMemo(() => {
+    const map = {};
+    availableLines.forEach((l) => {
+      map[l.id] = l;
+      if (l.code) map[l.code] = l;
+    });
+    return map;
+  }, [availableLines]);
+
+  const investigationMap = useMemo(() => {
+    const map = {};
+    investigations.forEach((inv) => {
+      map[inv.id] = inv;
+    });
+    return map;
+  }, [investigations]);
+
   const downtimeLosses = useMemo(() => {
-    return lossRecords.filter((l) => l.category?.toLowerCase().includes("downtime") || Number(l.hoursLost) > 0);
+    return lossRecords.filter(
+      (l) => l.category?.toLowerCase().includes("downtime") || (Number(l.hoursLost) > 0 && !l.category?.toLowerCase().includes("yield") && !l.category?.toLowerCase().includes("scrap") && !l.category?.toLowerCase().includes("quality"))
+    );
   }, [lossRecords]);
 
   const totalDowntimeHours = useMemo(() => {
@@ -67,77 +100,125 @@ export function DowntimeLoss() {
     return downtimeLosses.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
   }, [downtimeLosses]);
 
-  const availability = useMemo(() => {
-    if (totalDowntimeHours === 0) return "100.0%";
-    const standardOperatingHours = 720;
-    const avail = Math.max(0, ((standardOperatingHours - totalDowntimeHours) / standardOperatingHours) * 100);
-    return `${avail.toFixed(1)}%`;
-  }, [totalDowntimeHours]);
-
   const filteredLosses = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return downtimeLosses.filter((l) => {
-      return (
+      const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "";
+      const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "";
+      const matchesSearch =
         !q ||
-        l.eventName?.toLowerCase().includes(q) ||
-        l.id?.toLowerCase().includes(q) ||
-        l.assetId?.toLowerCase().includes(q)
-      );
+        (l.id || "").toLowerCase().includes(q) ||
+        (l.eventName || "").toLowerCase().includes(q) ||
+        assetLabel.toLowerCase().includes(q) ||
+        lineLabel.toLowerCase().includes(q);
+      const matchesStage = stageFilter === "ALL" || (l.stage || "PACKAGING") === stageFilter;
+      const matchesFrom = !dateFrom || (l.date && l.date >= dateFrom);
+      const matchesTo = !dateTo || (l.date && l.date <= dateTo);
+      return matchesSearch && matchesStage && matchesFrom && matchesTo;
     });
-  }, [downtimeLosses, searchQuery]);
+  }, [downtimeLosses, searchQuery, stageFilter, dateFrom, dateTo, assetMap, lineMap]);
+
+  const handleTimeChange = (field, value) => {
+    const updated = { ...formData, [field]: value };
+    if (updated.startTime && updated.endTime) {
+      const start = new Date(updated.startTime);
+      const end = new Date(updated.endTime);
+      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
+        const diffHours = ((end - start) / 3600000).toFixed(2);
+        updated.hoursLost = diffHours;
+      }
+    }
+    setFormData(updated);
+  };
+
+  const handleAssetChange = (assetId) => {
+    const selected = availableAssets.find((a) => a.id === assetId);
+    setFormData((prev) => ({
+      ...prev,
+      assetId,
+      lineId: selected?.lineId || prev.lineId
+    }));
+    if (formErrors.assetId) setFormErrors((p) => ({ ...p, assetId: "" }));
+  };
 
   const handleExportCSV = () => {
-    const headers = "Loss ID,Event Name,Line ID,Asset ID,Stage,Hours Lost,Units Lost,Financial Impact USD,Linked RCA,Date\n";
+    if (filteredLosses.length === 0) {
+      addToast("No machine downtime records to export.", "info");
+      return;
+    }
+    const headers = "Loss ID,Reason for Downtime,Machine / Equipment,Production Line,Stage,Downtime Start,Downtime End,Hours Stopped,Production Units Lost,Downtime Cost ($),Related Investigation,Reported By,Date\n";
     const rows = filteredLosses
-      .map((l) => `"${l.id}","${l.eventName}","${l.lineId}","${l.assetId}","${l.stage || "PACKAGING"}",${l.hoursLost},${l.unitsLost},${l.financialImpactUSD},"${l.linkedRcaId || "-"}","${l.date}"`)
+      .map((l) => {
+        const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "-";
+        const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "-";
+        return `"${l.id}","${(l.eventName || "").replace(/"/g, '""')}","${assetLabel}","${lineLabel}","${l.stage || "PACKAGING"}","${l.startTime || "-"}","${l.endTime || "-"}",${l.hoursLost},${l.unitsLost},${l.financialImpactUSD},"${l.linkedRcaId || "-"}","${l.reportedBy || "-"}","${l.date}"`;
+      })
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Downtime_Loss_Ledger_${new Date().toISOString().substring(0, 10)}.csv`;
+    a.download = `Machine_Downtime_${todayStr}.csv`;
     a.click();
-    addToast("Downtime loss events exported to CSV.", "info");
+    addToast("Machine downtime records exported to CSV.", "info");
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.eventName.trim()) {
-      addToast("Please provide a downtime description.", "warning");
-      return;
-    }
+    const errors = {};
+    if (!formData.assetId) errors.assetId = "Please select a Machine / Equipment.";
+    if (!formData.lineId) errors.lineId = "Please select a Production Line.";
+    if (!formData.hoursLost || Number(formData.hoursLost) <= 0) errors.hoursLost = "Please enter Total Hours Stopped.";
+    if (!formData.eventName.trim()) errors.eventName = "Please describe the reason for downtime.";
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const selectedAsset = availableAssets.find((a) => a.id === formData.assetId);
+    const selectedLine = availableLines.find((l) => l.id === formData.lineId);
+
     setIsSubmitting(true);
     try {
       await createLoss({
-        eventName: formData.eventName.trim(),
         category: "Downtime Loss",
         stage: formData.stage,
-        assetId: formData.assetId || "",
-        lineId: formData.lineId || "",
+        assetId: formData.assetId,
+        assetName: selectedAsset?.name || formData.assetId,
+        lineId: formData.lineId,
+        lineName: selectedLine?.name || formData.lineId,
+        startTime: formData.startTime || null,
+        endTime: formData.endTime || null,
         hoursLost: Number(formData.hoursLost) || 0,
+        eventName: formData.eventName.trim(),
         unitsLost: Number(formData.unitsLost) || 0,
-        financialImpactUSD: Number(formData.financialImpactUSD) || 0
+        financialImpactUSD: Number(formData.financialImpactUSD) || 0,
+        linkedRcaId: formData.linkedRcaId || null,
+        reportedBy: reporterName || null,
+        date: formData.date || todayStr
       });
       setIsCreateModalOpen(false);
+      setFormErrors({});
       setFormData({
-        eventName: "",
-        category: "Downtime Loss",
+        assetId: "",
+        lineId: "",
         stage: "PACKAGING",
-        assetId: "AST-001",
-        lineId: "LIN-01",
+        startTime: "",
+        endTime: "",
         hoursLost: "",
+        eventName: "",
         unitsLost: "",
-        financialImpactUSD: ""
+        financialImpactUSD: "",
+        linkedRcaId: "",
+        date: todayStr
       });
     } catch (err) {
-      console.error("Create downtime loss error:", err);
+      console.error("Create machine downtime error:", err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (id, name) => {
-    if (window.confirm(`Delete downtime loss event "${name || id}"?`)) {
+    if (window.confirm(`Delete machine downtime record "${name || id}"?`)) {
       await deleteLoss(id);
     }
   };
@@ -148,374 +229,369 @@ export function DowntimeLoss() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-            Downtime Loss
+            Machine Downtime
           </h1>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "4px" }}>
+            Track unplanned machine stops, hours stopped, production units lost, and downtime cost.
+          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => setIsCreateModalOpen(true)}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            Log Downtime Event
-          </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Export Loss CSV
+            Export CSV
           </Button>
-          <Button variant="secondary" onClick={() => navigate("/ci/rca/investigations")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            RCA Investigations
-          </Button>
-          <Button variant="secondary" onClick={() => navigate("/ci/loss/quality")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Quality Loss Hub
+          <Button variant="primary" icon={Plus} onClick={() => { setFormErrors({}); setIsCreateModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            Report Machine Downtime
           </Button>
         </div>
       </div>
 
-      {/* KPI Tickers */}
+      {/* KPI Cards */}
       <div
         className="kpi-grid-responsive"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: "12px",
           width: "100%",
           minWidth: 0
         }}
       >
         <StatCard
-          title="Total Downtime"
+          title="Total Machine Downtime"
           value={`${totalDowntimeHours.toFixed(1)} hrs`}
-          unit="Hours Stopped"
-          trend={{ value: totalDowntimeHours > 0 ? "Stoppage logged" : "No downtime", isPositive: totalDowntimeHours === 0, text: "" }}
+          unit={`${downtimeLosses.length} recorded events`}
           icon={Clock}
-          colorVariant="cyan"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          colorVariant="amber"
         />
         <StatCard
-          title="Money Lost"
+          title="Downtime Cost"
           value={`$${totalFinancialLoss.toLocaleString()}`}
-          unit="Downtime Cost"
-          trend={{ value: totalFinancialLoss > 0 ? "Direct loss" : "No loss", isPositive: totalFinancialLoss === 0, text: "" }}
+          unit="Estimated financial impact"
           icon={DollarSign}
           colorVariant="rose"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
       </div>
 
-      {/* Main Table Card */}
-      <Card
-        style={{
-          backgroundColor: "#FFFFFF",
-          border: "1px solid var(--border-subtle)",
-          borderRadius: "14px",
-          overflow: "hidden"
-        }}
-      >
-        {/* Controls Bar */}
-        <div
-          style={{
-            padding: "16px 20px",
-            borderBottom: "1px solid var(--border-subtle)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "12px",
-            backgroundColor: "var(--bg-card-subtle)"
-          }}
-        >
-          <div style={{ position: "relative", minWidth: "240px", flex: 1 }}>
-            <Search
-              size={15}
-              style={{
-                position: "absolute",
-                left: "12px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--text-muted)"
-              }}
+      {/* Table Card */}
+      <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, flexWrap: "wrap" }}>
+            <div style={{ position: "relative", minWidth: "220px", flex: 1, maxWidth: "340px" }}>
+              <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+              <input
+                type="text"
+                placeholder="Search by ID, machine, line, or reason..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="form-input"
+                style={{ paddingLeft: "32px", fontSize: "12px", width: "100%" }}
+              />
+            </div>
+
+            <select
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value)}
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "7px 10px" }}
+            >
+              <option value="ALL">All Stages</option>
+              <option value="PROCESSING">Processing</option>
+              <option value="PACKAGING">Packaging</option>
+            </select>
+
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              title="From Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
             />
             <input
-              type="text"
-              placeholder="Search downtime event, asset or ID..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              title="To Date"
               className="form-input"
-              style={{
-                paddingLeft: "36px",
-                backgroundColor: "#FFFFFF",
-                fontSize: "12px",
-                width: "100%"
-              }}
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
             />
           </div>
-          <Badge variant="cyan">{filteredLosses.length} LOGGED EVENTS</Badge>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
+            {filteredLosses.length} {filteredLosses.length === 1 ? "record" : "records"}
+          </span>
         </div>
 
-        {/* Table View */}
         <div style={{ overflowX: "auto", width: "100%" }}>
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Downtime Event</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Asset / Line</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Hours Lost</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Units Lost</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Financial Loss</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Linked RCA</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Loss ID</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Reason for Downtime</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Machine / Production Line</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Hours Stopped</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Production Units Lost</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Downtime Cost</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Related Investigation</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Date</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredLosses.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-                    No downtime loss events logged in the selected period.
+                  <td colSpan={9} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No machine downtime records found. Click <strong>Report Machine Downtime</strong> to add a record.
                   </td>
                 </tr>
               ) : (
-                filteredLosses.map((l) => (
-                  <tr key={l.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                    <td style={{ padding: "12px 16px" }}>
-                      <div style={{ fontWeight: 800, color: "var(--text-primary)", fontSize: "13px" }}>{l.eventName}</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)", marginTop: "2px" }}>
-                        {l.id} • {l.date} • <span style={{ color: l.stage === "PROCESSING" ? "#D97706" : "#0284C7", fontWeight: 700 }}>{l.stage || "PACKAGING"}</span>
-                      </div>
-                    </td>
-                    <td style={{ padding: "12px 16px", fontSize: "12px", color: "var(--text-secondary)" }}>
-                      <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{l.assetId}</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{l.lineId}</div>
-                    </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626", fontSize: "13px" }}>
-                      {l.hoursLost} hrs
-                    </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)" }}>
-                      {Number(l.unitsLost)?.toLocaleString()} units
-                    </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontWeight: 800, color: "#DC2626", fontSize: "13px" }}>
-                      ${Number(l.financialImpactUSD)?.toLocaleString()}
-                    </td>
-                    <td style={{ padding: "12px 16px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "#8C5B23", fontWeight: 700 }}>
-                      {l.linkedRcaId || "Pending Trigger"}
-                    </td>
-                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                        <button
-                          onClick={() => {
-                            if (l.linkedRcaId) {
-                              navigate("/ci/rca/investigations");
-                            } else {
-                              initiateRCA(l.assetId, null, `Investigation — ${l.eventName}`);
-                              navigate("/ci/rca/investigations");
-                            }
-                          }}
-                          title="Investigate Root Cause"
-                          style={{
-                            width: "30px",
-                            height: "30px",
-                            borderRadius: "6px",
-                            backgroundColor: "var(--bg-card-subtle)",
-                            color: "#C89547",
-                            border: "1px solid var(--border-subtle)",
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center"
-                          }}
-                        >
-                          <SearchCode size={13} />
-                        </button>
+                filteredLosses.map((l) => {
+                  const assetLabel = l.assetName || assetMap[l.assetId]?.name || l.assetId || "—";
+                  const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "—";
+                  const linkedInv = l.linkedRcaId ? investigationMap[l.linkedRcaId] : null;
+                  return (
+                    <tr key={l.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>
+                        {l.id}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}>{l.eventName}</div>
+                        {l.reportedBy && (
+                          <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Reported by: {l.reportedBy}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "12px" }}>{assetLabel}</div>
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{lineLabel} · {l.stage || "PACKAGING"}</div>
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#D97706", fontSize: "13px" }}>
+                        {Number(l.hoursLost || 0).toFixed(1)} hrs
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-primary)" }}>
+                        {Number(l.unitsLost || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626", fontSize: "13px" }}>
+                        ${Number(l.financialImpactUSD || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        {l.linkedRcaId ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/ci/rca/investigations/${l.linkedRcaId}`)}
+                            style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", color: "#8C5B23", textAlign: "left" }}
+                          >
+                            <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              {l.linkedRcaId} <ExternalLink size={11} />
+                            </div>
+                            {linkedInv && (
+                              <div style={{ fontSize: "11px", color: "var(--text-muted)", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {linkedInv.title}
+                              </div>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {l.date}
+                      </td>
+                      <td style={{ padding: "12px 14px", textAlign: "right" }}>
                         <button
                           onClick={() => handleDelete(l.id, l.eventName)}
-                          title="Delete downtime event"
-                          style={{
-                            width: "30px",
-                            height: "30px",
-                            borderRadius: "6px",
-                            backgroundColor: "transparent",
-                            color: "#DC2626",
-                            border: "1px solid rgba(220, 38, 38, 0.2)",
-                            cursor: "pointer",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center"
-                          }}
+                          title="Delete Record"
+                          style={{ width: "30px", height: "30px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", color: "#EF4444", border: "1px solid var(--border-subtle)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                         >
                           <Trash2 size={13} />
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </Card>
 
-      {/* ========================================================================= */}
-      {/* LOG DOWNTIME EVENT MODAL */}
-      {/* ========================================================================= */}
+      {/* Report Machine Downtime Modal */}
       {isCreateModalOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "16px"
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#FFFFFF",
-              borderRadius: "14px",
-              padding: "24px",
-              width: "100%",
-              maxWidth: "520px",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
-              border: "1px solid var(--border-subtle)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        <div className="modal-backdrop" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: "560px", margin: "16px", width: "100%" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <Clock size={20} color="#C89547" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log Unplanned Downtime Event
-                </h3>
+                <Clock size={18} color="#C89547" />
+                <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                  Report Machine Downtime
+                </h2>
               </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
-              >
+              <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Downtime Event Name / Symptom *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Capper Magnetic Clutch Slip Breakdown"
-                  value={formData.eventName}
-                  onChange={(e) => setFormData({ ...formData, eventName: e.target.value })}
-                  style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <form onSubmit={handleCreateSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", maxHeight: "82vh", overflowY: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Plant Stage
-                  </label>
+                  <label className="form-label">Machine / Equipment *</label>
                   <select
-                    value={formData.stage}
-                    onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    value={formData.assetId}
+                    onChange={(e) => handleAssetChange(e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="PACKAGING">Packaging Lines</option>
-                    <option value="PROCESSING">Processing Hall</option>
+                    <option value="">-- Select Machine --</option>
+                    {availableAssets.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name || a.assetCode || a.id}
+                      </option>
+                    ))}
                   </select>
+                  {formErrors.assetId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.assetId}</div>}
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Line ID
-                  </label>
+                  <label className="form-label">Production Line *</label>
                   <select
                     value={formData.lineId}
-                    onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    onChange={(e) => {
+                      setFormData({ ...formData, lineId: e.target.value });
+                      if (formErrors.lineId) setFormErrors((p) => ({ ...p, lineId: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="">Select Line</option>
-                    <option value="LIN-02">Line 2 — High Speed PET</option>
+                    <option value="">-- Select Production Line --</option>
+                    {availableLines.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name || l.code || l.id}
+                      </option>
+                    ))}
                   </select>
+                  {formErrors.lineId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.lineId}</div>}
                 </div>
               </div>
 
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Asset / Equipment
-                </label>
-                <select
-                  value={formData.assetId}
-                  onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                >
-                  <option value="">Select Machine</option>
-                  <option value="AST-002">AST-002 (HTST Pasteurizer Unit)</option>
-                  <option value="AST-003">AST-003 (Vacuum Deaerator & Cooker)</option>
-                  <option value="AST-004">AST-004 (Rotary Aseptic Filler)</option>
-                  <option value="AST-005">AST-005 (High-Speed Capper)</option>
-                  <option value="AST-006">AST-006 (Case Packer L1)</option>
-                </select>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Downtime Start</label>
+                  <input
+                    type="datetime-local"
+                    value={formData.startTime}
+                    onChange={(e) => handleTimeChange("startTime", e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Downtime End</label>
+                  <input
+                    type="datetime-local"
+                    value={formData.endTime}
+                    onChange={(e) => handleTimeChange("endTime", e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Hours Lost *
-                  </label>
+                  <label className="form-label">Total Hours Stopped *</label>
                   <input
                     type="number"
                     step="0.1"
-                    min="0.1"
-                    required
-                    placeholder="0.75"
+                    min="0"
+                    placeholder="e.g. 2.5"
                     value={formData.hoursLost}
-                    onChange={(e) => setFormData({ ...formData, hoursLost: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    onChange={(e) => {
+                      setFormData({ ...formData, hoursLost: e.target.value });
+                      if (formErrors.hoursLost) setFormErrors((p) => ({ ...p, hoursLost: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   />
+                  {formErrors.hoursLost && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.hoursLost}</div>}
                 </div>
-
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Units Lost
-                  </label>
+                  <label className="form-label">Production Units Lost</label>
                   <input
                     type="number"
                     min="0"
-                    placeholder="500"
+                    placeholder="0"
                     value={formData.unitsLost}
                     onChange={(e) => setFormData({ ...formData, unitsLost: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   />
                 </div>
-
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Financial ($)
-                  </label>
+                  <label className="form-label">Financial Loss ($)</label>
                   <input
                     type="number"
+                    step="0.01"
                     min="0"
-                    placeholder="1125"
+                    placeholder="0.00"
                     value={formData.financialImpactUSD}
                     onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   />
                 </div>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+              <div>
+                <label className="form-label">Reason for Downtime *</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe why the machine stopped (e.g., Conveyor belt jam at sealer station)"
+                  value={formData.eventName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, eventName: e.target.value });
+                    if (formErrors.eventName) setFormErrors((p) => ({ ...p, eventName: "" }));
+                  }}
+                  className="form-textarea"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.eventName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.eventName}</div>}
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Production Stage</label>
+                  <select
+                    value={formData.stage}
+                    onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="PROCESSING">Processing</option>
+                    <option value="PACKAGING">Packaging</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label">Created Date</label>
+                  <input
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ padding: "10px 12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "11px", color: "var(--text-muted)" }}>
+                Reported By: <strong>{reporterName || "Current User"}</strong>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsCreateModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Log Downtime to DB"}
+                  {isSubmitting ? "Saving..." : "Report Machine Downtime"}
                 </Button>
               </div>
             </form>
@@ -525,4 +601,3 @@ export function DowntimeLoss() {
     </div>
   );
 }
-

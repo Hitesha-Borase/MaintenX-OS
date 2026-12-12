@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Layers,
   Building2,
@@ -20,10 +21,19 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import { startQuickCreate, consumeQuickCreateResume } from "../../../utils/quickCreateNav";
 
 export function OrgWorkCentersPage() {
-  const { workCenters = [], setWorkCenters, addWorkCenter, updateWorkCenter, deleteWorkCenter, lines = [], assets = [], plants = [] } = useMasterData();
+  const { workCenters = [], setWorkCenters, addWorkCenter, updateWorkCenter, deleteWorkCenter, lines = [], setLines, assets = [], plants = [] } = useMasterData();
+  const { currentRole, role: authRole } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || authRole || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || authRole) || ["plant_manager"].includes(roleIdToken);
   const { addToast } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const fetchWorkCenters = async () => {
     try {
@@ -37,10 +47,6 @@ export function OrgWorkCentersPage() {
     }
   };
 
-  React.useEffect(() => {
-    fetchWorkCenters();
-  }, []);
-
   const [searchQuery, setSearchQuery] = useState("");
   const [lineFilter, setLineFilter] = useState("ALL");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -53,6 +59,29 @@ export function OrgWorkCentersPage() {
     lineId: lines[0]?.lineId || lines[0]?.id || "",
     capacity: "35,000 BPH"
   });
+
+  React.useEffect(() => {
+    fetchWorkCenters();
+    masterDataService.getLines().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setLines === "function") setLines(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const restored = { ...(resume.draft || {}) };
+      if (resume.result?.id && resume.targetField === "lineId") {
+        restored.lineId = resume.result.id;
+        restored.lineName = resume.result.name || restored.lineName || "";
+      }
+      if (resume.modalKey === "edit_wc") {
+        setEditingWC(restored);
+      } else {
+        setNewWC((prev) => ({ ...prev, ...restored }));
+        setIsModalOpen(true);
+      }
+    }
+  }, []);
 
   const filteredWCs = useMemo(() => {
     return workCenters.filter((w) => {
@@ -368,7 +397,22 @@ export function OrgWorkCentersPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Parent Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Parent Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "add_wc",
+                          targetField: "lineId",
+                          draft: newWC,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={newWC.lineId}
                     onChange={(e) => setNewWC({ ...newWC, lineId: e.target.value })}
@@ -376,7 +420,7 @@ export function OrgWorkCentersPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {lines.map((l) => (
-                      <option key={l.lineId} value={l.lineId}>{l.lineCode} — {l.name}</option>
+                      <option key={l.lineId || l.id} value={l.lineId || l.id}>{l.lineCode || l.code} — {l.name}</option>
                     ))}
                   </select>
                 </div>
@@ -436,7 +480,23 @@ export function OrgWorkCentersPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Parent Line</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Parent Line</label>
+                    <QuickCreateButton
+                      label="+ Add Line"
+                      allowed={canManageMasterData}
+                      onClick={() =>
+                        startQuickCreate(navigate, {
+                          returnTo: location.pathname,
+                          modalKey: "edit_wc",
+                          editingId: editingWC.id || editingWC.workCenterId || editingWC.code,
+                          targetField: "lineId",
+                          draft: editingWC,
+                          targetRoute: "/organization/lines",
+                        })
+                      }
+                    />
+                  </div>
                   <select
                     value={editingWC.lineId}
                     onChange={(e) => setEditingWC({ ...editingWC, lineId: e.target.value })}
@@ -444,7 +504,7 @@ export function OrgWorkCentersPage() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     {lines.map((l) => (
-                      <option key={l.lineId} value={l.lineId}>{l.lineCode} — {l.name}</option>
+                      <option key={l.lineId || l.id} value={l.lineId || l.id}>{l.lineCode || l.code} — {l.name}</option>
                     ))}
                   </select>
                 </div>

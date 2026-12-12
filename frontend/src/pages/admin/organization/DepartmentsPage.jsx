@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
   Users,
@@ -21,13 +22,67 @@ import { StatCard } from "../../../components/common/StatCard";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
 import masterDataService from "../../../services/masterDataService";
+import { QuickCreateButton } from "../../../components/common/QuickCreateButton";
+import { useRole } from "../../../context/RoleContext";
+import { isAdminRole } from "../../../utils/roleNormalizer";
+import {
+  startQuickCreate,
+  consumeQuickCreateResume,
+  getQuickCreateTargetContext,
+  completeQuickCreateAndReturn,
+  cancelQuickCreateAndReturn,
+} from "../../../utils/quickCreateNav";
 
 export function DepartmentsPage() {
-  const { departments = [], addDepartment, updateDepartment, deleteDepartment, plants = [], employees = [], activePlantId } = useMasterData();
+  const { departments = [], setDepartments, addDepartment, updateDepartment, deleteDepartment, plants = [], setPlants, employees = [], activePlantId } = useMasterData();
   const { addToast } = useApp();
+  const { currentRole, role } = useRole() || {};
+  const roleIdToken = String(currentRole?.id || currentRole?.code || role || "").toLowerCase();
+  const canManageMasterData = isAdminRole(currentRole || role) || ["plant_manager"].includes(roleIdToken);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [quickCreateCtx, setQuickCreateCtx] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadDepartments = async () => {
+    try {
+      const res = await masterDataService.getDepartments();
+      const data = res?.data?.data || res?.data || res;
+      if (Array.isArray(data) && typeof setDepartments === "function") {
+        setDepartments(data);
+      }
+    } catch (err) {
+      console.warn("Depts load:", err.message);
+    }
+  };
 
   useEffect(() => {
-    masterDataService.getDepartments().catch((err) => console.warn("Depts load:", err.message));
+    loadDepartments();
+    masterDataService.getPlants().then((res) => {
+      const data = res?.data !== undefined ? res.data : res;
+      if (Array.isArray(data) && typeof setPlants === "function") setPlants(data);
+    }).catch(() => {});
+
+    const resume = consumeQuickCreateResume(location.pathname);
+    if (resume) {
+      const updatedDraft = { ...resume.draft };
+      if (resume.result?.id && resume.targetField === "plantId") {
+        updatedDraft.plantId = resume.result.id;
+      }
+      if (resume.modalKey === "edit_department") {
+        setEditingDept(updatedDraft);
+      } else {
+        setNewDept((prev) => ({ ...prev, ...updatedDraft }));
+        setIsModalOpen(true);
+      }
+      return;
+    }
+
+    const qc = getQuickCreateTargetContext(location, ["/organization/departments"]);
+    if (qc) {
+      setQuickCreateCtx(qc);
+      setIsModalOpen(true);
+    }
   }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -36,14 +91,26 @@ export function DepartmentsPage() {
   const [editingDept, setEditingDept] = useState(null);
   const [viewingDept, setViewingDept] = useState(null);
 
+  const isValidUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || "").trim());
+  const defaultPlantUuid = useMemo(() => {
+    if (isValidUuid(activePlantId) && plants.some((p) => p.id === activePlantId)) return activePlantId;
+    return plants[0]?.id || "";
+  }, [activePlantId, plants]);
+
   const [newDept, setNewDept] = useState({
     code: "",
     name: "",
-    plantId: activePlantId || "PLT-01",
+    plantId: "",
     deptHead: "",
     operatingShifts: "",
     costCenter: ""
   });
+
+  useEffect(() => {
+    if (!newDept.plantId && defaultPlantUuid) {
+      setNewDept((prev) => ({ ...prev, plantId: defaultPlantUuid }));
+    }
+  }, [defaultPlantUuid]);
 
   const totalPersonnel = useMemo(() => {
     return employees.length || 0;
@@ -64,24 +131,39 @@ export function DepartmentsPage() {
     });
   }, [departments, plantFilter, searchQuery]);
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!newDept.name.trim() || !newDept.code.trim()) {
-      addToast("Please provide department name and code.", "warning");
+      addToast("Please provide Department Code and Department Name.", "warning");
       return;
     }
 
-    const created = addDepartment(newDept);
-    addToast(`Department "${created.name}" registered!`, "success");
-    setIsModalOpen(false);
-    setNewDept({
-      code: "",
-      name: "",
-      plantId: activePlantId || "PLT-01",
-      deptHead: "",
-      operatingShifts: "",
-      costCenter: ""
-    });
+    try {
+      setIsSubmitting(true);
+      const created = await addDepartment({
+        ...newDept,
+        plantId: isValidUuid(newDept.plantId) ? newDept.plantId : defaultPlantUuid,
+      });
+      await loadDepartments();
+      addToast(`Department "${created?.name || newDept.name}" registered!`, "success");
+      setIsModalOpen(false);
+      setNewDept({
+        code: "",
+        name: "",
+        plantId: defaultPlantUuid,
+        deptHead: "",
+        operatingShifts: "",
+        costCenter: ""
+      });
+      if (quickCreateCtx) {
+        completeQuickCreateAndReturn(navigate, created || { name: newDept.name.trim(), code: newDept.code.trim().toUpperCase() });
+      }
+    } catch (err) {
+      addToast(err.message || "Failed to create Department.", "error");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleEditSubmit = (e) => {
@@ -227,9 +309,9 @@ export function DepartmentsPage() {
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Dept Code</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Department Name</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Department</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Department Head / Lead</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant Facility</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Plant</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Cost Center</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
@@ -296,7 +378,13 @@ export function DepartmentsPage() {
 
       {/* ADD DEPT MODAL */}
       {isModalOpen && (
-        <div className="modal-backdrop" onClick={() => setIsModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setIsModalOpen(false);
+            if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+          }}
+        >
           <div className="modal-content" style={{ maxWidth: "520px", margin: "16px" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -305,12 +393,23 @@ export function DepartmentsPage() {
                   Add Department
                 </h2>
               </div>
-              <button onClick={() => setIsModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                }}
+                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+              >
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleAddSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+              {quickCreateCtx && (
+                <div style={{ padding: "8px 12px", borderRadius: "8px", backgroundColor: "rgba(200, 149, 71, 0.1)", border: "1px solid rgba(200, 149, 71, 0.3)", fontSize: "12px", color: "#8C5B23", fontWeight: 600 }}>
+                  Quick Create Mode: After saving, you will return directly to your previous form with this Department selected.
+                </div>
+              )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px" }}>
                 <div>
                   <label className="form-label">Dept Code *</label>
@@ -325,7 +424,7 @@ export function DepartmentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Department Name *</label>
+                  <label className="form-label">Department *</label>
                   <input
                     type="text"
                     required
@@ -351,7 +450,24 @@ export function DepartmentsPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Plant Facility</label>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Plant</label>
+                    {!quickCreateCtx && (
+                      <QuickCreateButton
+                        label="+ Add Plant"
+                        allowed={canManageMasterData}
+                        onClick={() =>
+                          startQuickCreate(navigate, {
+                            returnTo: location.pathname,
+                            modalKey: "add_department",
+                            targetField: "plantId",
+                            draft: newDept,
+                            targetRoute: "/organization/plants",
+                          })
+                        }
+                      />
+                    )}
+                  </div>
                   <select
                     value={newDept.plantId}
                     onChange={(e) => setNewDept({ ...newDept, plantId: e.target.value })}
@@ -391,11 +507,19 @@ export function DepartmentsPage() {
               </div>
 
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setIsModalOpen(false);
+                    if (quickCreateCtx) cancelQuickCreateAndReturn(navigate);
+                  }}
+                >
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Save Department
+                <Button variant="primary" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Department"}
                 </Button>
               </div>
             </form>
