@@ -77,7 +77,6 @@ export function WorkOrdersOverviewPage() {
           title="Completed (MTD)"
           value={workOrders.filter((w) => w.status === "Completed" || w.status === "Closed").length.toString()}
           unit="Completed"
-          trend={{ value: "100% QA sign-off", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -129,7 +128,14 @@ export function WorkOrdersOverviewPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredWOs.map((w) => (
+              {filteredWOs.length === 0 ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No work orders available.
+                  </td>
+                </tr>
+              ) : (
+                filteredWOs.map((w) => (
                 <tr key={w.id}>
                   <td>
                     <span style={{ fontWeight: 700, color: "#38BDF8", fontFamily: "var(--font-mono)" }}>{w.id}</span>
@@ -169,7 +175,7 @@ export function WorkOrdersOverviewPage() {
                     )}
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>

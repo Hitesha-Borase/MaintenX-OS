@@ -52,7 +52,7 @@ export function CMMSProvider({ children }) {
   // 5. Spare Parts & BOM & Requests
   const [spareParts, setSpareParts] = useState(() => getCMMSInitialState("flowstate_spare_parts", INITIAL_SPARE_PARTS));
 
-  const [equipmentBOMs] = useState(() => (isTenantActive ? {} : EQUIPMENT_BOMS));
+  const [equipmentBOMs] = useState({});
 
   const [partsRequests, setPartsRequests] = useState(() => getCMMSInitialState("flowstate_parts_requests", INITIAL_PARTS_REQUESTS));
 
@@ -68,8 +68,8 @@ export function CMMSProvider({ children }) {
   const [solutions, setSolutions] = useState(() => getCMMSInitialState("flowstate_solutions", INITIAL_SOLUTIONS));
 
   // 9. Reliability
-  const [repeatFailures, setRepeatFailures] = useState(() => (isTenantActive ? [] : REPEAT_FAILURES));
-  const [reliabilityMetrics, setReliabilityMetrics] = useState(() => (isTenantActive ? {} : RELIABILITY_METRICS));
+  const [repeatFailures, setRepeatFailures] = useState([]);
+  const [reliabilityMetrics, setReliabilityMetrics] = useState({});
 
   // 10. Machine / IoT Live Simulation & Streaming
   const [isLiveTelemetryStreaming, setIsLiveTelemetryStreaming] = useState(true);
@@ -245,9 +245,23 @@ export function CMMSProvider({ children }) {
   const refreshAssets = useCallback(async () => {
     try {
       const res = await masterDataService.getAssets();
-      const list = res?.data || res || [];
-      if (Array.isArray(list)) {
-        setAssets(list);
+      const raw = res?.data || res || [];
+      if (Array.isArray(raw)) {
+        const mapped = raw.map((a) => ({
+          ...a,
+          id: a.assetCode || a.assetId || a.id,
+          assetCode: a.assetCode || a.assetId || a.id,
+          dbId: a.dbId || (typeof a.id === "string" && a.id.includes("-") && a.id.length === 36 ? a.id : undefined),
+          name: a.name,
+          department: a.department || a.lineName || a.type || "General",
+          line: a.lineName || a.line || "",
+          status: a.status || "",
+          health: a.health !== undefined && a.health !== null ? Number(a.health) : (a.healthPercent !== undefined && a.healthPercent !== null ? Number(a.healthPercent) : null),
+          vibration: a.vibration !== undefined && a.vibration !== null ? Number(a.vibration) : null,
+          temperature: a.temperature !== undefined && a.temperature !== null ? Number(a.temperature) : null,
+          _raw: a,
+        }));
+        setAssets(mapped);
       }
     } catch (err) {
       console.warn("masterDataService.getAssets refresh notice:", err.message || err);
@@ -393,9 +407,9 @@ export function CMMSProvider({ children }) {
               assetCode: a.assetCode || a.assetId || a.id,
               name: a.name,
               department: a.department || a.lineName || a.type || "General",
-              line: a.lineName || a.line || "Line 1",
-              status: a.status || "Operational",
-              health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
+              line: a.lineName || a.line || "",
+              status: a.status || "",
+              health: a.health !== undefined && a.health !== null ? Number(a.health) : (a.healthPercent !== undefined && a.healthPercent !== null ? Number(a.healthPercent) : null),
               vibration: a.vibration !== undefined && a.vibration !== null ? Number(a.vibration) : null,
               temperature: a.temperature !== undefined && a.temperature !== null ? Number(a.temperature) : null,
               _raw: a,
@@ -478,9 +492,9 @@ export function CMMSProvider({ children }) {
         type: a.type || a.model || "",
         department: a.department || a.lineName || a.type || "General",
         plant: a.plant || a.plantName || "",
-        line: a.lineName || a.line || "Line 1",
-        status: a.status || "Operational",
-        health: a.health !== undefined ? Number(a.health) : (a.healthPercent !== undefined ? Number(a.healthPercent) : 95),
+        line: a.lineName || a.line || "",
+        status: a.status || "",
+        health: a.health !== undefined && a.health !== null ? Number(a.health) : (a.healthPercent !== undefined && a.healthPercent !== null ? Number(a.healthPercent) : null),
         vibration: a.vibration !== undefined && a.vibration !== null ? Number(a.vibration) : null,
         temperature: a.temperature !== undefined && a.temperature !== null ? Number(a.temperature) : null,
         _raw: a,
@@ -575,17 +589,15 @@ export function CMMSProvider({ children }) {
     });
 
     const breakdownCount = resolvedBDs.length;
-    const mttrHrs = breakdownCount > 0 ? (totalDowntimeMin / 60) / breakdownCount : 0;
-    
-    // Very simple MTBF mock calculation: Total assumed operating hours (e.g. 720 for a month) / breakdownCount
-    const mtbfHrs = breakdownCount > 0 ? 720 / breakdownCount : 720;
-    
+    const mttrHrs = breakdownCount > 0 ? ((totalDowntimeMin / 60) / breakdownCount).toFixed(1) : null;
+    const mtbfHrs = breakdownCount > 0 ? (720 / breakdownCount).toFixed(1) : null;
+
     setReliabilityMetrics(prev => ({
       ...prev,
       plantOverall: {
         ...prev.plantOverall,
-        mttrHours: mttrHrs.toFixed(1),
-        mtbfHours: mtbfHrs.toFixed(1),
+        mttrHours: mttrHrs,
+        mtbfHours: mtbfHrs,
         downtimeHours: (totalDowntimeMin / 60).toFixed(1)
       }
     }));
@@ -696,47 +708,7 @@ export function CMMSProvider({ children }) {
     }
   }, [userProfile, isTenantActive]);
 
-  // Real-time IoT demo simulation heartbeat (only in non-tenant demo mode)
-  useEffect(() => {
-    if (isTenantActive || !isLiveTelemetryStreaming || !assets || assets.length === 0) return;
-    const interval = setInterval(() => {
-      setIotTelemetry((prev) => {
-        const vibDelta = (Math.random() - 0.5) * 0.15;
-        const tempDelta = (Math.random() - 0.5) * 0.4;
-        const presDelta = (Math.random() - 0.5) * 0.1;
-        const rpmDelta = Math.floor((Math.random() - 0.5) * 20);
-        const powerDelta = (Math.random() - 0.5) * 0.8;
-        const flowDelta = Math.floor((Math.random() - 0.5) * 50);
-
-        const baseVib = prev.vibration || 2.1;
-        const baseTemp = prev.temperature || 62.4;
-        const basePres = prev.pressure || 6.2;
-        const baseRpm = prev.rpm || 1200;
-        const basePower = prev.powerKW || 45.2;
-        const baseFlow = prev.flowRate || 9400;
-
-        const newVib = Math.max(0.8, Math.min(4.5, +(baseVib + vibDelta).toFixed(2)));
-        const newTemp = Math.max(40, Math.min(85, +(baseTemp + tempDelta).toFixed(1)));
-        const newPres = Math.max(3.0, Math.min(9.0, +(basePres + presDelta).toFixed(2)));
-        const newRpm = Math.max(900, Math.min(1400, baseRpm + rpmDelta));
-        const newPower = Math.max(20, Math.min(80, +(basePower + powerDelta).toFixed(1)));
-        const newFlow = Math.max(7000, Math.min(11000, baseFlow + flowDelta));
-
-        return {
-          vibration: newVib,
-          temperature: newTemp,
-          pressure: newPres,
-          rpm: newRpm,
-          powerKW: newPower,
-          flowRate: newFlow,
-          status: newVib > 3.5 || newTemp > 75 ? "Warning" : "Normal",
-          lastUpdated: new Date().toLocaleTimeString()
-        };
-      });
-    }, 2500);
-
-    return () => clearInterval(interval);
-  }, [isTenantActive, isLiveTelemetryStreaming, assets?.length]);
+  // Live telemetry comes strictly from SSE /iot/telemetry/stream (no fake simulation)
 
   const emitCmmsAssetSync = (nextAssets) => {
     if (typeof window !== "undefined") {
@@ -752,7 +724,7 @@ export function CMMSProvider({ children }) {
     const assetWithMeta = {
       ...newAsset,
       id,
-      health: newAsset.health || 100,
+      health: newAsset.health ?? null,
       status: newAsset.status || "Operational",
       installedDate: newAsset.installedDate || new Date().toISOString().substring(0, 10),
       openWorkOrders: 0,
@@ -762,11 +734,6 @@ export function CMMSProvider({ children }) {
       vibration: newAsset.vibration ?? null,
       pressure: newAsset.pressure ?? null
     };
-    setAssets((prev) => {
-      const next = [assetWithMeta, ...prev];
-      emitCmmsAssetSync(next);
-      return next;
-    });
 
     try {
       const res = await masterDataService.createAsset({
@@ -792,19 +759,17 @@ export function CMMSProvider({ children }) {
         mtbf: assetWithMeta.mtbf,
         mttr: assetWithMeta.mttr,
       });
-      if (res?.data) {
-        const merged = { ...assetWithMeta, ...res.data };
-        setAssets((prev) => {
-          const next = prev.map((a) => (a.id === assetWithMeta.id ? merged : a));
-          emitCmmsAssetSync(next);
-          return next;
-        });
-        return merged;
-      }
+      const saved = res?.data ? { ...assetWithMeta, ...res.data } : assetWithMeta;
+      setAssets((prev) => {
+        const next = [saved, ...prev];
+        emitCmmsAssetSync(next);
+        return next;
+      });
+      return saved;
     } catch (err) {
-      console.warn("masterDataService.createAsset error:", err.message);
+      console.error("masterDataService.createAsset error:", err);
+      throw err;
     }
-    return assetWithMeta;
   };
 
   const updateAssetStatus = async (assetId, newStatus, healthChange = 0) => {

@@ -52,25 +52,27 @@ export function AssetHealthPage() {
       <div className="grid-3" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
         <StatCard
           title="Fleet Health Index"
-          value="94.2%"
+          value={(() => {
+            const withHealth = assets.filter((a) => a.health != null);
+            if (withHealth.length === 0) return "N/A";
+            const avg = withHealth.reduce((s, a) => s + Number(a.health), 0) / withHealth.length;
+            return `${avg.toFixed(1)}%`;
+          })()}
           unit="Aggregate"
-          trend={{ value: "All critical lines nominal", isPositive: true, text: "" }}
           icon={Activity}
           colorVariant="emerald"
         />
         <StatCard
           title="Operational Uptime"
-          value={`${assets.filter((a) => a.status === "Operational").length} / ${assets.length}`}
+          value={`${assets.filter((a) => a.status === "Operational" || a.status === "OPERATIONAL").length} / ${assets.length}`}
           unit="Active"
-          trend={{ value: "1 In Repair (Pasteurizer)", isPositive: false, text: "" }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />
         <StatCard
           title="Degraded Health Alert"
-          value="1"
-          unit="Unit"
-          trend={{ value: "FM-001 bearing vibration", isPositive: false, text: "" }}
+          value={assets.filter((a) => a.status === "Degraded" || a.status === "OUT OF SERVICE" || (a.health != null && Number(a.health) < 80)).length.toString()}
+          unit="Units"
           icon={AlertTriangle}
           colorVariant="amber"
         />
@@ -106,8 +108,15 @@ export function AssetHealthPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredAssets.map((a) => {
-                const isOp = a.status === "Operational";
+              {filteredAssets.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No equipment records found.
+                  </td>
+                </tr>
+              ) : (
+                filteredAssets.map((a) => {
+                const isOp = a.status === "Operational" || a.status === "OPERATIONAL";
                 const isDeg = a.status === "Degraded";
 
                 return (
@@ -117,16 +126,20 @@ export function AssetHealthPage() {
                     </td>
                     <td>
                       <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{a.name}</div>
-                      <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{a.category}</div>
+                      <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{a.category || a.type || "—"}</div>
                     </td>
                     <td>
-                      <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{a.line}</span>
+                      <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{a.line || "—"}</span>
                     </td>
                     <td>
                       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span style={{ fontFamily: "var(--font-mono)", fontWeight: 800, color: a.health >= 90 ? "#10B981" : a.health >= 75 ? "#F59E0B" : "#EF4444" }}>
-                          {a.health}%
-                        </span>
+                        {a.health != null ? (
+                          <span style={{ fontFamily: "var(--font-mono)", fontWeight: 800, color: a.health >= 90 ? "#10B981" : a.health >= 75 ? "#F59E0B" : "#EF4444" }}>
+                            {a.health}%
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>N/A</span>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -151,7 +164,7 @@ export function AssetHealthPage() {
                     </td>
                   </tr>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </div>

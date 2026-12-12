@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   Activity,
   TrendingUp,
@@ -38,11 +38,18 @@ export function ReliabilityPage() {
     fetchReliability();
   }, []);
 
-  const badActors = [
-    { id: "HT-105", name: "Plate Heat Exchanger & Pasteurizer", mtbf: 180, mttr: 3.2, availability: "88.2%", failuresCount: 5, status: "Critical" },
-    { id: "LB-204", name: "Krones Autocol Rotary Labeler", mtbf: 240, mttr: 2.1, availability: "92.4%", failuresCount: 3, status: "High" },
-    { id: "FM-001", name: "High-Speed Rotary Filler 12-Head", mtbf: 385, mttr: 1.4, availability: "97.1%", failuresCount: 2, status: "Moderate" }
-  ];
+  const badActors = useMemo(() => {
+    if (!Array.isArray(repeatFailures) || repeatFailures.length === 0) return [];
+    return repeatFailures.map((rf) => ({
+      id: rf.assetId || rf.id,
+      name: rf.assetName || rf.name || rf.assetId,
+      mtbf: rf.mtbfHours ?? rf.mtbf ?? null,
+      mttr: rf.mttrHours ?? rf.mttr ?? null,
+      availability: rf.availability != null ? `${rf.availability}%` : "N/A",
+      failuresCount: rf.failuresCount ?? rf.count ?? 0,
+      status: rf.riskStatus || rf.status || "Monitor"
+    }));
+  }, [repeatFailures]);
 
   const handleExportCSV = () => {
     const headers = "Asset ID,Name,MTBF (Hours),MTTR (Hours),Availability,Failures,Risk Status\n";
@@ -91,33 +98,29 @@ export function ReliabilityPage() {
       >
         <StatCard
           title="Plant MTBF"
-          value={`${reliabilityMetrics?.plantOverall?.mtbfHours || 412}`}
+          value={reliabilityMetrics?.plantOverall?.mtbfHours != null ? `${reliabilityMetrics.plantOverall.mtbfHours}h` : "N/A"}
           unit="Operating hrs"
-          trend={{ value: "Target: 420 hrs", isPositive: false, text: "" }}
           icon={Activity}
           colorVariant="cyan"
         />
         <StatCard
           title="Plant MTTR"
-          value={`${reliabilityMetrics?.plantOverall?.mttrHours || 1.8}`}
+          value={reliabilityMetrics?.plantOverall?.mttrHours != null ? `${reliabilityMetrics.plantOverall.mttrHours}h` : "N/A"}
           unit="Repair hrs"
-          trend={{ value: "Target: 1.2 hrs", isPositive: false, text: "" }}
           icon={Clock}
           colorVariant="amber"
         />
         <StatCard
           title="Operational Availability"
-          value="96.4%"
+          value={reliabilityMetrics?.plantOverall?.overallAvailability != null ? `${reliabilityMetrics.plantOverall.overallAvailability}%` : "N/A"}
           unit="Uptime"
-          trend={{ value: "+0.8% vs benchmark", isPositive: true, text: "" }}
           icon={Gauge}
           colorVariant="emerald"
         />
         <StatCard
           title="PM Compliance Rate"
-          value={`${reliabilityMetrics?.plantOverall?.pmComplianceRate || 98.4}%`}
+          value={reliabilityMetrics?.plantOverall?.pmComplianceRate != null ? `${reliabilityMetrics.plantOverall.pmComplianceRate}%` : "N/A"}
           unit="Compliance"
-          trend={{ value: "Within target tolerance", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -184,20 +187,27 @@ export function ReliabilityPage() {
               </tr>
             </thead>
             <tbody>
-              {badActors.map((ba) => (
+              {badActors.length === 0 ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
+                    Reliability information will appear when sufficient machine history is available.
+                  </td>
+                </tr>
+              ) : (
+                badActors.map((ba) => (
                 <tr key={ba.id}>
                   <td>
                     <span style={{ fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)" }}>{ba.id}</span>
                   </td>
                   <td style={{ fontWeight: 700, color: "var(--text-primary)" }}>{ba.name}</td>
-                  <td style={{ fontFamily: "var(--font-mono)", color: ba.mtbf < 250 ? "#DC2626" : "var(--text-primary)", fontWeight: 700 }}>
-                    {ba.mtbf} hrs
+                  <td style={{ fontFamily: "var(--font-mono)", color: ba.mtbf != null && ba.mtbf < 250 ? "#DC2626" : "var(--text-primary)", fontWeight: 700 }}>
+                    {ba.mtbf != null ? `${ba.mtbf} hrs` : "N/A"}
                   </td>
-                  <td style={{ fontFamily: "var(--font-mono)", color: ba.mttr > 2.0 ? "#D97706" : "var(--text-primary)", fontWeight: 700 }}>
-                    {ba.mttr} hrs
+                  <td style={{ fontFamily: "var(--font-mono)", color: ba.mttr != null && ba.mttr > 2.0 ? "#D97706" : "var(--text-primary)", fontWeight: 700 }}>
+                    {ba.mttr != null ? `${ba.mttr} hrs` : "N/A"}
                   </td>
                   <td>
-                    <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: ba.availability.startsWith("9") ? "#059669" : "#DC2626" }}>
+                    <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: ba.availability.startsWith("9") ? "#059669" : "var(--text-muted)" }}>
                       {ba.availability}
                     </span>
                   </td>
@@ -231,7 +241,7 @@ export function ReliabilityPage() {
                     </button>
                   </td>
                 </tr>
-              ))}
+              )))}
             </tbody>
           </table>
         </div>

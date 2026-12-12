@@ -1,28 +1,22 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  LineChart,
+  TrendingDown,
   Download,
-  Percent,
-  ArrowRight,
-  TrendingUp,
-  Droplets,
-  Scale,
-  Sparkles,
-  Layers,
-  FlaskConical,
-  Package,
   Plus,
+  DollarSign,
+  Percent,
+  Search,
   Trash2,
-  X
+  X,
+  ExternalLink
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { StatCard } from "../../../components/common/StatCard";
 import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
-import { useApp } from "../../../context/AppContext";
 import { useCI } from "../../../context/CIContext";
-import { ciService } from "../../../services/ciService";
+import { useApp } from "../../../context/AppContext";
 
 export function YieldLoss() {
   const navigate = useNavigate();
@@ -31,107 +25,174 @@ export function YieldLoss() {
     lossRecords = [],
     createLoss,
     deleteLoss,
-    refreshLosses
+    refreshLosses,
+    availableLines = [],
+    investigations = [],
+    currentUser
   } = useCI();
-
-  const [selectedStage, setSelectedStage] = useState("ALL"); // ALL | PROCESSING | PACKAGING
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState({
-    eventName: "",
-    category: "Yield Loss",
-    stage: "PROCESSING",
-    assetId: "PROC-COOK-01",
-    lineId: "",
-    hoursLost: "0",
-    unitsLost: "",
-    financialImpactUSD: ""
-  });
 
   useEffect(() => {
     refreshLosses?.();
   }, [refreshLosses]);
 
-  const yieldLossRecords = useMemo(() => {
-    return lossRecords.filter((l) => {
-      const cat = (l.category || "").toLowerCase();
-      const matchCat = cat.includes("yield") || cat.includes("speed") || cat.includes("mass") || cat.includes("balance");
-      const matchStage = selectedStage === "ALL" || (l.stage || "PROCESSING") === selectedStage;
-      return matchCat && matchStage;
+  const [selectedStage, setSelectedStage] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const reporterName = typeof currentUser === "string" ? currentUser : currentUser?.name || currentUser?.email || "";
+  const todayStr = new Date().toISOString().substring(0, 10);
+
+  const [formData, setFormData] = useState({
+    stage: "PROCESSING",
+    lineId: "",
+    inputQuantity: "",
+    expectedOutput: "",
+    actualOutput: "",
+    unitsLost: "",
+    eventName: "",
+    financialImpactUSD: "",
+    linkedRcaId: "",
+    date: todayStr
+  });
+
+  const lineMap = useMemo(() => {
+    const map = {};
+    availableLines.forEach((l) => {
+      map[l.id] = l;
+      if (l.code) map[l.code] = l;
     });
-  }, [lossRecords, selectedStage]);
+    return map;
+  }, [availableLines]);
 
-  const totalYieldCost = useMemo(() => {
-    return yieldLossRecords.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
-  }, [yieldLossRecords]);
-
-  const totalUnitsLost = useMemo(() => {
-    return yieldLossRecords.reduce((acc, l) => acc + (Number(l.unitsLost) || 0), 0);
-  }, [yieldLossRecords]);
-
-  const yieldPercentage = useMemo(() => {
-    if (totalUnitsLost === 0) return "100.0%";
-    const baseline = selectedStage === "PROCESSING" ? 25000 : 35000;
-    const rate = Math.max(90, ((baseline - totalUnitsLost) / baseline) * 100);
-    return `${rate.toFixed(1)}%`;
-  }, [totalUnitsLost, selectedStage]);
+  const investigationMap = useMemo(() => {
+    const map = {};
+    investigations.forEach((inv) => {
+      map[inv.id] = inv;
+    });
+    return map;
+  }, [investigations]);
 
   const yieldLosses = useMemo(() => {
-    if (yieldLossRecords.length === 0) return [];
-    return yieldLossRecords.map((y) => ({
-      id: y.id,
-      source: y.eventName || y.category,
-      stage: y.stage || (y.eventName?.toLowerCase().includes("filler") ? "PACKAGING" : "PROCESSING"),
-      pct: totalYieldCost > 0 ? `${Math.round(((y.financialImpactUSD || 0) / totalYieldCost) * 100)}%` : "0%",
-      volume: `${(Number(y.unitsLost) || 0).toLocaleString()} ${y.stage === "PROCESSING" ? "kg / L" : "Units"}`,
-      cost: `$${(Number(y.financialImpactUSD) || 0).toLocaleString()}`,
-      category: y.category || "Yield Deviation",
-      assetId: y.assetId || "PROC-MIX-01"
-    }));
-  }, [yieldLossRecords, totalYieldCost]);
+    return lossRecords.filter(
+      (l) => l.category?.toLowerCase().includes("yield") || l.category?.toLowerCase().includes("production loss")
+    );
+  }, [lossRecords]);
+
+  const stageLosses = useMemo(() => {
+    if (selectedStage === "ALL") return yieldLosses;
+    return yieldLosses.filter((l) => (l.stage || "PROCESSING") === selectedStage);
+  }, [yieldLosses, selectedStage]);
+
+  const filteredLosses = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return stageLosses.filter((l) => {
+      const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "";
+      const matchesSearch =
+        !q ||
+        (l.id || "").toLowerCase().includes(q) ||
+        (l.eventName || "").toLowerCase().includes(q) ||
+        lineLabel.toLowerCase().includes(q);
+      const matchesFrom = !dateFrom || (l.date && l.date >= dateFrom);
+      const matchesTo = !dateTo || (l.date && l.date <= dateTo);
+      return matchesSearch && matchesFrom && matchesTo;
+    });
+  }, [stageLosses, searchQuery, dateFrom, dateTo, lineMap]);
+
+  const totalUnitsWasted = useMemo(() => {
+    return stageLosses.reduce((acc, l) => acc + (Number(l.unitsLost) || 0), 0);
+  }, [stageLosses]);
+
+  const totalFinancialLoss = useMemo(() => {
+    return stageLosses.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
+  }, [stageLosses]);
+
+  const productionYieldPct = useMemo(() => {
+    if (stageLosses.length === 0) return "N/A";
+    const totalExpected = stageLosses.reduce((acc, l) => acc + (Number(l.expectedOutput) || 0), 0);
+    const totalActual = stageLosses.reduce((acc, l) => acc + (Number(l.actualOutput) || 0), 0);
+    if (totalExpected > 0) {
+      const pct = Math.max(0, Math.min(100, (totalActual / totalExpected) * 100));
+      return `${pct.toFixed(1)}%`;
+    }
+    return "N/A";
+  }, [stageLosses]);
+
+  const handleOutputChange = (field, value) => {
+    const updated = { ...formData, [field]: value };
+    const exp = Number(updated.expectedOutput);
+    const act = Number(updated.actualOutput);
+    if (updated.expectedOutput !== "" && updated.actualOutput !== "" && !isNaN(exp) && !isNaN(act)) {
+      updated.unitsLost = String(Math.max(0, Math.round(exp - act)));
+    }
+    setFormData(updated);
+  };
 
   const handleExportCSV = () => {
-    const headers = "Loss ID,Yield Loss Point,Stage,Asset ID,Yield Loss %,Volume Lost,Financial Impact,Category\n";
-    const rows = yieldLosses
-      .map((y) => `"${y.id}","${y.source}","${y.stage}","${y.assetId}","${y.pct}","${y.volume}","${y.cost}","${y.category}"`)
+    if (filteredLosses.length === 0) {
+      addToast("No production yield loss records to export.", "info");
+      return;
+    }
+    const headers = "Loss ID,Production Stage,Production Line,Input Material Qty,Expected Output Qty,Actual Output Qty,Units Wasted,Reason for Yield Loss,Financial Loss ($),Related Investigation,Reported By,Date\n";
+    const rows = filteredLosses
+      .map((l) => {
+        const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "-";
+        return `"${l.id}","${l.stage || "PROCESSING"}","${lineLabel}",${l.inputQuantity ?? "-"},${l.expectedOutput ?? "-"},${l.actualOutput ?? "-"},${l.unitsLost},"${(l.eventName || "").replace(/"/g, '""')}",${l.financialImpactUSD},"${l.linkedRcaId || "-"}","${l.reportedBy || "-"}","${l.date}"`;
+      })
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Yield_Loss_Analysis_${selectedStage}_${new Date().toISOString().substring(0, 10)}.csv`;
+    a.download = `Production_Yield_Loss_${todayStr}.csv`;
     a.click();
-    addToast("Yield loss breakdown exported to CSV.", "info");
+    addToast("Production yield records exported to CSV.", "info");
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.eventName.trim()) {
-      addToast("Please provide a yield deviation name.", "warning");
-      return;
-    }
+    const errors = {};
+    if (!formData.lineId) errors.lineId = "Please select a Production Line.";
+    if (!formData.eventName.trim()) errors.eventName = "Please describe the reason for yield loss.";
+    if (formData.unitsLost === "" || Number(formData.unitsLost) < 0) errors.unitsLost = "Please enter Units Wasted.";
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const selectedLine = availableLines.find((l) => l.id === formData.lineId);
+
     setIsSubmitting(true);
     try {
       await createLoss({
-        eventName: formData.eventName.trim(),
-        category: formData.category,
+        category: "Yield Loss",
         stage: formData.stage,
-        assetId: formData.assetId || "PROC-COOK-01",
-        lineId: formData.lineId || "",
-        hoursLost: 0,
+        lineId: formData.lineId,
+        lineName: selectedLine?.name || formData.lineId,
+        inputQuantity: formData.inputQuantity !== "" ? Number(formData.inputQuantity) : null,
+        expectedOutput: formData.expectedOutput !== "" ? Number(formData.expectedOutput) : null,
+        actualOutput: formData.actualOutput !== "" ? Number(formData.actualOutput) : null,
         unitsLost: Number(formData.unitsLost) || 0,
-        financialImpactUSD: Number(formData.financialImpactUSD) || 0
+        eventName: formData.eventName.trim(),
+        financialImpactUSD: Number(formData.financialImpactUSD) || 0,
+        linkedRcaId: formData.linkedRcaId || null,
+        reportedBy: reporterName || null,
+        date: formData.date || todayStr
       });
       setIsCreateModalOpen(false);
+      setFormErrors({});
       setFormData({
-        eventName: "",
-        category: "Yield Loss",
         stage: "PROCESSING",
-        assetId: "PROC-COOK-01",
         lineId: "",
-        hoursLost: "0",
+        inputQuantity: "",
+        expectedOutput: "",
+        actualOutput: "",
         unitsLost: "",
-        financialImpactUSD: ""
+        eventName: "",
+        financialImpactUSD: "",
+        linkedRcaId: "",
+        date: todayStr
       });
     } catch (err) {
       console.error("Create yield loss error:", err);
@@ -141,408 +202,414 @@ export function YieldLoss() {
   };
 
   const handleDelete = async (id, name) => {
-    if (window.confirm(`Delete yield loss stream "${name || id}"?`)) {
+    if (window.confirm(`Delete yield loss record "${name || id}"?`)) {
       await deleteLoss(id);
     }
   };
 
+  const hasProcessingData = yieldLosses.some((l) => (l.stage || "PROCESSING") === "PROCESSING");
+  const hasPackagingData = yieldLosses.some((l) => l.stage === "PACKAGING");
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1200px", margin: "0 auto", minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
           <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-            Yield Loss
+            Production Yield
           </h1>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "4px" }}>
+            Track material yield, units wasted, and financial loss across Processing and Packaging.
+          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          {/* Stage Filter Buttons */}
-          <div style={{ display: "flex", backgroundColor: "var(--bg-card-subtle)", padding: "2px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-            <button
-              onClick={() => setSelectedStage("ALL")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "ALL" ? "var(--bg-surface)" : "transparent",
-                color: selectedStage === "ALL" ? "var(--text-primary)" : "var(--text-muted)",
-                boxShadow: selectedStage === "ALL" ? "0 1px 3px rgba(0,0,0,0.08)" : "none"
-              }}
-            >
-              All Stages
-            </button>
-            <button
-              onClick={() => setSelectedStage("PROCESSING")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "PROCESSING" ? "#D97706" : "transparent",
-                color: selectedStage === "PROCESSING" ? "#FFFFFF" : "var(--text-muted)",
-                boxShadow: selectedStage === "PROCESSING" ? "0 1px 3px rgba(0,0,0,0.15)" : "none"
-              }}
-            >
-              Processing Mass-Balance
-            </button>
-            <button
-              onClick={() => setSelectedStage("PACKAGING")}
-              style={{
-                padding: "5px 10px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: 700,
-                border: "none",
-                cursor: "pointer",
-                backgroundColor: selectedStage === "PACKAGING" ? "#0284C7" : "transparent",
-                color: selectedStage === "PACKAGING" ? "#FFFFFF" : "var(--text-muted)",
-                boxShadow: selectedStage === "PACKAGING" ? "0 1px 3px rgba(0,0,0,0.15)" : "none"
-              }}
-            >
-              Packaging Giveaway
-            </button>
-          </div>
-
           <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => setIsCreateModalOpen(true)}
+            variant={selectedStage === "ALL" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("ALL")}
             style={{ fontSize: "12px", padding: "7px 12px" }}
           >
-            Log Yield Loss
+            All Stages
+          </Button>
+          <Button
+            variant={selectedStage === "PROCESSING" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("PROCESSING")}
+            style={{ fontSize: "12px", padding: "7px 12px" }}
+          >
+            Processing Material Tracking
+          </Button>
+          <Button
+            variant={selectedStage === "PACKAGING" ? "primary" : "secondary"}
+            onClick={() => setSelectedStage("PACKAGING")}
+            style={{ fontSize: "12px", padding: "7px 12px" }}
+          >
+            Packaging Overfill
           </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export CSV
           </Button>
-          <Button variant="secondary" icon={ArrowRight} onClick={() => navigate("/ci/loss/scrap")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Scrap & Rework Hub
+          <Button variant="primary" icon={Plus} onClick={() => { setFormErrors({}); setIsCreateModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            Report Yield Loss
           </Button>
         </div>
       </div>
 
-      {/* KPI Tickers */}
+      {/* KPI Cards */}
       <div
         className="kpi-grid-responsive"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: "12px",
           width: "100%",
           minWidth: 0
         }}
       >
         <StatCard
-          title="Material Yield"
-          value={yieldPercentage}
-          unit="Achieved"
-          trend={{ value: totalYieldCost > 0 ? "Loss detected" : "No loss", isPositive: totalYieldCost === 0, text: "" }}
-          icon={Sparkles}
+          title="Production Yield Percentage"
+          value={productionYieldPct}
+          unit={productionYieldPct === "N/A" ? "Requires expected & actual output" : "Actual vs expected output"}
+          icon={Percent}
           colorVariant="emerald"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
         />
         <StatCard
-          title="Units Lost"
-          value={totalUnitsLost.toLocaleString()}
-          unit="Total Wasted"
-          trend={{ value: totalUnitsLost > 0 ? "Material lost" : "Zero loss", isPositive: totalUnitsLost === 0, text: "" }}
-          icon={Droplets}
-          colorVariant={totalUnitsLost > 0 ? "amber" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          title="Units Wasted"
+          value={totalUnitsWasted.toLocaleString()}
+          unit={`${stageLosses.length} yield loss records`}
+          icon={TrendingDown}
+          colorVariant="amber"
         />
         <StatCard
-          title="Money Lost"
-          value={`$${totalYieldCost.toLocaleString()}`}
-          unit="Direct Loss"
-          trend={{ value: totalYieldCost > 0 ? "Financial impact" : "No financial loss", isPositive: totalYieldCost === 0, text: "" }}
-          icon={TrendingUp}
-          colorVariant={totalYieldCost > 0 ? "rose" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          title="Financial Loss"
+          value={`$${totalFinancialLoss.toLocaleString()}`}
+          unit="Total yield loss cost"
+          icon={DollarSign}
+          colorVariant="rose"
         />
       </div>
 
-      {/* Processing Mass-Balance Deep Dive Callout */}
-      {selectedStage !== "PACKAGING" && (
-        <div
-          style={{
-            padding: "14px 18px",
-            borderRadius: "12px",
-            backgroundColor: "#FFFBEB",
-            border: "1px solid #FDE68A",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: "12px"
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <FlaskConical size={20} style={{ color: "#B45309" }} />
-            <div>
-              <div style={{ fontSize: "13px", fontWeight: 800, color: "#92400E" }}>
-                Processing Mass-Balance Accountability Active
+      {/* Stage Indicators (only displayed when real data is present) */}
+      {(hasProcessingData || hasPackagingData) && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "12px" }}>
+          {hasProcessingData && (
+            <Card style={{ padding: "14px 16px", backgroundColor: "#FFFDF9", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)" }}>Processing Material Tracking</div>
+              <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
+                Tracks material weight before and after processing.
               </div>
-              <div style={{ fontSize: "12px", color: "#B45309" }}>
-                Tracks ingredient weighing scaling variance, thermal cooking evaporation shrinkage, and holding tank heel flushes.
+            </Card>
+          )}
+          {hasPackagingData && (
+            <Card style={{ padding: "14px 16px", backgroundColor: "#FFFDF9", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)" }}>Packaging Overfill</div>
+              <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "4px" }}>
+                Tracks excess product quantity added during packaging.
               </div>
-            </div>
-          </div>
-          <Badge variant="amber">WIP BUFFER TRACKED</Badge>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* Yield Loss Breakdown Card */}
+      {/* Production Loss Summary Table */}
       <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={16} style={{ color: "var(--text-secondary)" }} />
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-              {selectedStage === "PROCESSING" ? "Processing Mass-Balance Loss Streams" : selectedStage === "PACKAGING" ? "Packaging Giveaway & Spillage Streams" : "Plant-Wide Yield Loss Breakdown"}
-            </h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+          <h2 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+            Production Loss Summary
+          </h2>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", minWidth: "220px" }}>
+              <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+              <input
+                type="text"
+                placeholder="Search by ID, line, or reason..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="form-input"
+                style={{ paddingLeft: "32px", fontSize: "12px", width: "100%" }}
+              />
+            </div>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              title="From Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              title="To Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
           </div>
-          <Badge variant="cyan">{yieldLosses.length} LOSS STREAMS LOGGED</Badge>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {yieldLosses.length === 0 ? (
-            <div style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-              No yield loss streams or material deviations recorded for {selectedStage}.
-            </div>
-          ) : (
-            yieldLosses.map((y) => (
-              <div
-                key={y.id}
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: "10px",
-                  backgroundColor: "var(--bg-card-subtle)",
-                  border: "1px solid var(--border-subtle)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px"
-                }}
-              >
-                <div style={{ minWidth: "220px", flex: 1 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)" }}>
-                      {y.source}
-                    </span>
-                    <Badge variant={y.stage === "PROCESSING" ? "amber" : "cyan"}>
-                      {y.stage}
-                    </Badge>
-                    <Badge variant="slate">{y.category}</Badge>
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                    <span>ID: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{y.id}</strong></span>
-                    <span>Asset: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{y.assetId}</strong></span>
-                    <span>Volume Lost: <strong style={{ color: "var(--text-primary)" }}>{y.volume}</strong></span>
-                    <span>Financial Impact: <strong style={{ color: "#8C5B23" }}>{y.cost}</strong></span>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <span style={{ fontSize: "15px", fontWeight: 800, color: "#8C5B23", fontFamily: "var(--font-mono)" }}>
-                    {y.pct}
-                  </span>
-
-                  <button
-                    onClick={() => navigate("/ci/projects/list")}
-                    style={{
-                      padding: "5px 10px",
-                      borderRadius: "6px",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      backgroundColor: "var(--bg-card-subtle)",
-                      color: "var(--text-primary)",
-                      border: "1px solid var(--border-subtle)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px"
-                    }}
-                  >
-                    <span>Kaizen Project</span>
-                    <ArrowRight size={12} />
-                  </button>
-
-                  <button
-                    onClick={() => handleDelete(y.id, y.source)}
-                    title="Delete yield stream"
-                    style={{
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "6px",
-                      backgroundColor: "transparent",
-                      color: "#DC2626",
-                      border: "1px solid rgba(220, 38, 38, 0.2)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center"
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
+        <div style={{ overflowX: "auto", width: "100%" }}>
+          <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Loss ID</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Reason for Yield Loss</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Production Stage & Line</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Expected vs Actual</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Units Wasted</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Financial Loss</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Related Investigation</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Date</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLosses.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No production yield loss records found. Click <strong>Report Yield Loss</strong> to add a record.
+                  </td>
+                </tr>
+              ) : (
+                filteredLosses.map((l) => {
+                  const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "—";
+                  const linkedInv = l.linkedRcaId ? investigationMap[l.linkedRcaId] : null;
+                  return (
+                    <tr key={l.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>
+                        {l.id}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}>{l.eventName}</div>
+                        {l.reportedBy && <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Reported by: {l.reportedBy}</div>}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <Badge variant={l.stage === "PROCESSING" ? "amber" : "cyan"}>{l.stage || "PROCESSING"}</Badge>
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "3px" }}>{lineLabel}</div>
+                      </td>
+                      <td style={{ padding: "12px 14px", fontSize: "12px", fontFamily: "var(--font-mono)" }}>
+                        {l.expectedOutput != null || l.actualOutput != null
+                          ? `${l.actualOutput ?? "—"} / ${l.expectedOutput ?? "—"}`
+                          : "—"}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#D97706", fontSize: "13px" }}>
+                        {Number(l.unitsLost || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626", fontSize: "13px" }}>
+                        ${Number(l.financialImpactUSD || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        {l.linkedRcaId ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/ci/rca/investigations/${l.linkedRcaId}`)}
+                            style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", color: "#8C5B23", textAlign: "left" }}
+                          >
+                            <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              {l.linkedRcaId} <ExternalLink size={11} />
+                            </div>
+                            {linkedInv && (
+                              <div style={{ fontSize: "11px", color: "var(--text-muted)", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {linkedInv.title}
+                              </div>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {l.date}
+                      </td>
+                      <td style={{ padding: "12px 14px", textAlign: "right" }}>
+                        <button
+                          onClick={() => handleDelete(l.id, l.eventName)}
+                          title="Delete Record"
+                          style={{ width: "30px", height: "30px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", color: "#EF4444", border: "1px solid var(--border-subtle)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
 
-      {/* ========================================================================= */}
-      {/* LOG YIELD DEVIATION MODAL */}
-      {/* ========================================================================= */}
+      {/* Report Yield Loss Modal */}
       {isCreateModalOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "16px"
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#FFFFFF",
-              borderRadius: "14px",
-              padding: "24px",
-              width: "100%",
-              maxWidth: "520px",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
-              border: "1px solid var(--border-subtle)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        <div className="modal-backdrop" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: "560px", margin: "16px", width: "100%" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <TrendingUp size={20} color="#C89547" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log Yield / Mass-Balance Deviation
-                </h3>
+                <TrendingDown size={18} color="#C89547" />
+                <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                  Report Yield Loss
+                </h2>
               </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
-              >
+              <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Yield Deviation Stream Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Vacuum Deaerator Thermal Evaporation Shrinkage"
-                  value={formData.eventName}
-                  onChange={(e) => setFormData({ ...formData, eventName: e.target.value })}
-                  style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <form onSubmit={handleCreateSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", maxHeight: "82vh", overflowY: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Plant Stage
-                  </label>
+                  <label className="form-label">Production Stage *</label>
                   <select
                     value={formData.stage}
                     onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="PROCESSING">Processing Hall</option>
-                    <option value="PACKAGING">Packaging Lines</option>
+                    <option value="PROCESSING">Processing</option>
+                    <option value="PACKAGING">Packaging</option>
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Deviation Type
-                  </label>
+                  <label className="form-label">Production Line *</label>
                   <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    value={formData.lineId}
+                    onChange={(e) => {
+                      setFormData({ ...formData, lineId: e.target.value });
+                      if (formErrors.lineId) setFormErrors((p) => ({ ...p, lineId: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="Yield Loss">Yield Loss</option>
-                    <option value="Mass-Balance Loss">Mass-Balance Loss</option>
+                    <option value="">-- Select Production Line --</option>
+                    {availableLines.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name || l.code || l.id}
+                      </option>
+                    ))}
                   </select>
+                  {formErrors.lineId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.lineId}</div>}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Input Material Qty</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="0"
+                    value={formData.inputQuantity}
+                    onChange={(e) => setFormData({ ...formData, inputQuantity: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Expected Output Qty</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="0"
+                    value={formData.expectedOutput}
+                    onChange={(e) => handleOutputChange("expectedOutput", e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Actual Output Qty</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    placeholder="0"
+                    value={formData.actualOutput}
+                    onChange={(e) => handleOutputChange("actualOutput", e.target.value)}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Units Wasted *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={formData.unitsLost}
+                    onChange={(e) => {
+                      setFormData({ ...formData, unitsLost: e.target.value });
+                      if (formErrors.unitsLost) setFormErrors((p) => ({ ...p, unitsLost: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                  {formErrors.unitsLost && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.unitsLost}</div>}
+                </div>
+                <div>
+                  <label className="form-label">Financial Loss ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={formData.financialImpactUSD}
+                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Equipment / Asset
-                </label>
+                <label className="form-label">Reason for Yield Loss *</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe why material or product was lost (e.g., Overfill on rotary filler or smokehouse shrink loss)"
+                  value={formData.eventName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, eventName: e.target.value });
+                    if (formErrors.eventName) setFormErrors((p) => ({ ...p, eventName: "" }));
+                  }}
+                  className="form-textarea"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.eventName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.eventName}</div>}
+              </div>
+
+              <div>
+                <label className="form-label">Related Investigation (Optional)</label>
                 <select
-                  value={formData.assetId}
-                  onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                  value={formData.linkedRcaId}
+                  onChange={(e) => setFormData({ ...formData, linkedRcaId: e.target.value })}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="PROC-COOK-01">PROC-COOK-01 (Vacuum Deaerator & Cooker)</option>
-                  <option value="PROC-MIX-01">PROC-MIX-01 (High-Shear Batch Mixer)</option>
-                  <option value="PROC-PAST-01">PROC-PAST-01 (HTST Pasteurizer)</option>
-                  <option value="PACK-FILL-01">PACK-FILL-01 (Rotary Aseptic Filler)</option>
-                  <option value="HT-102">HT-102 (Holding Tank 02)</option>
+                  <option value="">-- None (Optional) --</option>
+                  {investigations.map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.id} — {inv.title}
+                      {inv.assetName || inv.lineName ? ` (${inv.assetName || inv.lineName})` : ""}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Volume Lost (kg / L / Units) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="850"
-                    value={formData.unitsLost}
-                    onChange={(e) => setFormData({ ...formData, unitsLost: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Financial Loss ($) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="1280"
-                    value={formData.financialImpactUSD}
-                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
+              <div style={{ padding: "10px 12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "11px", color: "var(--text-muted)" }}>
+                Reported By: <strong>{reporterName || "Current User"}</strong>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsCreateModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Log Yield Deviation to DB"}
+                  {isSubmitting ? "Saving..." : "Report Yield Loss"}
                 </Button>
               </div>
             </form>
@@ -552,4 +619,3 @@ export function YieldLoss() {
     </div>
   );
 }
-

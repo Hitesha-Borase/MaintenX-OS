@@ -54,9 +54,10 @@ export function Reports() {
   const reports = [
     {
       id: "REP-01",
-      name: "Weekly Operational Loss Waterfall & Financial Impact Digest",
+      name: "Operational Loss & Financial Impact Report",
       category: "Loss Analytics",
-      description: "Downtime, Speed, Quality, Scrap, and Yield loss distribution with dollar impacts.",
+      description: "Downtime, Quality, Scrap, and Yield loss distribution with financial impact.",
+      recordCount: lossRecords.length,
       dataExporter: () => {
         const headers = "Loss ID,Category,Line,Asset ID,Event Name,Hours Lost,Units Lost,Financial Impact USD,Date\n";
         const rows = lossRecords
@@ -67,9 +68,10 @@ export function Reports() {
     },
     {
       id: "REP-02",
-      name: "RCA 2.0 & 8D Investigation Root Cause Audit Dossier",
+      name: "Root Cause (RCA) Investigation Report",
       category: "Quality Compliance",
-      description: "Complete 5-Why trees, validated root causes, containment, and investigation stages.",
+      description: "Root cause investigations, validated causes, containment, and phases.",
+      recordCount: investigations.length,
       dataExporter: () => {
         const headers = "Investigation ID,Title,Asset ID,Asset Name,Line,Plant,Phase,Status,Severity,Lead Investigator\n";
         const rows = investigations
@@ -80,9 +82,10 @@ export function Reports() {
     },
     {
       id: "REP-03",
-      name: "CAPA Execution & Effectiveness Verification Ledger",
+      name: "Action Plans (CAPA) Verification Report",
       category: "Quality Compliance",
-      description: "Corrective and preventive actions lifecycle, due dates, overdue statuses, and verifications.",
+      description: "Corrective and preventive actions, due dates, overdue status, and verifications.",
+      recordCount: capaActions.length,
       dataExporter: () => {
         const headers = "CAPA ID,RCA ID,Project ID,Description,Type,Owner,Due Date,Priority,Status,Completion Date,Verified By\n";
         const rows = capaActions
@@ -93,9 +96,10 @@ export function Reports() {
     },
     {
       id: "REP-04",
-      name: "CI Kaizen Projects Realized vs Projected Savings Report",
+      name: "Improvement Projects & Savings Report",
       category: "Continuous Improvement",
-      description: "Separation of projected annual targets vs realized YTD financial savings with GM lock audit.",
+      description: "Projected annual targets vs realized YTD financial savings.",
+      recordCount: ciProjects.length,
       dataExporter: () => {
         const headers = "Project ID,Project Name,Type,Owner,Projected Savings,Realized Savings,Benefit Status,Locked By,Locked At\n";
         const rows = ciProjects
@@ -106,26 +110,14 @@ export function Reports() {
     },
     {
       id: "REP-05",
-      name: "Fleet Reliability MTBF / MTTR & Bad Actor Analysis",
+      name: "Machine Reliability & Repeat Failures Report",
       category: "Asset Health",
-      description: "Asset-level MTBF, MTTR, repeat failure count threshold (>= 2) bad actors, and downtime.",
+      description: "Machine MTBF, MTTR, repeat failure counts (>= 2), and downtime.",
+      recordCount: reliabilityRecords.length,
       dataExporter: () => {
-        const headers = "Asset ID,Asset Name,Line,Failures (30d),MTBF (hrs),MTTR (min),Downtime (min),Is Bad Actor,Reason\n";
+        const headers = "Asset ID,Asset Name,Line,Failures (30d),MTBF (hrs),MTTR (min),Downtime (min),Is Repeat Problem,Reason\n";
         const rows = reliabilityRecords
           .map((r) => `"${r.assetId}","${r.assetName}","${r.lineName}",${r.failuresCount},${r.mtbfHrs},${r.mttrMin},${r.totalDowntimeMin},${r.isBadActor ? "YES" : "NO"},"${r.badActorReason}"`)
-          .join("\n");
-        return headers + rows;
-      }
-    },
-    {
-      id: "REP-06",
-      name: "Engineering Capex & Permanent Machine Redesign Ledger",
-      category: "Engineering",
-      description: "Approved capital projects, engineering justifications, P&ID dossiers, and budget utilization.",
-      dataExporter: () => {
-        const headers = "Capex ID,Project Name,Budget,Actual Spent,Owner,Status,Dossier Ref\n";
-        const rows = capexProjects
-          .map((c) => `"${c.id}","${c.name}",${c.budget},${c.actualCost},"${c.owner}","${c.status}","${c.dossierRef}"`)
           .join("\n");
         return headers + rows;
       }
@@ -172,7 +164,7 @@ export function Reports() {
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
               CI / Engineering Reports Hub
             </h1>
-            <Badge variant="cyan">{reports.length} DYNAMIC AUDIT REPORTS</Badge>
+            <Badge variant="cyan">{reports.length} REPORT TEMPLATES</Badge>
           </div>
         </div>
 
@@ -291,7 +283,6 @@ export function Reports() {
               <option value="Quality Compliance">Quality & CAPA Compliance</option>
               <option value="Continuous Improvement">Continuous Improvement</option>
               <option value="Asset Health">Asset Health & Reliability</option>
-              <option value="Engineering">Engineering Capex</option>
             </select>
           </div>
         </div>
@@ -313,7 +304,9 @@ export function Reports() {
                 <tr key={r.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
                   <td style={{ padding: "12px 16px" }}>
                     <div style={{ fontWeight: 800, color: "var(--text-primary)", fontSize: "13px" }}>{r.name}</div>
-                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{r.id}</div>
+                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                      {r.id} • {r.recordCount} {r.recordCount === 1 ? "record" : "records"}
+                    </div>
                   </td>
                   <td style={{ padding: "12px 16px" }}>
                     <Badge variant={r.category.includes("Loss") ? "amber" : r.category.includes("Quality") ? "cyan" : "emerald"}>

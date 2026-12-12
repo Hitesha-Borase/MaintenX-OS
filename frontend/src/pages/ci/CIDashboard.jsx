@@ -272,12 +272,6 @@ export function CIDashboard() {
         </h1>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button variant="secondary" icon={Download} onClick={handleExportReport} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Export Report
-          </Button>
-          <Button variant="secondary" icon={Briefcase} onClick={() => navigate("/ci/capa/corrective")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            CAPA Actions
-          </Button>
           <Button variant="secondary" icon={Plus} onClick={() => setIsCreateLossOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Log Loss
           </Button>
@@ -287,21 +281,14 @@ export function CIDashboard() {
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* STAGE SWITCHER & DUAL-ZONE RELIABILITY COMPARISON */}
-      {/* ========================================================================= */}
-      <Card style={{ padding: "16px 20px", borderLeft: "4px solid #C89547", backgroundColor: "var(--bg-card-subtle)" }}>
+      {/* Compact Area Filter Bar */}
+      <Card style={{ padding: "12px 18px", borderLeft: "4px solid #C89547", backgroundColor: "var(--bg-card-subtle)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Gauge size={18} color="#C89547" />
-              <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Operations Reliability & Loss Division by Stage
-              </h3>
-            </div>
-            <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-              Separate tracking for Heavy Thermal/Mechanical Processing vs High-Speed Packaging Lines
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Gauge size={18} color="#C89547" />
+            <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-primary)" }}>
+              Filter by Plant Area
+            </span>
           </div>
 
           <div style={{ display: "flex", gap: "4px", backgroundColor: "#FFFFFF", padding: "3px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
@@ -340,109 +327,6 @@ export function CIDashboard() {
             </button>
           </div>
         </div>
-
-        {/* Comparative 2-Column Grid for Processing vs Packaging Metrics */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "14px", marginTop: "14px" }}>
-          {/* PROCESSING ZONE METRICS */}
-          <div style={{ border: "1.5px solid rgba(2, 132, 199, 0.3)", borderRadius: "10px", padding: "14px", backgroundColor: "#FFFFFF" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <FlaskConical size={16} color="#0284C7" />
-                <span style={{ fontSize: "13px", fontWeight: 800, color: "#0284C7", textTransform: "uppercase" }}>
-                  1. Processing Hall Reliability & Mass-Balance
-                </span>
-              </div>
-              <Badge variant="cyan">THERMAL / MECHANICAL</Badge>
-            </div>
-            <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: "0 0 10px 0" }}>
-              Asset classes: High-pressure pumps, batch blend mixers, plate pasteurizers, and vacuum cookers.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-              <div style={{ backgroundColor: "rgba(2, 132, 199, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Processing MTBF</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.processing.avgMtbfHrs || 0} hrs
-                </div>
-              </div>
-              <div style={{ backgroundColor: "rgba(2, 132, 199, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Processing MTTR</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.processing.avgMttrMin || 0} min
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Repeat Bad Actors</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: stageBreakdown.processing.badActorsCount > 0 ? "#DC2626" : "var(--text-primary)" }}>
-                  {stageBreakdown.processing.badActorsCount > 0 ? `${stageBreakdown.processing.badActorsCount} Bad Actor${stageBreakdown.processing.badActorsCount > 1 ? "s" : ""}` : "0 Bad Actors"}
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Mass-Balance Loss</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                  ${Number(stageBreakdown.processing.totalLossUSD || 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Loss Focus: Scaling, evaporation & pipeline flush heels</span>
-              <button onClick={() => navigate("/ci/loss/yield")} style={{ background: "transparent", border: "none", color: "#0284C7", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
-                View Yield Loss →
-              </button>
-            </div>
-          </div>
-
-          {/* PACKAGING ZONE METRICS */}
-          <div style={{ border: "1.5px solid rgba(5, 150, 105, 0.3)", borderRadius: "10px", padding: "14px", backgroundColor: "#FFFFFF" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <Layers size={16} color="#059669" />
-                <span style={{ fontSize: "13px", fontWeight: 800, color: "#059669", textTransform: "uppercase" }}>
-                  2. Packaging Lines Reliability & Scrap Loss
-                </span>
-              </div>
-              <Badge variant="emerald">HIGH-SPEED FILLING</Badge>
-            </div>
-            <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: "0 0 10px 0" }}>
-              Asset classes: Rotary filling carousels, magnetic chuck cappers, vision rejectors & case packers.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-              <div style={{ backgroundColor: "rgba(5, 150, 105, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Packaging MTBF</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.packaging.avgMtbfHrs || 0} hrs
-                </div>
-              </div>
-              <div style={{ backgroundColor: "rgba(5, 150, 105, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Packaging MTTR</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.packaging.avgMttrMin || 0} min
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Repeat Bad Actors</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: stageBreakdown.packaging.badActorsCount > 0 ? "#DC2626" : "var(--text-primary)" }}>
-                  {stageBreakdown.packaging.badActorsCount > 0 ? `${stageBreakdown.packaging.badActorsCount} Bad Actor${stageBreakdown.packaging.badActorsCount > 1 ? "s" : ""}` : "0 Bad Actors"}
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Scrap / Defect Loss</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                  ${Number(stageBreakdown.packaging.totalLossUSD || 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Loss Focus: Preform jams, bad capping torque & outer corrugate</span>
-              <button onClick={() => navigate("/ci/loss/scrap")} style={{ background: "transparent", border: "none", color: "#059669", fontSize: "11px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                View Scrap Loss →
-              </button>
-            </div>
-          </div>
-        </div>
       </Card>
 
       {/* KPI Stats - Dynamic and Decision-Oriented */}
@@ -457,147 +341,45 @@ export function CIDashboard() {
         }}
       >
         <StatCard
-          title={selectedStage === "ALL" ? "Overall Fleet MTBF" : `${selectedStage} MTBF`}
-          value={`${selectedStage === "PROCESSING" ? stageBreakdown.processing.avgMtbfHrs : (selectedStage === "PACKAGING" ? stageBreakdown.packaging.avgMtbfHrs : fleetMTBF || 0)} hrs`}
-          unit="Mean Time Between Failures"
-          trend={{ value: (fleetMTBF > 0 || stageBreakdown.processing.avgMtbfHrs > 0 || stageBreakdown.packaging.avgMtbfHrs > 0) ? "Target: > 120 hrs" : "Zero Failures Logged", isPositive: true, text: "" }}
-          icon={Gauge}
-          colorVariant="emerald"
-          onClick={() => navigate("/ci/reliability")}
-        />
-        <StatCard
-          title={selectedStage === "ALL" ? "Overall Fleet MTTR" : `${selectedStage} MTTR`}
-          value={`${selectedStage === "PROCESSING" ? stageBreakdown.processing.avgMttrMin : (selectedStage === "PACKAGING" ? stageBreakdown.packaging.avgMttrMin : fleetMTTR || 0)} min`}
-          unit="Mean Time To Repair"
-          trend={{ value: (fleetMTTR > 0 || stageBreakdown.processing.avgMttrMin > 0 || stageBreakdown.packaging.avgMttrMin > 0) ? "Target: < 30 min" : "Zero Repair Downtime", isPositive: true, text: "" }}
-          icon={Clock}
-          colorVariant="cyan"
-          onClick={() => navigate("/ci/reliability")}
-        />
-        <StatCard
-          title="Active RCA Investigations"
+          title="Open Root Cause Cases"
           value={filteredInvestigations.length}
-          unit="8D Root Cause Trees"
-          trend={{ value: `${filteredInvestigations.filter((i) => i.status === "Root Cause Validated").length} Validated`, isPositive: true, text: "" }}
+          unit="Investigations"
+          trend={{ value: `${filteredInvestigations.filter((i) => i.status === "Root Cause Validated").length} Confirmed`, isPositive: true, text: "" }}
           icon={SearchCode}
           colorVariant="rose"
           onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Verified YTD Benefits"
+          title="Open Action Plans (CAPA)"
+          value={capaActions.filter((c) => c.status !== "Closed" && c.status !== "Verified").length}
+          unit="Active"
+          trend={{ value: overdueCapaCount > 0 ? `${overdueCapaCount} Overdue` : "All on track", isPositive: overdueCapaCount === 0, text: "" }}
+          icon={ShieldCheck}
+          colorVariant={overdueCapaCount > 0 ? "amber" : "emerald"}
+          onClick={() => navigate("/ci/capa/corrective")}
+        />
+        <StatCard
+          title="Repeat Problem Machines"
+          value={badActorsCount || 0}
+          unit="Critical"
+          trend={{ value: `${stageBreakdown.processing.badActorsCount || 0} Processing • ${stageBreakdown.packaging.badActorsCount || 0} Packaging`, isPositive: (badActorsCount || 0) === 0, text: "" }}
+          icon={AlertTriangle}
+          colorVariant={(badActorsCount || 0) > 0 ? "rose" : "emerald"}
+          onClick={() => navigate("/ci/reliability")}
+        />
+        <StatCard
+          title="Total Project Savings"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
-          unit="21 CFR Part 11 Locked"
+          unit="Verified YTD"
           trend={{ value: `$${projectedSavingsTotal.toLocaleString()} Target`, isPositive: true, text: "" }}
           icon={DollarSign}
           colorVariant="amber"
-          onClick={() => navigate("/ci/projects/benefits")}
+          onClick={() => navigate("/ci/projects/list")}
         />
       </div>
 
-      {/* Secondary KPI Bar */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-          gap: "12px",
-          width: "100%",
-          minWidth: 0
-        }}
-      >
-        <Card
-          onClick={() => navigate("/ci/reliability")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Bad Actor Assets</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: (badActorsCount || 0) > 0 ? "#EF4444" : "var(--text-primary)", marginTop: "2px" }}>
-              {badActorsCount || 0} Critical
-            </div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
-              {stageBreakdown.processing.badActorsCount || 0} Processing • {stageBreakdown.packaging.badActorsCount || 0} Packaging
-            </div>
-          </div>
-          <AlertTriangle size={24} color={(badActorsCount || 0) > 0 ? "#EF4444" : "var(--text-muted)"} />
-        </Card>
-
-        <Card
-          onClick={() => navigate("/ci/capa/corrective")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>CAPA Action Items</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: overdueCapaCount > 0 ? "#D97706" : "#059669", marginTop: "2px" }}>
-              {capaActions.filter((c) => c.status !== "Closed" && c.status !== "Verified").length} Active
-            </div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>
-              {overdueCapaCount > 0 ? `${overdueCapaCount} Overdue` : "All on track"} • {capaActions.filter((c) => c.status === "Verified").length} Verified
-            </div>
-          </div>
-          <ShieldCheck size={24} color={overdueCapaCount > 0 ? "#D97706" : "#059669"} />
-        </Card>
-
-        <Card
-          onClick={() => navigate("/ci/projects/benefits")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Awaiting Verification</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: "#0284C7", marginTop: "2px" }}>{pendingBenefitsCount} Projects</div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>Ready for GM Lock</div>
-          </div>
-          <ShieldCheck size={24} color="#0284C7" />
-        </Card>
-
-        <Card
-          onClick={() => navigate("/ci/engineering")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Engineering Capex</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: "#8C5B23", marginTop: "2px" }}>{openCapexCount} Open</div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>Redesign Initiatives</div>
-          </div>
-          <Zap size={24} color="#C89547" />
-        </Card>
-      </div>
-
-      {/* Operational Modules Responsive Grid */}
+      {/* Operational Modules Responsive Grid - Only shown when active records exist */}
+      {(filteredInvestigations.length > 0 || filteredLosses.length > 0) && (
       <div
         style={{
           display: "grid",
@@ -811,127 +593,7 @@ export function CIDashboard() {
           </div>
         </Card>
       </div>
-
-      {/* ========================================================================= */}
-      {/* OPERATIONAL BREAKDOWNS FEED (SYNCED FROM PLANT MANAGER & MAINTENANCE) */}
-      {/* ========================================================================= */}
-      <Card style={{ padding: "18px 20px", borderTop: "3px solid #EF4444", backgroundColor: "#FFFFFF" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "14px" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Wrench size={18} color="#EF4444" />
-              <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Plant Floor Operational Breakdowns (Cross-Role Triage Feed)
-              </h3>
-              <Badge variant="rose">LIVE CMMS SYNC</Badge>
-            </div>
-            <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "3px" }}>
-              Unplanned downtime and emergency stops logged by Plant Managers, Operators, and Technicians flowing into CI for bad-actor triage & RCA.
-            </div>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Badge variant={liveBreakdowns.length > 0 ? "rose" : "emerald"}>
-              {liveBreakdowns.length} Active Breakdown{liveBreakdowns.length !== 1 ? "s" : ""}
-            </Badge>
-            <Button
-              variant="secondary"
-              onClick={() => navigate("/ci/reliability")}
-              style={{ fontSize: "11px", padding: "5px 10px" }}
-            >
-              View Bad Actor Analysis →
-            </Button>
-          </div>
-        </div>
-
-        {liveBreakdowns.length > 0 ? (
-          <div style={{ overflowX: "auto", border: "1px solid var(--border-subtle)", borderRadius: "8px" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px", textAlign: "left" }}>
-              <thead>
-                <tr style={{ backgroundColor: "var(--bg-card-subtle)", borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "10.5px", letterSpacing: "0.5px" }}>
-                  <th style={{ padding: "10px 12px" }}>Breakdown ID</th>
-                  <th style={{ padding: "10px 12px" }}>Asset & Line</th>
-                  <th style={{ padding: "10px 12px" }}>Failure Mode / Category</th>
-                  <th style={{ padding: "10px 12px" }}>Severity</th>
-                  <th style={{ padding: "10px 12px" }}>Status</th>
-                  <th style={{ padding: "10px 12px" }}>Est. Downtime</th>
-                  <th style={{ padding: "10px 12px" }}>Related WO</th>
-                  <th style={{ padding: "10px 12px", textAlign: "right" }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {liveBreakdowns.map((bd) => {
-                  const isCritical = bd.severity?.toLowerCase() === "critical";
-                  return (
-                    <tr
-                      key={bd.id || bd.dbId}
-                      style={{
-                        borderBottom: "1px solid var(--border-subtle)",
-                        backgroundColor: isCritical ? "rgba(239, 68, 68, 0.02)" : "transparent"
-                      }}
-                    >
-                      <td style={{ padding: "10px 12px", fontWeight: 700, fontFamily: "var(--font-mono)", color: "var(--text-primary)" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <AlertTriangle size={13} color={isCritical ? "#EF4444" : "#F59E0B"} />
-                          <span>{bd.id}</span>
-                        </div>
-                      </td>
-                      <td style={{ padding: "10px 12px" }}>
-                        <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>
-                          {bd.assetId} — {bd.assetName || "Asset"}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
-                          {bd.line || bd.department || "Packaging Line"}
-                        </div>
-                      </td>
-                      <td style={{ padding: "10px 12px" }}>
-                        <Badge variant="cyan">{bd.failureCode || "MEC-001"}</Badge>
-                        <span style={{ marginLeft: "6px", color: "var(--text-secondary)", fontSize: "11px" }}>
-                          {bd.failureCategory || bd.symptom || "Mechanical"}
-                        </span>
-                      </td>
-                      <td style={{ padding: "10px 12px" }}>
-                        <Badge variant={isCritical ? "rose" : "amber"}>
-                          {bd.severity?.toUpperCase() || "HIGH"}
-                        </Badge>
-                      </td>
-                      <td style={{ padding: "10px 12px" }}>
-                        <Badge variant={bd.status?.toLowerCase() === "open" ? "amber" : "emerald"}>
-                          ● {bd.status?.toUpperCase() || "OPEN"}
-                        </Badge>
-                      </td>
-                      <td style={{ padding: "10px 12px", fontFamily: "var(--font-mono)", fontWeight: 600 }}>
-                        {bd.durationMinutes > 0 ? `${bd.durationMinutes} mins` : "Active (< 1 hr)"}
-                      </td>
-                      <td style={{ padding: "10px 12px", fontFamily: "var(--font-mono)", fontSize: "11px" }}>
-                        {bd.workOrderId ? (
-                          <span style={{ color: "#0284C7", fontWeight: 600 }}>{bd.workOrderId}</span>
-                        ) : (
-                          <span style={{ color: "var(--text-muted)" }}>-</span>
-                        )}
-                      </td>
-                      <td style={{ padding: "10px 12px", textAlign: "right" }}>
-                        <Button
-                          variant="primary"
-                          icon={SearchCode}
-                          onClick={() => handleLaunchRcaFromBreakdown(bd)}
-                          style={{ fontSize: "11px", padding: "5px 10px" }}
-                        >
-                          Launch 8D RCA
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div style={{ padding: "24px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "12px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "8px" }}>
-            No active operational breakdowns reported on the plant floor.
-          </div>
-        )}
-      </Card>
+      )}
 
       {/* CREATE RCA MODAL WITH STAGE SELECTOR */}
       {isCreateRcaOpen && (

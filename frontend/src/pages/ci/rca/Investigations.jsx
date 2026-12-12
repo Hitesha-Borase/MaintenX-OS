@@ -38,12 +38,18 @@ export function Investigations() {
   const { assets = [] } = useCMMS();
   const {
     investigations = [],
+    evidenceList = [],
+    hypotheses = [],
+    capaActions = [],
     openRcaCount,
     advanceRcaPhase,
     initiateRCA,
     updateRCA,
     deleteRCA,
+    addHypothesis,
+    validateRootCause,
     refreshInvestigations,
+    refreshAll,
     availableAssets = [],
     availableLines = []
   } = useCI();
@@ -64,14 +70,108 @@ export function Investigations() {
   const [newAssetId, setNewAssetId] = useState("");
   const [newLineId, setNewLineId] = useState("");
   const [newSeverity, setNewSeverity] = useState("High");
+  const [newDescription, setNewDescription] = useState("");
+  const [formErrors, setFormErrors] = useState({});
+  const [isCreating, setIsCreating] = useState(false);
   const [stageFilter, setStageFilter] = useState("ALL"); // ALL | PROCESSING | PACKAGING
-  const [newStage, setNewStage] = useState("PROCESSING"); // PROCESSING | PACKAGING
-  useEffect(() => {
-    const list = (assets && assets.length > 0) ? assets : availableAssets;
-    if (list && list.length > 0 && !newAssetId) {
-      setNewAssetId(list[0].assetCode || list[0].id);
+  const [newStage, setNewStage] = useState("");
+  const [detailHypForm, setDetailHypForm] = useState({ statement: "", testMethod: "" });
+
+  const allAssetsPool = useMemo(() => {
+    const map = new Map();
+    [...(availableAssets || []), ...(assets || [])].forEach((a) => {
+      const key = a.assetCode || a.asset_code || a.id;
+      if (key && !map.has(key)) map.set(key, a);
+    });
+    return Array.from(map.values());
+  }, [availableAssets, assets]);
+
+  // Dependent machines filtered by selected Production Line
+  const filteredAssetsForLine = useMemo(() => {
+    if (!newLineId) return allAssetsPool;
+    const selectedLineObj = (availableLines || []).find(
+      (l) => l.id === newLineId || l.code === newLineId || l.lineCode === newLineId
+    );
+    return allAssetsPool.filter((ast) => {
+      if (ast.lineId && (ast.lineId === newLineId || ast.lineId === selectedLineObj?.id || ast.lineId === selectedLineObj?.code)) {
+        return true;
+      }
+      if (selectedLineObj && ast.lineName && ast.lineName === selectedLineObj.name) {
+        return true;
+      }
+      return false;
+    });
+  }, [allAssetsPool, availableLines, newLineId]);
+
+  // Derive valid stages for selected Production Line where supported
+  const availableStagesForLine = useMemo(() => {
+    const selectedLineObj = (availableLines || []).find(
+      (l) => l.id === newLineId || l.code === newLineId || l.lineCode === newLineId
+    );
+    if (!selectedLineObj) {
+      return [
+        { value: "PROCESSING", label: "Processing Hall" },
+        { value: "PACKAGING", label: "Packaging Lines" }
+      ];
     }
-  }, [assets, availableAssets, newAssetId]);
+    const lineStage = String(selectedLineObj.stage || "").toUpperCase();
+    const lineText = `${selectedLineObj.name || ""} ${selectedLineObj.code || ""} ${selectedLineObj.department || ""}`.toLowerCase();
+    if (lineStage === "PROCESSING" || lineText.includes("raw") || lineText.includes("smoke") || lineText.includes("dehydrat") || lineText.includes("process")) {
+      return [{ value: "PROCESSING", label: "Processing Hall" }];
+    }
+    if (lineStage === "PACKAGING" || lineText.includes("pack") || lineText.includes("vacuum")) {
+      return [{ value: "PACKAGING", label: "Packaging Lines" }];
+    }
+    return [
+      { value: "PROCESSING", label: "Processing Hall" },
+      { value: "PACKAGING", label: "Packaging Lines" }
+    ];
+  }, [availableLines, newLineId]);
+
+  useEffect(() => {
+    if (availableStagesForLine.length === 1) {
+      setNewStage(availableStagesForLine[0].value);
+    } else if (!newStage && availableStagesForLine.length > 0) {
+      setNewStage(availableStagesForLine[0].value);
+    }
+  }, [availableStagesForLine]);
+
+  const handleLineSelectChange = (lineVal) => {
+    setNewLineId(lineVal);
+    setFormErrors((prev) => ({ ...prev, lineId: undefined, assetId: undefined }));
+    if (lineVal) {
+      const selectedLineObj = (availableLines || []).find(
+        (l) => l.id === lineVal || l.code === lineVal || l.lineCode === lineVal
+      );
+      const validAssets = allAssetsPool.filter((ast) =>
+        ast.lineId === lineVal ||
+        (selectedLineObj && (ast.lineId === selectedLineObj.id || ast.lineId === selectedLineObj.code || ast.lineName === selectedLineObj.name))
+      );
+      if (newAssetId && !validAssets.some((a) => (a.assetCode || a.asset_code || a.id) === newAssetId)) {
+        setNewAssetId("");
+      }
+    }
+  };
+
+  const handleAssetSelectChange = (assetVal) => {
+    setNewAssetId(assetVal);
+    setFormErrors((prev) => ({ ...prev, assetId: undefined, lineId: undefined }));
+    if (!assetVal) return;
+    const selectedAsset = allAssetsPool.find((a) => (a.assetCode || a.asset_code || a.id) === assetVal);
+    if (selectedAsset) {
+      const matchedLine = (availableLines || []).find(
+        (l) => l.id === selectedAsset.lineId || l.code === selectedAsset.lineId || l.name === selectedAsset.lineName
+      );
+      if (matchedLine) {
+        setNewLineId(matchedLine.id || matchedLine.code);
+      }
+      if (selectedAsset.stage) {
+        const stg = String(selectedAsset.stage).toUpperCase();
+        if (stg.includes("PROCESS")) setNewStage("PROCESSING");
+        else if (stg.includes("PACK")) setNewStage("PACKAGING");
+      }
+    }
+  };
 
   const phases = ["Event", "Evidence", "Hypothesis & Tests", "Occurrence Cause", "Escape Cause", "CAPA", "Verification", "Closed"];
 
@@ -106,49 +206,55 @@ export function Investigations() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim()) {
-      addToast("Please enter an investigation title.", "warning");
+    const errors = {};
+    if (!newTitle.trim()) errors.title = "Problem Title is required.";
+    if (!newLineId) errors.lineId = "Please select a Production Line.";
+    if (!newAssetId) errors.assetId = "Please select a Machine / Equipment.";
+    if (!newStage) errors.stage = "Please select a Production Stage.";
+    if (!newSeverity) errors.severity = "Please select a Problem Severity.";
+    if (!newDescription.trim()) errors.description = "Please enter Problem Description / Initial Findings.";
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      addToast("Please fill in all required fields.", "warning");
       return;
     }
 
-    const assetPool = [...(assets || []), ...(availableAssets || [])];
-    const selectedAsset = assetPool.find((a) => a.id === newAssetId || a.assetCode === newAssetId) || assetPool[0] || {};
-    const selectedLine = (availableLines || []).find((l) => l.id === newLineId || l.code === newLineId) || {};
+    const selectedAsset = allAssetsPool.find((a) => (a.assetCode || a.asset_code || a.id) === newAssetId) || {};
+    const selectedLine = (availableLines || []).find((l) => l.id === newLineId || l.code === newLineId || l.lineCode === newLineId) || {};
 
-    const assetCode = selectedAsset.assetCode || selectedAsset.id || newAssetId || "";
-    const assetName = selectedAsset.name || selectedAsset.assetName || "";
-    const lineId = selectedLine.code || selectedLine.id || selectedAsset.lineId || newLineId || "";
-    const lineName = selectedLine.name || selectedAsset.lineName || "";
+    const assetCode = selectedAsset.assetCode || selectedAsset.asset_code || selectedAsset.id || newAssetId;
+    const assetName = selectedAsset.name || selectedAsset.assetName || assetCode;
+    const lineId = selectedLine.code || selectedLine.lineCode || selectedLine.id || newLineId;
+    const lineName = selectedLine.name || selectedAsset.lineName || lineId;
 
+    setIsCreating(true);
     try {
-      await maintenanceService.createRCAInvestigation({
-        assetId: assetCode,
-        assetName,
-        lineId,
-        lineName,
-        title: newTitle.trim(),
-        severity: newSeverity,
-        stage: newStage,
-      }).catch(() => {});
-
-      await initiateRCA({
+      const created = await initiateRCA({
         title: newTitle.trim(),
         assetId: assetCode,
         assetName,
         lineId,
         lineName,
         severity: newSeverity,
-        problemStatement: newTitle.trim(),
+        problemStatement: newDescription.trim(),
         stage: newStage,
       });
+      if (!created) return;
+
       setNewTitle("");
       setNewAssetId("");
       setNewLineId("");
+      setNewSeverity("High");
+      setNewDescription("");
+      setFormErrors({});
       setIsCreateModalOpen(false);
       await loadData();
-      addToast("RCA Investigation successfully initiated.", "success");
+      if (refreshAll) await refreshAll();
     } catch (err) {
-      addToast("Failed to initiate RCA investigation.", "error");
+      addToast(`Failed to create investigation: ${err.message}`, "error");
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -261,7 +367,7 @@ export function Investigations() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Root Cause Investigations
+              Investigations
             </h1>
             <Badge variant="cyan">{investigations.length} ACTIVE INVESTIGATIONS</Badge>
           </div>
@@ -269,16 +375,16 @@ export function Investigations() {
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <Button variant="secondary" icon={RefreshCw} onClick={handleManualRefresh} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            {isRefreshing ? "Syncing..." : "Sync API"}
+            {isRefreshing ? "Refreshing..." : "Refresh"}
           </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export CSV
           </Button>
           <Button variant="secondary" onClick={() => navigate("/ci/rca/evidence")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Evidence Locker
+            Evidence Library
           </Button>
-          <Button variant="primary" icon={Plus} onClick={() => setIsCreateModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Create Investigation
+          <Button variant="primary" icon={Plus} onClick={() => { setFormErrors({}); setIsCreateModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            New Investigation
           </Button>
         </div>
       </div>
@@ -295,7 +401,7 @@ export function Investigations() {
         }}
       >
         <StatCard
-          title="Open Cases"
+          title="Open Investigations"
           value={(summaryData?.activeCount !== undefined ? summaryData.activeCount : openRcaCount).toString()}
           unit="In Progress"
           icon={SearchCode}
@@ -303,7 +409,7 @@ export function Investigations() {
           onClick={() => { setSeverityFilter("ALL"); scrollToTable(); }}
         />
         <StatCard
-          title="Causes Found"
+          title="Confirmed Causes"
           value={(summaryData?.validatedCount !== undefined ? summaryData.validatedCount : investigations.filter((i) => i.status.includes("Validated")).length).toString()}
           unit="Confirmed"
           icon={CheckCircle2}
@@ -311,7 +417,7 @@ export function Investigations() {
           onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Method Used"
+          title="Investigation Method"
           value={summaryData?.methodology || "5-Why + 8D"}
           unit="Standard"
           icon={Layers}
@@ -319,7 +425,7 @@ export function Investigations() {
           onClick={() => scrollToTable()}
         />
         <StatCard
-          title="Avg Time to Act"
+          title="Average Resolution Time"
           value={summaryData?.meanTimeToContain || "0 hrs"}
           unit="To Control"
           icon={Clock}
@@ -398,6 +504,7 @@ export function Investigations() {
               <option value="Critical">Critical</option>
               <option value="High">High</option>
               <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
             </select>
           </div>
         </div>
@@ -407,11 +514,11 @@ export function Investigations() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>RCA Details</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Linked Asset & Line</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Source Breakdown</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Current 8D Phase</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Investigation Status</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Investigation Details</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Machine & Production Line</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Problem Source</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Investigation Stage</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
@@ -419,7 +526,7 @@ export function Investigations() {
               {filteredInvestigations.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-                    No Root Cause Investigations recorded. Click <strong>"Initiate RCA 2.0"</strong> to log an incident.
+                    No investigations recorded yet. Click <strong>"New Investigation"</strong> to log a problem.
                   </td>
                 </tr>
               ) : (
@@ -588,7 +695,7 @@ export function Investigations() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <SearchCode size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Initiate RCA 2.0 Investigation
+                  Create Investigation
                 </h2>
               </div>
               <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -596,97 +703,125 @@ export function Investigations() {
               </button>
             </div>
 
-            <form onSubmit={handleCreate} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+            <form onSubmit={handleCreate} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "12px", maxHeight: "80vh", overflowY: "auto" }}>
               <div>
-                <label className="form-label">Problem Statement / Failure Title *</label>
+                <label className="form-label">Problem Title *</label>
                 <input
                   type="text"
-                  required
-                  placeholder="e.g. Flash Pasteurizer Divert Valve Seal Failure"
+                  placeholder="Enter a clear title (e.g., Smokehouse Door Seal Steam Leak)"
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
+                  onChange={(e) => { setNewTitle(e.target.value); setFormErrors((p) => ({ ...p, title: undefined })); }}
                   className="form-input"
                   style={{ backgroundColor: "#FFFFFF" }}
                 />
+                {formErrors.title && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.title}</div>}
               </div>
 
               <div>
-                <label className="form-label">Source Asset / Equipment</label>
-                <select
-                  value={newAssetId}
-                  onChange={(e) => setNewAssetId(e.target.value)}
-                  className="form-input"
-                  style={{ backgroundColor: "#FFFFFF" }}
-                >
-                  <option value="">-- Select Target Equipment --</option>
-                  {(availableAssets && availableAssets.length > 0 ? availableAssets : (assets || [])).map((ast) => {
-                    const code = ast.asset_code || ast.assetCode || ast.tag || ast.id;
-                    const name = ast.name || ast.asset_name || ast.assetName || "Asset";
-                    return (
-                      <option key={ast.id || code} value={code}>
-                        {code} — {name} {ast.lineName ? `(${ast.lineName})` : ""}
-                      </option>
-                    );
-                  })}
-                  {(!availableAssets || availableAssets.length === 0) && (!assets || assets.length === 0) && (
-                    <option value="FM-001">FM-001 — Rotary Filling Machine 48-Valve</option>
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label className="form-label">Production Line</label>
+                <label className="form-label">Production Line *</label>
                 <select
                   value={newLineId}
-                  onChange={(e) => setNewLineId(e.target.value)}
+                  onChange={(e) => handleLineSelectChange(e.target.value)}
                   className="form-input"
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
                   <option value="">-- Select Production Line --</option>
                   {(availableLines || []).map((line) => (
-                    <option key={line.id || line.code} value={line.code || line.id}>
+                    <option key={line.id || line.code} value={line.id || line.code}>
                       {line.name || line.line_name || line.code || line.id}
                     </option>
                   ))}
-                  {(!availableLines || availableLines.length === 0) && (
-                    <option value="Line 1 — Production">Line 1 — Production</option>
-                  )}
                 </select>
+                {formErrors.lineId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.lineId}</div>}
               </div>
 
               <div>
-                <label className="form-label">Operational Stage</label>
+                <label className="form-label">Machine / Equipment *</label>
                 <select
-                  value={newStage}
-                  onChange={(e) => setNewStage(e.target.value)}
-                  className="form-input"
-                  style={{ backgroundColor: "#FFFFFF", fontWeight: 700 }}
-                >
-                  <option value="PROCESSING">Processing Hall (Mixers, Pasteurizers, Silos, Tanks)</option>
-                  <option value="PACKAGING">Packaging Lines (Blow-molder, Filler, Capper, Packer)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="form-label">Severity Level</label>
-                <select
-                  value={newSeverity}
-                  onChange={(e) => setNewSeverity(e.target.value)}
+                  value={newAssetId}
+                  onChange={(e) => handleAssetSelectChange(e.target.value)}
                   className="form-input"
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="Critical">Critical (CCP / Safety / Regulatory Impact)</option>
-                  <option value="High">High (Extended Breakdown / High Scrap)</option>
-                  <option value="Medium">Medium (Speed / Performance Degradation)</option>
+                  <option value="">
+                    {filteredAssetsForLine.length === 0
+                      ? "No machines assigned to this production line"
+                      : "-- Select Machine / Equipment --"}
+                  </option>
+                  {filteredAssetsForLine.map((ast) => {
+                    const code = ast.asset_code || ast.assetCode || ast.tag || ast.id;
+                    const name = ast.name || ast.asset_name || ast.assetName || code;
+                    return (
+                      <option key={ast.id || code} value={code}>
+                        {code} — {name}
+                      </option>
+                    );
+                  })}
                 </select>
+                {newLineId && filteredAssetsForLine.length === 0 && (
+                  <div style={{ color: "#D97706", fontSize: "11px", marginTop: "4px" }}>
+                    No machines are currently assigned to this production line in Master Data.
+                  </div>
+                )}
+                {formErrors.assetId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.assetId}</div>}
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Production Stage *</label>
+                  <select
+                    value={newStage}
+                    onChange={(e) => { setNewStage(e.target.value); setFormErrors((p) => ({ ...p, stage: undefined })); }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF", fontWeight: 600 }}
+                  >
+                    {availableStagesForLine.map((st) => (
+                      <option key={st.value} value={st.value}>{st.label}</option>
+                    ))}
+                  </select>
+                  {formErrors.stage && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.stage}</div>}
+                </div>
+
+                <div>
+                  <label className="form-label">Problem Severity *</label>
+                  <select
+                    value={newSeverity}
+                    onChange={(e) => { setNewSeverity(e.target.value); setFormErrors((p) => ({ ...p, severity: undefined })); }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="Critical">Critical – Safety / CCP / Regulatory Risk</option>
+                    <option value="High">High – Major Breakdown / High Scrap</option>
+                    <option value="Medium">Medium – Performance Reduction</option>
+                    <option value="Low">Low – Minor Issue</option>
+                  </select>
+                  {formErrors.severity && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.severity}</div>}
+                </div>
+              </div>
+
+              <div>
+                <label className="form-label">Problem Description / Initial Findings *</label>
+                <textarea
+                  rows={3}
+                  placeholder="Describe what happened, symptoms observed, and initial impact..."
+                  value={newDescription}
+                  onChange={(e) => { setNewDescription(e.target.value); setFormErrors((p) => ({ ...p, description: undefined })); }}
+                  className="form-textarea"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.description && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.description}</div>}
+              </div>
+
+              <div style={{ fontSize: "11px", color: "var(--text-muted)", backgroundColor: "var(--bg-card-subtle)", padding: "8px 10px", borderRadius: "6px" }}>
+                Investigation ID, Created Date/Time, Created By, and Initial Status (Open) are assigned automatically.
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsCreateModalOpen(false)}>
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit">
-                  Launch Investigation
+                <Button variant="primary" type="submit" disabled={isCreating}>
+                  {isCreating ? "Saving..." : "Create Investigation"}
                 </Button>
               </div>
             </form>
@@ -792,14 +927,19 @@ export function Investigations() {
       )}
 
       {/* 5-WHY & 8D DETAIL MODAL */}
-      {selectedRcaDetail && (
+      {/* INVESTIGATION DETAIL WORKSPACE (All 11 Sections) */}
+      {selectedRcaDetail && (() => {
+        const linkedEvidence = evidenceList.filter((ev) => ev.rcaId === selectedRcaDetail.id);
+        const linkedHypotheses = hypotheses.filter((h) => h.rcaId === selectedRcaDetail.id);
+        const linkedActions = capaActions.filter((a) => a.rcaId === selectedRcaDetail.id);
+        return (
         <div className="modal-backdrop" onClick={() => setSelectedRcaDetail(null)}>
-          <div className="modal-content" style={{ maxWidth: "700px", margin: "16px", maxHeight: "85vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: "820px", margin: "16px", maxHeight: "88vh", overflowY: "auto" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <FileText size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  {selectedRcaDetail.id} — 5-Why & 8D Dossier
+                  {selectedRcaDetail.id} — {selectedRcaDetail.title}
                 </h2>
               </div>
               <button onClick={() => setSelectedRcaDetail(null)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -808,71 +948,216 @@ export function Investigations() {
             </div>
 
             <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "12px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Problem Definition</div>
-                <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "4px" }}>{selectedRcaDetail.problemStatement}</div>
+              {/* 1. Investigation Overview + 3. Machine & Production Line + 4. Severity + 5. Status */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px", backgroundColor: "var(--bg-card-subtle)", padding: "12px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "12px" }}>
+                <div>
+                  <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Investigation Overview</div>
+                  <div style={{ fontWeight: 700, color: "var(--text-primary)", marginTop: "2px" }}>{selectedRcaDetail.id}</div>
+                  <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>By: {selectedRcaDetail.leadInvestigator} • {selectedRcaDetail.eventDate || (selectedRcaDetail.createdAt ? String(selectedRcaDetail.createdAt).substring(0, 10) : "-")}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Machine &amp; Production Line</div>
+                  <div style={{ fontWeight: 700, color: "var(--text-primary)", marginTop: "2px" }}>{selectedRcaDetail.assetName || selectedRcaDetail.assetId || "-"}</div>
+                  <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>{selectedRcaDetail.lineName || selectedRcaDetail.lineId || "-"} ({selectedRcaDetail.stage || "PACKAGING"})</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Severity</div>
+                  <div style={{ marginTop: "4px" }}>
+                    <Badge variant={selectedRcaDetail.severity === "Critical" ? "rose" : selectedRcaDetail.severity === "High" ? "amber" : "cyan"}>
+                      {selectedRcaDetail.severity || "High"}
+                    </Badge>
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "10px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Investigation Status</div>
+                  <div style={{ marginTop: "4px" }}>
+                    <Badge variant={selectedRcaDetail.status?.includes("Validated") ? "emerald" : "amber"}>
+                      {selectedRcaDetail.status || "Open"} • {selectedRcaDetail.currentPhase || "Event"}
+                    </Badge>
+                  </div>
+                </div>
               </div>
 
-              {/* 5-Why Tree */}
+              {/* 2. Problem Description */}
+              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "12px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Problem Description</div>
+                <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", marginTop: "4px" }}>
+                  {selectedRcaDetail.problemStatement || "No problem description provided."}
+                </div>
+              </div>
+
+              {/* 6. Evidence & Files (Single Source of Truth from Evidence DB) */}
+              <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                  <h3 style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                    Evidence &amp; Files ({linkedEvidence.length})
+                  </h3>
+                  <Button variant="secondary" size="sm" onClick={() => { setSelectedRcaDetail(null); navigate("/ci/rca/evidence"); }} style={{ fontSize: "11px", padding: "4px 10px" }}>
+                    + Add Evidence
+                  </Button>
+                </div>
+                {linkedEvidence.length === 0 ? (
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)", padding: "8px 0" }}>
+                    No evidence attached to this investigation yet.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    {linkedEvidence.map((ev) => (
+                      <div key={ev.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", fontSize: "12px", gap: "8px" }}>
+                        <div>
+                          <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{ev.id} — {ev.title} <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>({ev.type})</span></div>
+                          <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>{ev.details}</div>
+                        </div>
+                        {ev.fileUrl && (
+                          <a href={ev.fileUrl} target="_blank" rel="noreferrer" style={{ fontSize: "11px", fontWeight: 700, color: "#0284C7", whiteSpace: "nowrap" }}>
+                            View File
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 7. Test Possible Causes (Hypothesis Testing inside Investigation Workspace) */}
+              <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "12px" }}>
+                <h3 style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", margin: "0 0 8px 0" }}>
+                  Test Possible Causes ({linkedHypotheses.length})
+                </h3>
+                {linkedHypotheses.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
+                    {linkedHypotheses.map((h) => (
+                      <div key={h.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", fontSize: "12px" }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 700, color: "var(--text-primary)" }}>{h.statement}</div>
+                          <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>Test Method: {h.testMethod}</div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <Badge variant={h.validationStatus === "Confirmed Root Cause" ? "emerald" : h.validationStatus === "Refuted" ? "rose" : "amber"}>
+                            {h.validationStatus}
+                          </Badge>
+                          {h.validationStatus === "In Progress" && validateRootCause && (
+                            <>
+                              <Button variant="secondary" size="sm" onClick={() => validateRootCause(selectedRcaDetail.id, h.id, true)} style={{ fontSize: "10px", padding: "3px 8px" }}>
+                                Confirm
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => validateRootCause(selectedRcaDetail.id, h.id, false)} style={{ fontSize: "10px", padding: "3px 8px" }}>
+                                Rule Out
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {addHypothesis && (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <input
+                      type="text"
+                      placeholder="Possible cause..."
+                      value={detailHypForm.statement}
+                      onChange={(e) => setDetailHypForm((p) => ({ ...p, statement: e.target.value }))}
+                      className="form-input"
+                      style={{ flex: 1, minWidth: "160px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
+                    />
+                    <input
+                      type="text"
+                      placeholder="How to test..."
+                      value={detailHypForm.testMethod}
+                      onChange={(e) => setDetailHypForm((p) => ({ ...p, testMethod: e.target.value }))}
+                      className="form-input"
+                      style={{ flex: 1, minWidth: "140px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
+                    />
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={async () => {
+                        if (!detailHypForm.statement.trim() || !detailHypForm.testMethod.trim()) {
+                          addToast("Enter both a possible cause and test method.", "warning");
+                          return;
+                        }
+                        await addHypothesis({ rcaId: selectedRcaDetail.id, statement: detailHypForm.statement.trim(), testMethod: detailHypForm.testMethod.trim() });
+                        setDetailHypForm({ statement: "", testMethod: "" });
+                      }}
+                      style={{ fontSize: "11px" }}
+                    >
+                      + Add Cause
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* 8. 5-Why Analysis */}
               <div>
                 <h3 style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "8px" }}>
-                  5-Why Causal Tree
+                  5-Why Analysis
                 </h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                  {selectedRcaDetail.whyTree?.map((w, idx) => (
-                    <div key={w.id} style={{ padding: "8px 12px", borderRadius: "6px", backgroundColor: idx === 4 ? "rgba(5, 150, 105, 0.08)" : "var(--bg-card-subtle)", border: idx === 4 ? "1px solid rgba(5, 150, 105, 0.3)" : "1px solid var(--border-subtle)" }}>
+                  {selectedRcaDetail.whyTree && selectedRcaDetail.whyTree.length > 0 ? selectedRcaDetail.whyTree.map((w, idx) => (
+                    <div key={w.id || idx} style={{ padding: "8px 12px", borderRadius: "6px", backgroundColor: idx === 4 ? "rgba(5, 150, 105, 0.08)" : "var(--bg-card-subtle)", border: idx === 4 ? "1px solid rgba(5, 150, 105, 0.3)" : "1px solid var(--border-subtle)" }}>
                       <div style={{ fontSize: "11px", fontWeight: 800, color: idx === 4 ? "#059669" : "#8C5B23" }}>
                         Why #{idx + 1}: {w.question}
                       </div>
                       <div style={{ fontSize: "12px", color: "var(--text-primary)", marginTop: "2px" }}>
-                        <strong>Answer:</strong> {w.answer || "Investigation in progress"}
+                        <strong>Answer:</strong> {w.answer || "Pending"}
                       </div>
                     </div>
-                  ))}
+                  )) : (
+                    <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>No 5-Why entries recorded yet.</div>
+                  )}
                 </div>
               </div>
 
-              {/* 8D Summary */}
+              {/* 9. 8D Investigation Progress & 10. Confirmed Root Cause */}
               {selectedRcaDetail.eightD && (
                 <div>
                   <h3 style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", marginBottom: "8px" }}>
-                    8D Containment & Permanent Action Summary
+                    8D Investigation Progress &amp; Confirmed Root Cause
                   </h3>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
                     <div style={{ padding: "8px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px" }}>
-                      <strong style={{ color: "#8C5B23" }}>D3 Containment:</strong>
-                      <div style={{ color: "var(--text-secondary)", marginTop: "2px" }}>{selectedRcaDetail.eightD.d3Containment || "Line stopped; interim containment active."}</div>
+                      <strong style={{ color: "#8C5B23" }}>Containment Action:</strong>
+                      <div style={{ color: "var(--text-secondary)", marginTop: "2px" }}>{selectedRcaDetail.eightD.d3Containment || "Pending"}</div>
                     </div>
                     <div style={{ padding: "8px", backgroundColor: "rgba(5, 150, 105, 0.08)", borderRadius: "6px", border: "1px solid rgba(5, 150, 105, 0.25)" }}>
-                      <strong style={{ color: "#059669" }}>D4 Validated Root Cause:</strong>
+                      <strong style={{ color: "#059669" }}>Confirmed Root Cause:</strong>
                       <div style={{ color: "var(--text-primary)", marginTop: "2px", fontWeight: 700 }}>
-                        {selectedRcaDetail.eightD?.d4RootCause || selectedRcaDetail.problemStatement || "Root cause validation in progress"}
+                        {selectedRcaDetail.eightD?.d4RootCause || "Under investigation"}
                       </div>
-                    </div>
-                    <div style={{ padding: "8px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", gridColumn: "span 2" }}>
-                      <strong style={{ color: "#0284C7" }}>D5 Corrective Action (CAPA):</strong>
-                      <div style={{ color: "var(--text-secondary)", marginTop: "2px" }}>{selectedRcaDetail.eightD.d5CorrectiveAction || "CAPA action item formulation pending."}</div>
                     </div>
                   </div>
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
-                <Button variant="secondary" onClick={() => setSelectedRcaDetail(null)}>
-                  Close Dossier
-                </Button>
-                {selectedRcaDetail.currentPhase && selectedRcaDetail.currentPhase !== "Event" && selectedRcaDetail.currentPhase !== "Closed" && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      const r = getPhaseRoute(selectedRcaDetail.currentPhase);
-                      setSelectedRcaDetail(null);
-                      navigate(r);
-                    }}
-                  >
-                    Go to {selectedRcaDetail.currentPhase}
+              {/* 11. Related Action Plans */}
+              <div style={{ border: "1px solid var(--border-subtle)", borderRadius: "8px", padding: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                  <h3 style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                    Related Action Plans ({linkedActions.length})
+                  </h3>
+                  <Button variant="secondary" size="sm" onClick={() => { setSelectedRcaDetail(null); navigate("/ci/capa/corrective"); }} style={{ fontSize: "11px", padding: "4px 10px" }}>
+                    Open Action Plans
                   </Button>
+                </div>
+                {linkedActions.length === 0 ? (
+                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>No action plans linked to this investigation yet.</div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    {linkedActions.map((act) => (
+                      <div key={act.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 10px", backgroundColor: "var(--bg-card-subtle)", borderRadius: "6px", fontSize: "12px" }}>
+                        <span><strong>{act.id}</strong> — {act.description}</span>
+                        <Badge variant={act.status === "Verified" || act.status === "Closed" ? "emerald" : "amber"}>{act.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
                 )}
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "12px" }}>
+                <Button variant="secondary" onClick={() => setSelectedRcaDetail(null)}>
+                  Close
+                </Button>
                 <Button
                   variant="secondary"
                   onClick={() => {
@@ -880,16 +1165,17 @@ export function Investigations() {
                     navigate("/ci/rca/occurrence");
                   }}
                 >
-                  Edit 5-Why Answers
+                  Edit 5-Why Analysis
                 </Button>
                 <Button variant="primary" onClick={() => { setSelectedRcaDetail(null); navigate("/ci/capa/corrective"); }}>
-                  View CAPA Actions
+                  View Action Plans
                 </Button>
               </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

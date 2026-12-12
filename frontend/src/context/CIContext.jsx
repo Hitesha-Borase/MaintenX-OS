@@ -28,6 +28,7 @@ export function CIProvider({ children }) {
   const [standards, setStandards] = useState([]);
   const [verifiedSolutions, setVerifiedSolutions] = useState([]);
   const [capexProjects, setCapexProjects] = useState([]);
+  const [responsibleUsers, setResponsibleUsers] = useState([]);
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -144,6 +145,16 @@ export function CIProvider({ children }) {
     }
   }, [activePlantId]);
 
+  const refreshResponsibleUsers = useCallback(async () => {
+    try {
+      const res = await ciService.getResponsibleUsers();
+      const data = res?.data || res;
+      if (Array.isArray(data)) setResponsibleUsers(data);
+    } catch (err) {
+      console.warn("API getResponsibleUsers error:", err.message);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     setIsLoading(true);
     await Promise.allSettled([
@@ -158,6 +169,7 @@ export function CIProvider({ children }) {
       refreshSolutions(),
       refreshCapex(),
       refreshDashboard(),
+      refreshResponsibleUsers(),
     ]);
     setIsLoading(false);
   }, [
@@ -172,6 +184,7 @@ export function CIProvider({ children }) {
     refreshSolutions,
     refreshCapex,
     refreshDashboard,
+    refreshResponsibleUsers,
   ]);
 
   useEffect(() => {
@@ -379,6 +392,7 @@ export function CIProvider({ children }) {
         logAuditEvent("CI_RCA_UPDATED", "RCA Investigation", rcaId, null, null, `RCA fields updated`);
       }
       addToast(`RCA ${rcaId} updated successfully.`, "success");
+      await refreshDashboard();
       return serverUpdated;
     } catch (err) {
       console.error("API updateInvestigation error:", err.message);
@@ -564,19 +578,20 @@ export function CIProvider({ children }) {
     }
   };
 
-  const verifyCapaEffectiveness = async (actionId, effectivenessResult) => {
+  const verifyCapaEffectiveness = async (actionId, effectivenessResult, verificationNotes, returnStatus) => {
     try {
-      const res = await ciService.verifyCapaEffectiveness(actionId, effectivenessResult);
+      const res = await ciService.verifyCapaEffectiveness(actionId, effectivenessResult, verificationNotes, returnStatus);
       const updated = res?.data !== undefined ? (res.data?.data !== undefined ? res.data.data : res.data) : res;
       setCapaActions((prev) =>
         prev.map((c) => (c.id === actionId ? { ...c, ...updated } : c))
       );
-      addToast(`CAPA ${actionId} verified effective! 21 CFR signature recorded.`, "success");
+      addToast(`Action ${actionId} verification saved (${updated?.status || effectivenessResult}).`, "success");
       await refreshCapa();
       await refreshDashboard();
+      return updated;
     } catch (err) {
       console.error("API verifyCapaEffectiveness error:", err.message);
-      addToast(`Error verifying CAPA: ${err.message}`, "error");
+      addToast(`Error verifying action: ${err.message}`, "error");
     }
   };
 
@@ -921,6 +936,8 @@ export function CIProvider({ children }) {
         launchRcaFromBadActor,
         availableAssets,
         availableLines,
+        responsibleUsers,
+        refreshResponsibleUsers,
         currentUser,
       }}
     >

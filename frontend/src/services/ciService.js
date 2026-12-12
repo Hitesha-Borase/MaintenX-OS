@@ -91,6 +91,10 @@ export const ciService = {
     return apiClient.post("/ci/rca/evidence", data);
   },
 
+  async uploadEvidenceFile(filePayload) {
+    return apiClient.post("/ci/rca/evidence/upload", filePayload);
+  },
+
   async updateEvidence(id, data) {
     return apiClient.put(`/ci/rca/evidence/${enc(id)}`, data);
   },
@@ -140,12 +144,20 @@ export const ciService = {
     return apiClient.patch(`/ci/capa/actions/${enc(id)}/status`, { status, completionDate, evidenceNotes });
   },
 
-  async verifyCapaEffectiveness(id, effectivenessResult) {
-    return apiClient.post(`/ci/capa/actions/${enc(id)}/verify`, { effectivenessResult });
+  async verifyCapaEffectiveness(id, effectivenessResult, verificationNotes, returnStatus) {
+    return apiClient.post(`/ci/capa/actions/${enc(id)}/verify`, {
+      effectivenessResult,
+      verificationNotes,
+      returnStatus
+    });
   },
 
   async deleteCapaAction(id) {
     return apiClient.delete(`/ci/capa/actions/${enc(id)}`);
+  },
+
+  async getResponsibleUsers() {
+    return apiClient.get("/ci/users");
   },
 
   // 7. Loss Analysis

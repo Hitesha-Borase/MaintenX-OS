@@ -313,9 +313,16 @@ export function MaintenanceDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {assets.slice(0, 5).map((a) => {
-                  const isOp = a.status === "Operational";
-                  const isBD = a.status === "Breakdown";
+                {assets.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: "center", padding: "24px", color: "var(--text-muted)", fontSize: "12px" }}>
+                      No equipment records found. Click Register New Machine to add equipment.
+                    </td>
+                  </tr>
+                ) : (
+                  assets.slice(0, 5).map((a) => {
+                  const isOp = a.status === "Operational" || a.status === "OPERATIONAL";
+                  const isBD = a.status === "Breakdown" || a.status === "OUT OF SERVICE";
                   const badgeVar = isOp ? "emerald" : isBD ? "rose" : "amber";
 
                   return (
@@ -330,16 +337,20 @@ export function MaintenanceDashboard() {
                       </td>
                       <td>
                         <Badge variant={badgeVar} dot={isOp || isBD}>
-                          {a.status}
+                          {a.status || "—"}
                         </Badge>
                       </td>
                       <td>
-                        <span style={{ fontFamily: "var(--font-mono)", fontWeight: 800, color: a.health > 80 ? "#059669" : a.health > 60 ? "#D97706" : "#DC2626" }}>
-                          {a.health}%
-                        </span>
+                        {a.health != null ? (
+                          <span style={{ fontFamily: "var(--font-mono)", fontWeight: 800, color: a.health > 80 ? "#059669" : a.health > 60 ? "#D97706" : "#DC2626" }}>
+                            {a.health}%
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>N/A</span>
+                        )}
                       </td>
-                      <td style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: a.vibration > 3.0 ? "#DC2626" : "var(--text-primary)" }}>
-                        {a.vibration} mm/s
+                      <td style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: Number(a.vibration) > 3.0 ? "#DC2626" : "var(--text-primary)" }}>
+                        {a.vibration != null ? `${a.vibration} mm/s` : "N/A"}
                       </td>
                       <td style={{ textAlign: "right" }}>
                         <Button variant="ghost" size="sm" onClick={() => navigate(`/maintenance/assets/${a.id}`)}>
@@ -348,7 +359,7 @@ export function MaintenanceDashboard() {
                       </td>
                     </tr>
                   );
-                })}
+                }))}
               </tbody>
             </table>
           </div>
@@ -388,7 +399,14 @@ export function MaintenanceDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {activeWOs.slice(0, 5).map((wo) => {
+                {activeWOs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: "center", padding: "24px", color: "var(--text-muted)", fontSize: "12px" }}>
+                      No work orders available.
+                    </td>
+                  </tr>
+                ) : (
+                  activeWOs.slice(0, 5).map((wo) => {
                   const isP1 = wo.priority?.includes("P1");
                   const isP2 = wo.priority?.includes("P2");
 
@@ -404,14 +422,14 @@ export function MaintenanceDashboard() {
                       </td>
                       <td>
                         <Badge variant={isP1 ? "rose" : isP2 ? "amber" : "cyan"}>
-                          {wo.priority?.split(" - ")[0] || "P2"}
+                          {wo.priority?.split(" - ")[0] || "—"}
                         </Badge>
                       </td>
                       <td>
                         <Badge variant="slate">{wo.status}</Badge>
                       </td>
                       <td style={{ fontSize: "12px", color: "#0284C7", fontWeight: 600 }}>
-                        {wo.assignedTechnician}
+                        {wo.assignedTechnician || "Unassigned"}
                       </td>
                       <td style={{ textAlign: "right" }}>
                         <Button
@@ -424,7 +442,7 @@ export function MaintenanceDashboard() {
                       </td>
                     </tr>
                   );
-                })}
+                }))}
               </tbody>
             </table>
           </div>

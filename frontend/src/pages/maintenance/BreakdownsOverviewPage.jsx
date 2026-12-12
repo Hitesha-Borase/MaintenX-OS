@@ -66,9 +66,13 @@ export function BreakdownsOverviewPage() {
         />
         <StatCard
           title="Avg Plant MTTR"
-          value="1.4 hrs"
+          value={(() => {
+            const resolved = breakdowns.filter((b) => b.status === "Resolved" && b.durationMinutes);
+            if (resolved.length === 0) return "N/A";
+            const avgHrs = resolved.reduce((acc, b) => acc + Number(b.durationMinutes || 0), 0) / 60 / resolved.length;
+            return `${avgHrs.toFixed(1)} hrs`;
+          })()}
           unit="Repair Time"
-          trend={{ value: "Target: 1.2 hrs", isPositive: false, text: "" }}
           icon={Clock}
           colorVariant="amber"
         />
@@ -76,7 +80,6 @@ export function BreakdownsOverviewPage() {
           title="Resolved Incidents"
           value={breakdowns.filter((b) => b.status === "Resolved").length.toString()}
           unit="Resolved"
-          trend={{ value: "100% RCAs recorded", isPositive: true, text: "" }}
           icon={CheckCircle2}
           colorVariant="emerald"
         />
@@ -105,7 +108,14 @@ export function BreakdownsOverviewPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredBreakdowns.map((b) => {
+              {filteredBreakdowns.length === 0 ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No breakdown records available.
+                  </td>
+                </tr>
+              ) : (
+                filteredBreakdowns.map((b) => {
                 const isResolved = b.status === "Resolved";
 
                 return (
@@ -124,7 +134,7 @@ export function BreakdownsOverviewPage() {
                       {b.symptom}
                     </td>
                     <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: isResolved ? "var(--text-primary)" : "#EF4444" }}>
-                      {b.durationMinutes || 35} mins
+                      {b.durationMinutes != null ? `${b.durationMinutes} mins` : "—"}
                     </td>
                     <td style={{ fontSize: "12px", color: "var(--text-primary)" }}>{b.technician}</td>
                     <td>
@@ -150,7 +160,7 @@ export function BreakdownsOverviewPage() {
                     </td>
                   </tr>
                 );
-              })}
+              }))}
             </tbody>
           </table>
         </div>

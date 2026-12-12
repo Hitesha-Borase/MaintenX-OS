@@ -1,25 +1,33 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ShieldAlert,
   Download,
-  AlertTriangle,
-  ArrowRight,
-  Sparkles,
-  SearchCode,
-  ShieldCheck,
-  Percent,
   Plus,
+  DollarSign,
+  PackageX,
+  CheckCircle2,
+  AlertTriangle,
+  Search,
   Trash2,
-  X
+  X,
+  ExternalLink
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { StatCard } from "../../../components/common/StatCard";
 import { Badge } from "../../../components/common/Badge";
 import { Button } from "../../../components/common/Button";
-import { useApp } from "../../../context/AppContext";
 import { useCI } from "../../../context/CIContext";
-import { ciService } from "../../../services/ciService";
+import { useApp } from "../../../context/AppContext";
+
+const QUALITY_ISSUE_CATEGORIES = [
+  "Packaging Defect",
+  "Weight / Fill Issue",
+  "Contamination / Foreign Material",
+  "Temperature / Cooking Deviation",
+  "Labeling Error",
+  "Other"
+];
 
 export function QualityLoss() {
   const navigate = useNavigate();
@@ -29,105 +37,181 @@ export function QualityLoss() {
     createLoss,
     deleteLoss,
     refreshLosses,
-    initiateRCA
+    availableLines = [],
+    investigations = [],
+    currentUser
   } = useCI();
 
   useEffect(() => {
     refreshLosses?.();
   }, [refreshLosses]);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [stageFilter, setStageFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
+
+  const reporterName = typeof currentUser === "string" ? currentUser : currentUser?.name || currentUser?.email || "";
+  const todayStr = new Date().toISOString().substring(0, 10);
+
   const [formData, setFormData] = useState({
-    eventName: "",
-    category: "Quality Loss",
-    stage: "PROCESSING",
-    assetId: "AST-002",
+    materialName: "",
+    batchNumber: "",
     lineId: "",
-    hoursLost: "0",
+    stage: "PACKAGING",
+    eventName: "",
     unitsLost: "",
-    financialImpactUSD: ""
+    issueCategory: "Packaging Defect",
+    financialImpactUSD: "",
+    linkedRcaId: "",
+    date: todayStr
   });
 
-  const qualityLosses = useMemo(() => {
-    return lossRecords.filter((l) => {
-      const cat = (l.category || "").toLowerCase();
-      return cat.includes("quality") || cat.includes("defect") || cat.includes("reject");
+  const lineMap = useMemo(() => {
+    const map = {};
+    availableLines.forEach((l) => {
+      map[l.id] = l;
+      if (l.code) map[l.code] = l;
     });
+    return map;
+  }, [availableLines]);
+
+  const investigationMap = useMemo(() => {
+    const map = {};
+    investigations.forEach((inv) => {
+      map[inv.id] = inv;
+    });
+    return map;
+  }, [investigations]);
+
+  const qualityLosses = useMemo(() => {
+    return lossRecords.filter((l) => l.category?.toLowerCase().includes("quality"));
   }, [lossRecords]);
+
+  const filteredLosses = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return qualityLosses.filter((l) => {
+      const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "";
+      const matchesSearch =
+        !q ||
+        (l.id || "").toLowerCase().includes(q) ||
+        (l.eventName || "").toLowerCase().includes(q) ||
+        (l.materialName || "").toLowerCase().includes(q) ||
+        (l.batchNumber || "").toLowerCase().includes(q) ||
+        lineLabel.toLowerCase().includes(q);
+      const matchesStage = stageFilter === "ALL" || (l.stage || "PACKAGING") === stageFilter;
+      const matchesFrom = !dateFrom || (l.date && l.date >= dateFrom);
+      const matchesTo = !dateTo || (l.date && l.date <= dateTo);
+      return matchesSearch && matchesStage && matchesFrom && matchesTo;
+    });
+  }, [qualityLosses, searchQuery, stageFilter, dateFrom, dateTo, lineMap]);
 
   const totalQualityCost = useMemo(() => {
     return qualityLosses.reduce((acc, l) => acc + (Number(l.financialImpactUSD) || 0), 0);
   }, [qualityLosses]);
 
-  const totalUnitsLost = useMemo(() => {
+  const totalRejectedUnits = useMemo(() => {
     return qualityLosses.reduce((acc, l) => acc + (Number(l.unitsLost) || 0), 0);
   }, [qualityLosses]);
 
-  const fpyPercentage = useMemo(() => {
-    if (totalUnitsLost === 0) return "100.0%";
-    const standardVolume = 50000;
-    const rate = Math.max(90, ((standardVolume - totalUnitsLost) / standardVolume) * 100);
-    return `${rate.toFixed(1)}%`;
-  }, [totalUnitsLost]);
+  const uniqueBatchesWithIssues = useMemo(() => {
+    const set = new Set();
+    qualityLosses.forEach((l) => {
+      set.add(l.batchNumber || l.id);
+    });
+    return set.size;
+  }, [qualityLosses]);
 
-  const qualityCauses = useMemo(() => {
-    if (qualityLosses.length === 0) return [];
-    return qualityLosses.map((q) => ({
-      id: q.id,
-      cause: q.eventName || q.category,
-      pct: totalQualityCost > 0 ? `${Math.round(((q.financialImpactUSD || 0) / totalQualityCost) * 100)}%` : "0%",
-      batch: q.assetId || "Batch NCR",
-      stage: q.stage || "PROCESSING",
-      units: q.unitsLost || 0,
-      cost: `$${(Number(q.financialImpactUSD) || 0).toLocaleString()}`,
-      status: q.linkedRcaId ? "Under RCA 2.0" : "Quarantined",
-      linkedRcaId: q.linkedRcaId
-    }));
-  }, [qualityLosses, totalQualityCost]);
+  // Only show percentage when real production output vs rejected data is available; otherwise N/A
+  const firstTimePassRate = useMemo(() => {
+    if (qualityLosses.length === 0) return "N/A";
+    const totalExpected = qualityLosses.reduce((acc, l) => acc + (Number(l.expectedOutput) || 0), 0);
+    if (totalExpected > 0) {
+      const rate = Math.max(0, Math.min(100, ((totalExpected - totalRejectedUnits) / totalExpected) * 100));
+      return `${rate.toFixed(1)}%`;
+    }
+    return "N/A";
+  }, [qualityLosses, totalRejectedUnits]);
+
+  const paretoCauses = useMemo(() => {
+    const grouped = {};
+    qualityLosses.forEach((l) => {
+      const key = l.issueCategory || "Other";
+      if (!grouped[key]) grouped[key] = { category: key, count: 0, cost: 0, units: 0 };
+      grouped[key].count += 1;
+      grouped[key].cost += Number(l.financialImpactUSD) || 0;
+      grouped[key].units += Number(l.unitsLost) || 0;
+    });
+    return Object.values(grouped).sort((a, b) => b.cost - a.cost || b.count - a.count);
+  }, [qualityLosses]);
 
   const handleExportCSV = () => {
-    const headers = "Defect Cause,Stage,Affected Batch,Units Rejected,Financial Loss,OEE Impact %,Disposition\n";
-    const rows = qualityCauses
-      .map((q) => `"${q.cause}","${q.stage}","${q.batch}",${q.units},"${q.cost}","${q.pct}","${q.status}"`)
+    if (filteredLosses.length === 0) {
+      addToast("No quality problem records to export.", "info");
+      return;
+    }
+    const headers = "Loss ID,Product Name,Batch Number,Production Line,Stage,Issue Category,Quality Problem,Rejected Units,Quality Cost ($),Related Investigation,Reported By,Date\n";
+    const rows = filteredLosses
+      .map((l) => {
+        const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "-";
+        return `"${l.id}","${(l.materialName || "-").replace(/"/g, '""')}","${l.batchNumber || "-"}","${lineLabel}","${l.stage || "PACKAGING"}","${l.issueCategory || "-"}","${(l.eventName || "").replace(/"/g, '""')}",${l.unitsLost},${l.financialImpactUSD},"${l.linkedRcaId || "-"}","${l.reportedBy || "-"}","${l.date}"`;
+      })
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Quality_Loss_Analysis_${new Date().toISOString().substring(0, 10)}.csv`;
+    a.download = `Quality_Loss_${todayStr}.csv`;
     a.click();
-    addToast("Quality loss analysis exported to CSV.", "info");
+    addToast("Quality loss records exported to CSV.", "info");
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.eventName.trim()) {
-      addToast("Please provide a quality defect description.", "warning");
-      return;
-    }
+    const errors = {};
+    if (!formData.materialName.trim()) errors.materialName = "Please enter Product Name.";
+    if (!formData.batchNumber.trim()) errors.batchNumber = "Please enter Batch Number.";
+    if (!formData.lineId) errors.lineId = "Please select a Production Line.";
+    if (!formData.eventName.trim()) errors.eventName = "Please describe the quality problem.";
+    if (formData.unitsLost === "" || Number(formData.unitsLost) < 0) errors.unitsLost = "Please enter Defective Quantity.";
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const selectedLine = availableLines.find((l) => l.id === formData.lineId);
+
     setIsSubmitting(true);
     try {
       await createLoss({
-        eventName: formData.eventName.trim(),
-        category: "Quality Loss",
+        category: "Quality / Defect Loss",
         stage: formData.stage,
-        assetId: formData.assetId || "AST-002",
-        lineId: formData.lineId || "",
-        hoursLost: 0,
+        lineId: formData.lineId,
+        lineName: selectedLine?.name || formData.lineId,
+        materialName: formData.materialName.trim(),
+        batchNumber: formData.batchNumber.trim(),
+        issueCategory: formData.issueCategory,
+        eventName: formData.eventName.trim(),
         unitsLost: Number(formData.unitsLost) || 0,
-        financialImpactUSD: Number(formData.financialImpactUSD) || 0
+        financialImpactUSD: Number(formData.financialImpactUSD) || 0,
+        linkedRcaId: formData.linkedRcaId || null,
+        reportedBy: reporterName || null,
+        date: formData.date || todayStr
       });
       setIsCreateModalOpen(false);
+      setFormErrors({});
       setFormData({
-        eventName: "",
-        category: "Quality Loss",
-        stage: "PROCESSING",
-        assetId: "AST-002",
+        materialName: "",
+        batchNumber: "",
         lineId: "",
-        hoursLost: "0",
+        stage: "PACKAGING",
+        eventName: "",
         unitsLost: "",
-        financialImpactUSD: ""
+        issueCategory: "Packaging Defect",
+        financialImpactUSD: "",
+        linkedRcaId: "",
+        date: todayStr
       });
     } catch (err) {
       console.error("Create quality loss error:", err);
@@ -137,349 +221,424 @@ export function QualityLoss() {
   };
 
   const handleDelete = async (id, name) => {
-    if (window.confirm(`Delete quality defect record "${name || id}"?`)) {
+    if (window.confirm(`Delete quality loss record "${name || id}"?`)) {
       await deleteLoss(id);
     }
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1200px", margin: "0 auto", minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Quality Loss Analysis
-            </h1>
-            <Badge variant={totalQualityCost > 0 ? "amber" : "emerald"}>
-              {totalQualityCost > 0 ? `$${totalQualityCost.toLocaleString()} QUALITY GAP` : "100% QUALITY CONFORMANCE"}
-            </Badge>
-          </div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-            First Pass Yield (FPY), batch deviations, out-of-spec quarantine, and thermal hold defects.
-          </div>
+          <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
+            Quality Loss
+          </h1>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "4px" }}>
+            Track product quality problems, defective batches, rejected units, and quality costs.
+          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => setIsCreateModalOpen(true)}
-            style={{ fontSize: "12px", padding: "7px 12px" }}
-          >
-            Log Quality Incident
-          </Button>
           <Button variant="secondary" icon={Download} onClick={handleExportCSV} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Export CSV
           </Button>
-          <Button variant="secondary" onClick={() => navigate("/ci/rca/investigations")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            RCA Investigations
-          </Button>
-          <Button variant="secondary" icon={ArrowRight} onClick={() => navigate("/ci/loss/yield")} style={{ fontSize: "12px", padding: "7px 12px" }}>
-            Yield Loss Hub
+          <Button variant="primary" icon={Plus} onClick={() => { setFormErrors({}); setIsCreateModalOpen(true); }} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            Report Quality Problem
           </Button>
         </div>
       </div>
 
-      {/* KPI Tickers */}
+      {/* KPI Cards */}
       <div
-        className="kpi-grid-responsive grid-4"
+        className="kpi-grid-responsive"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
           gap: "12px",
           width: "100%",
           minWidth: 0
         }}
       >
         <StatCard
-          title="Total Quality Loss"
+          title="Total Quality Cost"
           value={`$${totalQualityCost.toLocaleString()}`}
-          unit="Financial Loss"
-          trend={{ value: totalQualityCost > 0 ? "Non-conformance cost logged" : "Zero quality loss logged", isPositive: totalQualityCost === 0, text: "" }}
-          icon={ShieldAlert}
-          colorVariant={totalQualityCost > 0 ? "rose" : "emerald"}
+          unit="Financial impact of defects"
+          icon={DollarSign}
+          colorVariant="rose"
         />
         <StatCard
-          title="Batch Non-Conformances"
-          value={qualityLosses.length.toString()}
-          unit="Incidents"
-          trend={{ value: qualityLosses.length > 0 ? "Under review / disposition" : "Zero non-conformances", isPositive: qualityLosses.length === 0, text: "" }}
+          title="Batches with Quality Issues"
+          value={uniqueBatchesWithIssues.toString()}
+          unit="Batches needing rework or hold"
           icon={AlertTriangle}
-          colorVariant={qualityLosses.length > 0 ? "amber" : "emerald"}
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          colorVariant="amber"
         />
         <StatCard
-          title="First Pass Yield (FPY)"
-          value={fpyPercentage}
-          unit="Quality Rate"
-          trend={{ value: totalUnitsLost > 0 ? "Slight scrap/rework impact" : "100% Conformance", isPositive: totalUnitsLost === 0, text: "" }}
-          icon={Percent}
-          colorVariant="cyan"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-        <StatCard
-          title="Defective Units"
-          value={totalUnitsLost.toLocaleString()}
-          unit="Units Rejected"
-          trend={{ value: totalUnitsLost > 0 ? "Quarantined material" : "Zero scrap", isPositive: totalUnitsLost === 0, text: "" }}
-          icon={ShieldCheck}
+          title="First-Time Pass Rate"
+          value={firstTimePassRate}
+          unit="Batches passing inspection first time"
+          icon={CheckCircle2}
           colorVariant="emerald"
-          onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        />
+        <StatCard
+          title="Rejected Units"
+          value={totalRejectedUnits.toLocaleString()}
+          unit="Total defective units"
+          icon={PackageX}
+          colorVariant="cyan"
         />
       </div>
 
-      {/* Quality Loss Breakdown Card */}
-      <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
-          <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Root Quality Loss Pareto Causes
-          </h3>
-          <Badge variant="cyan">{qualityCauses.length} INCIDENTS LOGGED</Badge>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          {qualityCauses.length === 0 ? (
-            <div style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
-              No quality loss incidents recorded in current cycle.
-            </div>
-          ) : (
-            qualityCauses.map((q) => (
+      {/* Main Quality Loss Reasons (only shown when real records exist) */}
+      {paretoCauses.length > 0 && (
+        <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
+          <h2 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: "0 0 12px 0" }}>
+            Main Quality Loss Reasons
+          </h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "10px" }}>
+            {paretoCauses.map((c) => (
               <div
-                key={q.id}
+                key={c.category}
                 style={{
-                  padding: "12px 14px",
+                  padding: "12px",
                   borderRadius: "10px",
                   backgroundColor: "var(--bg-card-subtle)",
-                  border: "1px solid var(--border-subtle)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px"
+                  border: "1px solid var(--border-subtle)"
                 }}
               >
-                <div style={{ minWidth: "220px", flex: 1 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "13px", fontWeight: 800, color: "var(--text-primary)" }}>
-                      {q.cause}
-                    </span>
-                    <Badge variant={q.stage === "PROCESSING" ? "amber" : "cyan"}>
-                      {q.stage}
-                    </Badge>
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px", display: "flex", gap: "12px", flexWrap: "wrap" }}>
-                    <span>ID: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{q.id}</strong></span>
-                    <span>Batch/Asset: <strong style={{ color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>{q.batch}</strong></span>
-                    <span>Units Rejected: <strong style={{ color: "var(--text-primary)" }}>{Number(q.units).toLocaleString()}</strong></span>
-                    <span>Financial Loss: <strong style={{ color: "#DC2626" }}>{q.cost}</strong></span>
-                    <span>Status: <strong style={{ color: "#8C5B23" }}>{q.status}</strong></span>
-                  </div>
+                <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>{c.category}</div>
+                <div style={{ fontSize: "18px", fontWeight: 800, color: "#DC2626", marginTop: "4px", fontFamily: "var(--font-mono)" }}>
+                  ${c.cost.toLocaleString()}
                 </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <span style={{ fontSize: "14px", fontWeight: 800, color: "#DC2626", fontFamily: "var(--font-mono)" }}>
-                    {q.pct}
-                  </span>
-
-                  <button
-                    onClick={() => {
-                      if (q.linkedRcaId) {
-                        navigate("/ci/rca/investigations");
-                      } else {
-                        initiateRCA(q.batch, null, `Quality Deviation — ${q.cause}`);
-                        navigate("/ci/rca/investigations");
-                      }
-                    }}
-                    style={{
-                      padding: "5px 10px",
-                      borderRadius: "6px",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      backgroundColor: "var(--bg-card-subtle)",
-                      color: "var(--text-primary)",
-                      border: "1px solid var(--border-subtle)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px"
-                    }}
-                  >
-                    <SearchCode size={12} />
-                    <span>RCA 8D</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleDelete(q.id, q.cause)}
-                    title="Delete quality incident"
-                    style={{
-                      width: "28px",
-                      height: "28px",
-                      borderRadius: "6px",
-                      backgroundColor: "transparent",
-                      color: "#DC2626",
-                      border: "1px solid rgba(220, 38, 38, 0.2)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center"
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  {c.count} {c.count === 1 ? "incident" : "incidents"} · {c.units.toLocaleString()} units
                 </div>
               </div>
-            ))
-          )}
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Table Card */}
+      <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, flexWrap: "wrap" }}>
+            <div style={{ position: "relative", minWidth: "220px", flex: 1, maxWidth: "340px" }}>
+              <Search size={14} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+              <input
+                type="text"
+                placeholder="Search by ID, product, batch, line, or problem..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="form-input"
+                style={{ paddingLeft: "32px", fontSize: "12px", width: "100%" }}
+              />
+            </div>
+
+            <select
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value)}
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "7px 10px" }}
+            >
+              <option value="ALL">All Stages</option>
+              <option value="PROCESSING">Processing</option>
+              <option value="PACKAGING">Packaging</option>
+            </select>
+
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              title="From Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              title="To Date"
+              className="form-input"
+              style={{ fontSize: "12px", width: "auto", padding: "6px 10px" }}
+            />
+          </div>
+          <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
+            {filteredLosses.length} {filteredLosses.length === 1 ? "record" : "records"}
+          </span>
+        </div>
+
+        <div style={{ overflowX: "auto", width: "100%" }}>
+          <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Loss ID</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Product & Batch</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Quality Problem</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Production Line</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Rejected Units</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Quality Cost</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Related Investigation</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Date</th>
+                <th style={{ padding: "11px 14px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLosses.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>
+                    No quality problems reported. Click <strong>Report Quality Problem</strong> to add a record.
+                  </td>
+                </tr>
+              ) : (
+                filteredLosses.map((l) => {
+                  const lineLabel = l.lineName || lineMap[l.lineId]?.name || l.lineId || "—";
+                  const linkedInv = l.linkedRcaId ? investigationMap[l.linkedRcaId] : null;
+                  return (
+                    <tr key={l.id} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontSize: "12px", fontWeight: 700, color: "var(--text-muted)" }}>
+                        {l.id}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}>{l.materialName || "—"}</div>
+                        {l.batchNumber && (
+                          <div style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>Batch: {l.batchNumber}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "13px" }}>{l.eventName}</div>
+                        {l.issueCategory && <Badge variant="amber">{l.issueCategory}</Badge>}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)" }}>{lineLabel}</div>
+                        <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{l.stage || "PACKAGING"}</div>
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#D97706", fontSize: "13px" }}>
+                        {Number(l.unitsLost || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontFamily: "var(--font-mono)", fontWeight: 700, color: "#DC2626", fontSize: "13px" }}>
+                        ${Number(l.financialImpactUSD || 0).toLocaleString()}
+                      </td>
+                      <td style={{ padding: "12px 14px" }}>
+                        {l.linkedRcaId ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/ci/rca/investigations/${l.linkedRcaId}`)}
+                            style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", color: "#8C5B23", textAlign: "left" }}
+                          >
+                            <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              {l.linkedRcaId} <ExternalLink size={11} />
+                            </div>
+                            {linkedInv && (
+                              <div style={{ fontSize: "11px", color: "var(--text-muted)", maxWidth: "160px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {linkedInv.title}
+                              </div>
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ padding: "12px 14px", fontSize: "12px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                        {l.date}
+                      </td>
+                      <td style={{ padding: "12px 14px", textAlign: "right" }}>
+                        <button
+                          onClick={() => handleDelete(l.id, l.eventName)}
+                          title="Delete Record"
+                          style={{ width: "30px", height: "30px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", color: "#EF4444", border: "1px solid var(--border-subtle)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
 
-      {/* ========================================================================= */}
-      {/* LOG QUALITY INCIDENT MODAL */}
-      {/* ========================================================================= */}
+      {/* Report Quality Problem Modal */}
       {isCreateModalOpen && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: "rgba(0,0,0,0.5)",
-            backdropFilter: "blur(4px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "16px"
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: "#FFFFFF",
-              borderRadius: "14px",
-              padding: "24px",
-              width: "100%",
-              maxWidth: "520px",
-              boxShadow: "0 20px 40px rgba(0,0,0,0.2)",
-              border: "1px solid var(--border-subtle)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+        <div className="modal-backdrop" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: "560px", margin: "16px", width: "100%" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <ShieldAlert size={20} color="#C89547" />
-                <h3 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log Quality Non-Conformance Incident
-                </h3>
+                <ShieldAlert size={18} color="#C89547" />
+                <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+                  Report Quality Problem
+                </h2>
               </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                style={{ background: "transparent", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
-              >
+              <button onClick={() => setIsCreateModalOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Defect Cause / Non-Conformance *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Pasteurizer Thermal Hold Deviation"
-                  value={formData.eventName}
-                  onChange={(e) => setFormData({ ...formData, eventName: e.target.value })}
-                  style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                />
+            <form onSubmit={handleCreateSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", maxHeight: "82vh", overflowY: "auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Product Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Smoked Bacon 500g"
+                    value={formData.materialName}
+                    onChange={(e) => {
+                      setFormData({ ...formData, materialName: e.target.value });
+                      if (formErrors.materialName) setFormErrors((p) => ({ ...p, materialName: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                  {formErrors.materialName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.materialName}</div>}
+                </div>
+
+                <div>
+                  <label className="form-label">Batch Number *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., BATCH-2026-104"
+                    value={formData.batchNumber}
+                    onChange={(e) => {
+                      setFormData({ ...formData, batchNumber: e.target.value });
+                      if (formErrors.batchNumber) setFormErrors((p) => ({ ...p, batchNumber: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                  {formErrors.batchNumber && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.batchNumber}</div>}
+                </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Plant Stage
-                  </label>
+                  <label className="form-label">Production Line *</label>
+                  <select
+                    value={formData.lineId}
+                    onChange={(e) => {
+                      setFormData({ ...formData, lineId: e.target.value });
+                      if (formErrors.lineId) setFormErrors((p) => ({ ...p, lineId: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <option value="">-- Select Production Line --</option>
+                    {availableLines.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name || l.code || l.id}
+                      </option>
+                    ))}
+                  </select>
+                  {formErrors.lineId && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.lineId}</div>}
+                </div>
+
+                <div>
+                  <label className="form-label">Quality Issue Category *</label>
+                  <select
+                    value={formData.issueCategory}
+                    onChange={(e) => setFormData({ ...formData, issueCategory: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    {QUALITY_ISSUE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Defective Quantity *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={formData.unitsLost}
+                    onChange={(e) => {
+                      setFormData({ ...formData, unitsLost: e.target.value });
+                      if (formErrors.unitsLost) setFormErrors((p) => ({ ...p, unitsLost: "" }));
+                    }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                  {formErrors.unitsLost && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.unitsLost}</div>}
+                </div>
+                <div>
+                  <label className="form-label">Financial Loss ($)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="0.00"
+                    value={formData.financialImpactUSD}
+                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Production Stage</label>
                   <select
                     value={formData.stage}
                     onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                    className="form-input"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="PROCESSING">Processing Hall</option>
-                    <option value="PACKAGING">Packaging Lines</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Line ID
-                  </label>
-                  <select
-                    value={formData.lineId}
-                    onChange={(e) => setFormData({ ...formData, lineId: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  >
-                    <option value="">Select Line</option>
-                    <option value="LIN-02">Line 2 — High Speed PET</option>
+                    <option value="PACKAGING">Packaging</option>
+                    <option value="PROCESSING">Processing</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                  Affected Asset / Batch Equipment
-                </label>
+                <label className="form-label">Quality Problem *</label>
+                <textarea
+                  rows={2}
+                  placeholder="Describe the defect or quality issue found..."
+                  value={formData.eventName}
+                  onChange={(e) => {
+                    setFormData({ ...formData, eventName: e.target.value });
+                    if (formErrors.eventName) setFormErrors((p) => ({ ...p, eventName: "" }));
+                  }}
+                  className="form-textarea"
+                  style={{ backgroundColor: "#FFFFFF" }}
+                />
+                {formErrors.eventName && <div style={{ color: "#DC2626", fontSize: "11px", marginTop: "4px" }}>{formErrors.eventName}</div>}
+              </div>
+
+              <div>
+                <label className="form-label">Related Investigation (Optional)</label>
                 <select
-                  value={formData.assetId}
-                  onChange={(e) => setFormData({ ...formData, assetId: e.target.value })}
-                  style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
+                  value={formData.linkedRcaId}
+                  onChange={(e) => setFormData({ ...formData, linkedRcaId: e.target.value })}
+                  className="form-input"
+                  style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="PROC-PAST-01">PROC-PAST-01 (HTST Pasteurizer Unit)</option>
-                  <option value="PROC-MIX-01">PROC-MIX-01 (High-Shear Batch Mixer)</option>
-                  <option value="PROC-COOK-01">PROC-COOK-01 (Vacuum Deaerator)</option>
-                  <option value="PACK-FILL-01">PACK-FILL-01 (Rotary Aseptic Filler)</option>
-                  <option value="PACK-CAPP-01">PACK-CAPP-01 (High-Speed Capper)</option>
+                  <option value="">-- None (Optional) --</option>
+                  {investigations.map((inv) => (
+                    <option key={inv.id} value={inv.id}>
+                      {inv.id} — {inv.title}
+                      {inv.assetName || inv.lineName ? ` (${inv.assetName || inv.lineName})` : ""}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Defective Units Quarantined *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="1200"
-                    value={formData.unitsLost}
-                    onChange={(e) => setFormData({ ...formData, unitsLost: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                    Financial Loss ($) *
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    placeholder="1450"
-                    value={formData.financialImpactUSD}
-                    onChange={(e) => setFormData({ ...formData, financialImpactUSD: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
-                  />
-                </div>
+              <div style={{ padding: "10px 12px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", fontSize: "11px", color: "var(--text-muted)" }}>
+                Reported By: <strong>{reporterName || "Current User"}</strong>
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "12px" }}>
-                <Button variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "14px" }}>
+                <Button variant="secondary" type="button" onClick={() => setIsCreateModalOpen(false)}>
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Log Quality Incident to DB"}
+                  {isSubmitting ? "Saving..." : "Report Quality Problem"}
                 </Button>
               </div>
             </form>
@@ -489,4 +648,3 @@ export function QualityLoss() {
     </div>
   );
 }
-
