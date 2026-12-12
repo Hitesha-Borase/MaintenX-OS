@@ -335,28 +335,6 @@ export function CustomerOrders() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-          <Button 
-            variant="outline" 
-            icon={RefreshCw} 
-            onClick={() => {
-              fetchOrders();
-              addToast("Customer orders refreshed from live backend API", "success");
-            }} 
-            loading={loading}
-            style={{ fontSize: "13px" }}
-          >
-            Refresh
-          </Button>
-
-          <Button 
-            variant="outline" 
-            icon={Download} 
-            onClick={handleExportCSV} 
-            style={{ fontSize: "13px" }}
-          >
-            Export CSV
-          </Button>
-
           <button
             onClick={() => setIsAddModalOpen(true)}
             style={{
@@ -375,7 +353,7 @@ export function CustomerOrders() {
             }}
           >
             <Plus size={16} />
-            + Create Demand Order
+            Create Demand Order
           </button>
         </div>
       </div>

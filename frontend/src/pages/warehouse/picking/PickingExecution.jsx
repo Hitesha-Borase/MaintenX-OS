@@ -8,6 +8,7 @@ export function PickingExecution() {
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [barcodeInputs, setBarcodeInputs] = useState({});
 
   const fetchPickingExecution = async () => {
     try {
@@ -37,11 +38,13 @@ export function PickingExecution() {
     const name = item.name;
     const bin = item.targetBin || item.bin;
     const qty = item.requiredQuantity || item.qty;
+    const scannedBarcode = (barcodeInputs[id] || "").trim();
     try {
       const res = await warehouseService.confirmPickingExecution({
         id,
         orderRef: item.orderRef,
         lotNumber: item.lotNumber,
+        scannedBarcode: scannedBarcode || undefined,
         item: name,
         binLocation: bin || "Staging Dock",
         quantity: qty,
@@ -130,9 +133,26 @@ export function PickingExecution() {
                   </span>
                 </div>
                 <div style={{ fontSize: "14px", color: "#71717a", marginTop: "4px" }}>
-                  Location: <strong>{item.targetBin || item.bin || "Staging Dock"}</strong> <span style={{ margin: "0 4px" }}>•</span> Pick Target: <strong>{item.requiredQuantity || item.qty || "1 Pallet"}</strong>
+                  Location: <strong>{item.targetBin || item.bin || "Staging Dock"}</strong> <span style={{ margin: "0 4px" }}>•</span> Required: <strong>{item.requiredQuantity || item.qty || "1 Pallet"}</strong> <span style={{ margin: "0 4px" }}>•</span> Picked: <strong>{item.pickedQuantity || "0"}</strong>
                   {item.orderRef ? <> <span style={{ margin: "0 4px" }}>•</span> Order: <strong>{item.orderRef}</strong></> : null}
                 </div>
+                {isPending && (
+                  <div style={{ marginTop: "8px", display: "flex", alignItems: "center", gap: "8px" }}>
+                    <input
+                      type="text"
+                      value={barcodeInputs[item.id] || ""}
+                      onChange={(e) => setBarcodeInputs(prev => ({ ...prev, [item.id]: e.target.value }))}
+                      placeholder={`Scan / verify Lot (${item.lotNumber || "LOT"}) or Pallet`}
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: "8px",
+                        border: "1px solid #d4d4d8",
+                        fontSize: "12px",
+                        minWidth: "240px"
+                      }}
+                    />
+                  </div>
+                )}
               </div>
 
               <button 

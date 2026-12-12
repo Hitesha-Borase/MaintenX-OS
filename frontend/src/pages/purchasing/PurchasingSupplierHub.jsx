@@ -34,11 +34,13 @@ import { DataTable } from "../../components/tables/DataTable";
 import { Modal } from "../../components/common/Modal";
 import { INITIAL_PURCHASE_ORDERS, SUPPLIERS } from "../../data/mockPurchasing";
 import { useApp } from "../../context/AppContext";
+import { useMasterData } from "../../context/MasterDataContext";
 import warehouseService from "../../services/warehouseService";
 
 export function PurchasingSupplierHub() {
   const location = useLocation();
   const { addToast } = useApp();
+  const { skus = [] } = useMasterData();
 
   // Detect which menu item was clicked
   const isSuppliersPage = location.pathname.includes("supplier");
@@ -108,10 +110,13 @@ export function PurchasingSupplierHub() {
   const [selectedPoForModal, setSelectedPoForModal] = useState(null);
   const [editingPo, setEditingPo] = useState(null);
   const [supplierName, setSupplierName] = useState("");
-  const [orderItem, setOrderItem] = useState("");
-  const [orderQty, setOrderQty] = useState("");
-  const [totalAmount, setTotalAmount] = useState("");
-  const [deliveryDueDate, setDeliveryDueDate] = useState("");
+  const [poOrderDate, setPoOrderDate] = useState(() => new Date().toISOString().substring(0, 10));
+  const [deliveryDueDate, setDeliveryDueDate] = useState(() => new Date(Date.now() + 7 * 86400000).toISOString().substring(0, 10));
+  const [poCurrency, setPoCurrency] = useState("USD");
+  const [poTaxAmount, setPoTaxAmount] = useState("0");
+  const [poItems, setPoItems] = useState([
+    { skuId: "", skuCode: "", itemName: "", orderedQty: 1000, unit: "Kg", unitPrice: 1.0 }
+  ]);
 
   // Supplier Modals & Edit States
   const [selectedSupplierForModal, setSelectedSupplierForModal] = useState(null);
@@ -123,6 +128,7 @@ export function PurchasingSupplierHub() {
     supplierCode: "",
     category: "Raw Material Concentrate",
     materialsSupplied: "",
+    contactPerson: "",
     contactEmail: "",
     contactPhone: "",
     avgLeadTimeDays: 4,
@@ -131,42 +137,57 @@ export function PurchasingSupplierHub() {
 
   const totalPoSpend = purchaseOrders.reduce((sum, p) => sum + (p.totalAmountUSD || 0), 0);
 
-  // Handle PO Creation via Backend API
+  // Handle PO Creation via Backend API (multi-item)
   const handleCreatePO = async (e) => {
     e.preventDefault();
     const matchedSup = suppliers.find((s) => s.name === supplierName);
+    if (!supplierName) {
+      addToast("Please select an Approved Supplier.", "warning");
+      return;
+    }
+    if (!poItems.length || poItems.some((it) => !it.itemName || Number(it.orderedQty) <= 0)) {
+      addToast("Each PO item must have a valid Item and Ordered Quantity > 0.", "warning");
+      return;
+    }
+
+    const mappedItems = poItems.map((it) => {
+      const qty = Number(it.orderedQty) || 0;
+      const price = Number(it.unitPrice) || 0;
+      return {
+        skuId: it.skuId || null,
+        skuCode: it.skuCode || "",
+        itemName: it.itemName,
+        orderedQty: qty,
+        unit: it.unit || "Kg",
+        unitPrice: price,
+        lineTotal: Number((qty * price).toFixed(2)),
+      };
+    });
+
     const newPO = {
-      poNumber: `PO-SUP-2026-${Math.floor(600 + Math.random() * 400)}`,
+      poNumber: `PO-SUP-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+      supplierId: matchedSup?.id || null,
       supplierName,
-      supplierCode: matchedSup?.supplierCode || `VND-${Math.floor(10 + Math.random() * 90)}`,
-      orderDate: new Date().toISOString().substring(0, 10),
-      deliveryDueDate: deliveryDueDate || "2026-09-20",
-      totalAmountUSD: parseFloat(totalAmount) || 14500,
-      itemsCount: 1,
+      supplierCode: matchedSup?.supplierCode || "",
+      orderDate: poOrderDate,
+      expectedDeliveryDate: deliveryDueDate,
+      taxAmount: Number(poTaxAmount) || 0,
+      currency: poCurrency || "USD",
+      items: mappedItems,
       status: "Submitted",
       receivingStatus: "Pending Dock Arrival",
       buyer: "Materials Procurement Lead",
       priority: "Standard",
-      lines: [
-        {
-          item: orderItem,
-          qty: orderQty || "15,000 units",
-          unitPrice: ((parseFloat(totalAmount) || 14500) / 15000).toFixed(2),
-          total: parseFloat(totalAmount) || 14500
-        }
-      ]
     };
 
     try {
       const res = await warehouseService.createPurchaseOrder(newPO);
-      const created = res?.data || newPO;
+      const created = res?.data || res;
       setPurchaseOrders((prev) => [created, ...prev]);
-      addToast(`Purchase Order ${created.poNumber} created & dispatched to ${supplierName}!`, "success");
+      addToast(`Purchase Order ${created.poNumber} created with ${mappedItems.length} item(s).`, "success");
       setIsPoModalOpen(false);
     } catch (err) {
-      setPurchaseOrders((prev) => [newPO, ...prev]);
-      addToast(`Purchase Order ${newPO.poNumber} created & dispatched to ${supplierName}!`, "success");
-      setIsPoModalOpen(false);
+      addToast(err?.response?.data?.message || err.message || "Failed to create Purchase Order.", "error");
     }
   };
 
@@ -576,12 +597,13 @@ export function PurchasingSupplierHub() {
       )
     },
     {
-      header: "Contact",
+      header: "Contact Person & Info",
       accessor: "contactEmail",
       render: (val, row) => (
         <div style={{ minWidth: "180px", fontSize: "12px" }}>
-          <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>{val}</div>
-          <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{row.contactPhone || "+1 (555) 012-3456"}</div>
+          {row.contactPerson && <div style={{ color: "var(--text-primary)", fontWeight: 700 }}>{row.contactPerson}</div>}
+          <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>{val || "-"}</div>
+          <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>{row.contactPhone || "-"}</div>
         </div>
       )
     },
@@ -1211,53 +1233,119 @@ export function PurchasingSupplierHub() {
             </div>
 
             <form onSubmit={handleCreatePO} style={{ padding: "24px", display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div>
-                <label className="form-label">Vendor / Approved Supplier *</label>
-                <select className="form-select" required value={supplierName} onChange={(e) => setSupplierName(e.target.value)} style={{ backgroundColor: "var(--bg-card)" }}>
-                  <option value="">-- Select Approved Vendor --</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name} ({s.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="form-label">Material Description / Requisition Item *</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  required
-                  value={orderItem}
-                  onChange={(e) => setOrderItem(e.target.value)}
-                  placeholder="e.g. HDPE Preforms, Natural Citrus Extract, Aseptic Caps"
-                  style={{ backgroundColor: "var(--bg-card)" }}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px" }}>
                 <div>
-                  <label className="form-label">PO Amount (CAD/USD) *</label>
-                  <input
-                    type="number"
-                    className="form-input"
-                    value={totalAmount}
-                    onChange={(e) => setTotalAmount(e.target.value)}
-                    required
-                    style={{ backgroundColor: "var(--bg-card)" }}
-                  />
+                  <label className="form-label">Supplier *</label>
+                  <select className="form-select" required value={supplierName} onChange={(e) => setSupplierName(e.target.value)} style={{ backgroundColor: "var(--bg-card)" }}>
+                    <option value="">-- Select Approved Supplier --</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.name}>{s.name} ({s.supplierCode})</option>
+                    ))}
+                  </select>
                 </div>
-
                 <div>
-                  <label className="form-label">Target Delivery Date *</label>
+                  <label className="form-label">Order Date *</label>
+                  <input type="date" className="form-input" value={poOrderDate} onChange={(e) => setPoOrderDate(e.target.value)} required style={{ backgroundColor: "var(--bg-card)" }} />
+                </div>
+                <div>
+                  <label className="form-label">Expected Delivery Date *</label>
+                  <input type="date" className="form-input" value={deliveryDueDate} onChange={(e) => setDeliveryDueDate(e.target.value)} required style={{ backgroundColor: "var(--bg-card)" }} />
+                </div>
+              </div>
+
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                  <label className="form-label" style={{ margin: 0 }}>PO Items *</label>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={Plus}
+                    onClick={() => setPoItems((prev) => [...prev, { skuId: "", skuCode: "", itemName: "", orderedQty: 500, unit: "Kg", unitPrice: 1.0 }])}
+                  >
+                    Add Item
+                  </Button>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  {poItems.map((it, idx) => (
+                    <div key={idx} style={{ display: "grid", gridTemplateColumns: "2fr 1fr 0.8fr 1fr 0.9fr auto", gap: "8px", alignItems: "center" }}>
+                      <select
+                        className="form-select"
+                        value={it.skuId || ""}
+                        onChange={(e) => {
+                          const s = skus.find((x) => (x.id || x.skuId) === e.target.value);
+                          setPoItems((prev) =>
+                            prev.map((row, i) =>
+                              i === idx
+                                ? { ...row, skuId: s?.id || s?.skuId || "", skuCode: s?.skuCode || "", itemName: s?.name || "", unit: s?.uom || row.unit, unitPrice: Number(s?.stdCost ?? s?.standardCost ?? row.unitPrice) || row.unitPrice }
+                                : row
+                            )
+                          );
+                        }}
+                      >
+                        <option value="">-- Select Item --</option>
+                        {skus.map((s) => (
+                          <option key={s.id || s.skuId} value={s.id || s.skuId}>{s.skuCode} — {s.name} ({s.uom})</option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        placeholder="Qty"
+                        className="form-input"
+                        value={it.orderedQty}
+                        onChange={(e) => setPoItems((prev) => prev.map((r, i) => (i === idx ? { ...r, orderedQty: e.target.value } : r)))}
+                      />
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={it.unit}
+                        onChange={(e) => setPoItems((prev) => prev.map((r, i) => (i === idx ? { ...r, unit: e.target.value } : r)))}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Unit Price"
+                        className="form-input"
+                        value={it.unitPrice}
+                        onChange={(e) => setPoItems((prev) => prev.map((r, i) => (i === idx ? { ...r, unitPrice: e.target.value } : r)))}
+                      />
+                      <div style={{ fontSize: "12px", fontWeight: 700 }}>
+                        ${((Number(it.orderedQty) || 0) * (Number(it.unitPrice) || 0)).toFixed(2)}
+                      </div>
+                      {poItems.length > 1 && (
+                        <button type="button" onClick={() => setPoItems((prev) => prev.filter((_, i) => i !== idx))} style={{ background: "none", border: "none", color: "#DC2626", cursor: "pointer" }}>
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
+                <div>
+                  <label className="form-label">Currency</label>
+                  <select className="form-select" value={poCurrency} onChange={(e) => setPoCurrency(e.target.value)}>
+                    <option value="USD">USD</option>
+                    <option value="CAD">CAD</option>
+                    <option value="EUR">EUR</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Tax</label>
+                  <input type="number" min="0" step="0.01" className="form-input" value={poTaxAmount} onChange={(e) => setPoTaxAmount(e.target.value)} />
+                </div>
+                <div>
+                  <label className="form-label">Total Amount</label>
                   <input
-                    type="date"
+                    type="text"
+                    readOnly
                     className="form-input"
-                    value={deliveryDueDate}
-                    onChange={(e) => setDeliveryDueDate(e.target.value)}
-                    required
-                    style={{ backgroundColor: "var(--bg-card)" }}
+                    style={{ background: "#FAF8F5", fontWeight: 700 }}
+                    value={`${poCurrency} ${(poItems.reduce((s, r) => s + (Number(r.orderedQty) || 0) * (Number(r.unitPrice) || 0), 0) + (Number(poTaxAmount) || 0)).toFixed(2)}`}
                   />
                 </div>
               </div>

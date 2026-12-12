@@ -701,7 +701,6 @@ export function AppContent() {
 
           <Route path="/inventory" element={<RoleProtectedRoute><WarehouseInventoryPage /></RoleProtectedRoute>} />
           <Route path="/warehouse/material-shortage" element={<RoleProtectedRoute><MaterialShortagePage /></RoleProtectedRoute>} />
-          <Route path="/warehouse/finished-goods" element={<RoleProtectedRoute><FinishedGoodsPage /></RoleProtectedRoute>} />
 
           <Route path="/reports" element={<RoleProtectedRoute><ReportsPage /></RoleProtectedRoute>} />
 

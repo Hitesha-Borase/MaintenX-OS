@@ -23,6 +23,7 @@ export const locationBins = pgTable("location_bins", {
   shelf: varchar("shelf", { length: 20 }),
   bin: varchar("bin", { length: 20 }),
   zone: varchar("zone", { length: 50 }).default("AMBIENT"), // "COLD_CHAIN", "STAGING", "QUARANTINE"
+  maxCapacity: numeric("max_capacity", { precision: 14, scale: 4 }).default("100000"),
   isOccupied: boolean("is_occupied").default(false).notNull(),
 });
 
@@ -83,6 +84,13 @@ export const goodsReceipts = pgTable("goods_receipts", {
   receivedBy: uuid("received_by").references(() => users.id, { onDelete: "set null" }),
   receivedDate: timestamp("received_date").defaultNow().notNull(),
   status: varchar("status", { length: 50 }).default("COMPLETED").notNull(),
+  lotNumber: varchar("lot_number", { length: 100 }),
+  dockBay: varchar("dock_bay", { length: 100 }),
+  carrier: varchar("carrier", { length: 100 }),
+  truckNumber: varchar("truck_number", { length: 100 }),
+  bolNumber: varchar("bol_number", { length: 100 }),
+  temperature: varchar("temperature", { length: 64 }),
+  qaStatus: varchar("qa_status", { length: 64 }),
   items: jsonb("items").default([]),
 });
 
@@ -101,6 +109,8 @@ export const shipmentOrders = pgTable("shipment_orders", {
   finishedGoods: varchar("finished_goods", { length: 255 }),
   batchLot: varchar("batch_lot", { length: 100 }),
   quantity: varchar("quantity", { length: 100 }),
+  uom: varchar("uom", { length: 50 }).default("Cases"),
+  palletCount: integer("pallet_count").default(1),
   destination: varchar("destination", { length: 255 }),
   trailerNo: varchar("trailer_no", { length: 100 }),
   sealNo: varchar("seal_no", { length: 100 }),
@@ -122,6 +132,7 @@ export const suppliers = pgTable("suppliers", {
   qualityAcceptanceRate: numeric("quality_acceptance_rate", { precision: 5, scale: 2 }).default("0.00"),
   avgLeadTimeDays: numeric("avg_lead_time_days", { precision: 5, scale: 2 }).default("0.00"),
   riskRating: varchar("risk_rating", { length: 50 }).default("Low Risk"),
+  contactPerson: varchar("contact_person", { length: 255 }),
   contactEmail: varchar("contact_email", { length: 255 }),
   contactPhone: varchar("contact_phone", { length: 50 }),
   lastOrder: varchar("last_order", { length: 255 }).default("No POs yet"),

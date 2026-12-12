@@ -38,6 +38,7 @@ export function ItemMasterPage() {
     toggleSKUStatus,
     deleteSKU,
     plants = [],
+    uoms = [],
     boms = [],
     qualitySpecs = [],
     auditLogs = []
@@ -632,16 +633,16 @@ export function ItemMasterPage() {
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
                   >
-                    <option value="lbs">lbs</option>
-                    <option value="KG">KG</option>
-                    <option value="Units">Units</option>
-                    <option value="Cases">Cases</option>
-                    <option value="EA">EA</option>
+                    {(uoms.length > 0 ? uoms : [{ uomCode: "Kg", description: "Kilogram" }, { uomCode: "lbs", description: "Pounds" }, { uomCode: "Units", description: "Units" }, { uomCode: "Pcs", description: "Pieces" }]).map((u) => (
+                      <option key={u.id || u.uomCode} value={u.uomCode || u.code}>
+                        {u.uomCode || u.code}{u.description ? ` — ${u.description}` : ""}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Facility</label>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant</label>
                   <select
                     value={(!newSku.plantId || newSku.plantId === "PLT-01") && plants.length > 0 ? plants[0].id : newSku.plantId}
                     onChange={(e) => setNewSku({ ...newSku, plantId: e.target.value })}
@@ -668,7 +669,7 @@ export function ItemMasterPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Product Family</label>
+                <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Product Group</label>
                 <select
                   value={newSku.familyId || ""}
                   onChange={(e) => {
@@ -682,7 +683,7 @@ export function ItemMasterPage() {
                   className="form-input"
                   style={{ height: "36px", fontSize: "12px", marginTop: "4px", width: "100%" }}
                 >
-                  <option value="">-- Select Product Family (Optional) --</option>
+                  <option value="">-- Select Product Group (Optional) --</option>
                   {productFamilies.map((f) => (
                     <option key={f.id || f.familyId || f.code} value={f.id || f.familyId || ""}>
                       {f.name} ({f.code})
@@ -801,18 +802,23 @@ export function ItemMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>UOM</label>
-                  <input
-                    type="text"
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Unit</label>
+                  <select
                     value={editingSku.uom}
                     onChange={(e) => setEditingSku({ ...editingSku, uom: e.target.value })}
                     className="form-input"
                     style={{ height: "36px", fontSize: "12px", marginTop: "4px" }}
-                  />
+                  >
+                    {(uoms.length > 0 ? uoms : [{ uomCode: editingSku.uom || "Kg" }]).map((u) => (
+                      <option key={u.id || u.uomCode} value={u.uomCode || u.code}>
+                        {u.uomCode || u.code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
-                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant Facility</label>
+                  <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase" }}>Plant</label>
                   <select
                     value={(!editingSku.plantId || editingSku.plantId === "PLT-01") && plants.length > 0 ? plants[0].id : editingSku.plantId || ""}
                     onChange={(e) => setEditingSku({ ...editingSku, plantId: e.target.value })}
@@ -922,7 +928,7 @@ export function ItemMasterPage() {
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "2px" }}>{viewingSku.category}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>UOM</div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Unit</div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginTop: "2px" }}>{viewingSku.uom}</div>
                 </div>
                 <div>

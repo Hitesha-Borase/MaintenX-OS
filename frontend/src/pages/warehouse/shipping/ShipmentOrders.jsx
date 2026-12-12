@@ -532,15 +532,17 @@ export function ShipmentOrders() {
           <table className="data-table" style={{ width: "100%", minWidth: "1150px" }}>
             <thead>
               <tr>
-                <th style={{ whiteSpace: "nowrap" }}>Shipment ID</th>
+                <th style={{ whiteSpace: "nowrap" }}>Shipment Number</th>
                 <th style={{ whiteSpace: "nowrap" }}>Customer</th>
-                <th style={{ whiteSpace: "nowrap" }}>Order #</th>
-                <th style={{ whiteSpace: "nowrap" }}>Finished Goods</th>
-                <th style={{ whiteSpace: "nowrap" }}>Batch / Lot</th>
+                <th style={{ whiteSpace: "nowrap" }}>Sales Order</th>
+                <th style={{ whiteSpace: "nowrap" }}>Finished Product</th>
+                <th style={{ whiteSpace: "nowrap" }}>Lot Number</th>
                 <th style={{ whiteSpace: "nowrap" }}>Quantity</th>
+                <th style={{ whiteSpace: "nowrap" }}>Pallet Count</th>
                 <th style={{ whiteSpace: "nowrap" }}>Carrier</th>
                 <th style={{ whiteSpace: "nowrap" }}>Ship Date</th>
                 <th style={{ whiteSpace: "nowrap" }}>Destination</th>
+                <th style={{ whiteSpace: "nowrap" }}>Trailer / Seal / BOL</th>
                 <th style={{ whiteSpace: "nowrap" }}>Status</th>
                 <th style={{ whiteSpace: "nowrap", textAlign: "center" }}>Actions</th>
               </tr>
@@ -548,7 +550,7 @@ export function ShipmentOrders() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={11} style={{ textAlign: "center", padding: "36px", color: "var(--text-secondary)" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "36px", color: "var(--text-secondary)" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
                       <RefreshCw className="animate-spin" size={18} color="#8C5B23" />
                       <span>Loading shipments from database...</span>
@@ -557,7 +559,7 @@ export function ShipmentOrders() {
                 </tr>
               ) : shipments.length === 0 ? (
                 <tr>
-                  <td colSpan={11} style={{ textAlign: "center", padding: "48px 20px" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "48px 20px" }}>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
                       <div style={{ width: "56px", height: "56px", borderRadius: "50%", backgroundColor: "rgba(140, 91, 35, 0.1)", display: "flex", alignItems: "center", justifyContent: "center", color: "#8C5B23" }}>
                         <Truck size={28} />
@@ -578,7 +580,7 @@ export function ShipmentOrders() {
                 </tr>
               ) : filteredShipments.length === 0 ? (
                 <tr>
-                  <td colSpan={11} style={{ textAlign: "center", padding: "32px", color: "var(--text-secondary)" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "32px", color: "var(--text-secondary)" }}>
                     No shipment orders match your search query.
                   </td>
                 </tr>
@@ -620,7 +622,13 @@ export function ShipmentOrders() {
 
                     <td style={{ whiteSpace: "nowrap" }}>
                       <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: "12px" }}>
-                        {s.quantity}
+                        {s.quantity} {s.unit && !String(s.quantity || "").includes(s.unit) ? s.unit : ""}
+                      </span>
+                    </td>
+
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: "12px" }}>
+                        {s.palletCount || 1}
                       </span>
                     </td>
 
@@ -642,6 +650,13 @@ export function ShipmentOrders() {
                         <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
                           {s.destination}
                         </span>
+                      </div>
+                    </td>
+
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <div style={{ fontSize: "11px", fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+                        <div>TR: {s.trailerNumber || s.trailerNo || "N/A"}</div>
+                        <div>SL: {s.sealNumber || s.sealNo || "N/A"} • {s.bolNumber || "N/A"}</div>
                       </div>
                     </td>
 

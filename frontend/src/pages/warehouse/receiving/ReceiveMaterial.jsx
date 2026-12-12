@@ -1,212 +1,312 @@
-import React, { useState, useEffect } from "react";
-import { Save } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { Save, PackageCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../../context/AppContext";
-import { useInventory } from "../../../context/InventoryContext";
 import { Card } from "../../../components/common/Card";
 import { Button } from "../../../components/common/Button";
+import { Badge } from "../../../components/common/Badge";
 import warehouseService from "../../../services/warehouseService";
 
 export function ReceiveMaterial() {
   const { addToast } = useApp();
   const navigate = useNavigate();
-  const { addLot } = useInventory();
 
-  const [vendor, setVendor] = useState("");
-  const [suppliersList, setSuppliersList] = useState([]);
-  const [materialCode, setMaterialCode] = useState("");
-  const [material, setMaterial] = useState("");
-  const [category, setCategory] = useState("Raw Material");
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState("Liters");
-  const [costPerUnit, setCostPerUnit] = useState("");
+  const [purchaseOrders, setPurchaseOrders] = useState([]);
+  const [loadingPos, setLoadingPos] = useState(true);
+  const [selectedPoNumber, setSelectedPoNumber] = useState("");
+  const [selectedLineIndex, setSelectedLineIndex] = useState(0);
+
+  const [receivingQuantity, setReceivingQuantity] = useState("");
+  const [allowOverReceive, setAllowOverReceive] = useState(false);
+  const [dockBay, setDockBay] = useState("Dock Bay 01");
+  const [lotNumber, setLotNumber] = useState(() => `LOT-RCV-${Date.now().toString().slice(-6)}`);
+  const [carrier, setCarrier] = useState("");
+  const [truckNumber, setTruckNumber] = useState("");
+  const [bolNumber, setBolNumber] = useState("");
+  const [temperature, setTemperature] = useState("");
   const [qaStatus, setQaStatus] = useState("Pending Inspection");
-  const [lotNum, setLotNum] = useState(() => `LOT-RCV-${Math.floor(1000 + Math.random() * 9000)}`);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const fetchOpenPos = async () => {
+    try {
+      setLoadingPos(true);
+      const res = await warehouseService.getPurchaseOrders();
+      const data = res?.data || res;
+      const allPos = Array.isArray(data?.purchaseOrders) ? data.purchaseOrders : (Array.isArray(data) ? data : []);
+      const openPos = allPos.filter((po) => !["Received", "Cancelled", "Completed"].includes(po.status));
+      setPurchaseOrders(openPos);
+      if (openPos.length > 0 && !selectedPoNumber) {
+        setSelectedPoNumber(openPos[0].poNumber);
+        setSelectedLineIndex(0);
+      }
+    } catch (err) {
+      addToast("Failed to load Purchase Orders.", "error");
+    } finally {
+      setLoadingPos(false);
+    }
+  };
+
   useEffect(() => {
-    warehouseService.getReceivingDetails().catch(() => null);
-    warehouseService.getSuppliers().then((res) => {
-      const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.suppliers) ? res.suppliers : []));
-      setSuppliersList(list);
-    }).catch(() => null);
+    fetchOpenPos();
   }, []);
+
+  const selectedPo = useMemo(
+    () => purchaseOrders.find((po) => po.poNumber === selectedPoNumber) || null,
+    [purchaseOrders, selectedPoNumber]
+  );
+
+  const poLines = useMemo(() => (selectedPo && Array.isArray(selectedPo.lines) ? selectedPo.lines : []), [selectedPo]);
+  const selectedLine = poLines[selectedLineIndex] || poLines[0] || null;
+
+  useEffect(() => {
+    if (selectedLine && selectedLine.outstandingQty > 0) {
+      setReceivingQuantity(String(selectedLine.outstandingQty));
+    } else {
+      setReceivingQuantity("");
+    }
+  }, [selectedPoNumber, selectedLineIndex, selectedLine?.outstandingQty]);
 
   const handleReceive = async (e) => {
     e.preventDefault();
-    if (!vendor.trim() || !material.trim() || !qty) {
-      addToast("Please fill in supplier, material name, and quantity", "warning");
+    if (!selectedPo || !selectedLine) {
+      addToast("Please select a valid Purchase Order and Item.", "warning");
+      return;
+    }
+
+    const qtyNum = Number(receivingQuantity);
+    if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
+      addToast("Receiving Quantity must be greater than zero.", "warning");
+      return;
+    }
+    if (qtyNum > Number(selectedLine.outstandingQty) && !allowOverReceive) {
+      addToast(
+        `Receiving Quantity (${qtyNum}) exceeds Outstanding Quantity (${selectedLine.outstandingQty}). Authorize Over-Receive to proceed.`,
+        "warning"
+      );
       return;
     }
 
     setIsSubmitting(true);
-
-    const generatedCode = materialCode.trim() || `MAT-${material.slice(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
-
-    const newLot = {
-      lotNumber: lotNum,
-      materialCode: generatedCode,
-      materialName: material,
-      category,
-      quantity: Number(qty),
-      unit: unit,
-      location: "Receiving Dock - Staging Area",
-      supplier: vendor,
-      supplierLot: `VND-${Math.floor(1000 + Math.random() * 9000)}`,
-      qaStatus,
-      ...(costPerUnit !== "" ? { costPerUnitUSD: Number(costPerUnit) } : {}),
-      barcode: `890281${Math.floor(100000 + Math.random() * 900000)}`
-    };
-
     try {
-      const res = await warehouseService.receiveMaterial(newLot);
-      addToast(res?.message || `Material lot ${lotNum} received and saved into live PostgreSQL database!`, "success");
+      const res = await warehouseService.receiveMaterial({
+        poNumber: selectedPo.poNumber,
+        lineIndex: selectedLine.lineIndex ?? selectedLineIndex,
+        skuId: selectedLine.skuId,
+        skuCode: selectedLine.skuCode,
+        itemName: selectedLine.itemName,
+        receivingQuantity: qtyNum,
+        allowOverReceive,
+        dockBay,
+        lotNumber,
+        carrier,
+        truckNumber,
+        bolNumber,
+        temperature,
+        qaStatus,
+      });
+      const msg = res?.data?.message || res?.message || `Lot ${lotNumber} received against ${selectedPo.poNumber}.`;
+      addToast(msg, "success");
+      setLotNumber(`LOT-RCV-${Date.now().toString().slice(-6)}`);
+      await fetchOpenPos();
+      setTimeout(() => navigate("/warehouse/locations/staging"), 600);
     } catch (err) {
-      console.warn("Backend receiveMaterial fallback:", err);
-      addToast(`Received material lot ${lotNum}`, "success");
+      addToast(err?.response?.data?.message || err.message || "Failed to record inbound receipt.", "error");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    addLot && addLot(newLot);
-    setIsSubmitting(false);
-    
-    // Navigate back to warehouse dashboard to see live received material
-    setTimeout(() => {
-      navigate("/warehouse/dashboard");
-    }, 600);
   };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "100%" }}>
-      <div style={{ marginBottom: "8px" }}>
-        <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.01em" }}>
-          Inbound Material Receiving
-        </h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
+            Inbound Receiving
+          </h1>
+          <p style={{ fontSize: "13px", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
+            Receive materials against approved Purchase Orders with partial delivery &amp; QA quarantine controls
+          </p>
+        </div>
+        {selectedPo && (
+          <Badge variant={selectedPo.status === "Partially Received" ? "amber" : "cyan"}>
+            PO Status: {selectedPo.status}
+          </Badge>
+        )}
       </div>
 
-      <form onSubmit={handleReceive}>
-        <Card style={{ padding: "32px", display: "flex", flexDirection: "column", gap: "24px" }}>
-          <div className="grid-3">
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Carrier / Supplier Vendor</label>
-              <input
-                type="text"
-                list="vendor-suggestions"
-                placeholder="Select or enter supplier"
-                value={vendor}
-                onChange={(e) => setVendor(e.target.value)}
-                className="form-input"
-                required
-              />
-              <datalist id="vendor-suggestions">
-                {suppliersList.map((s) => (
-                  <option key={s.id || s.name} value={s.name || s.supplierName} />
-                ))}
-              </datalist>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Material Name</label>
-              <input
-                type="text"
-                placeholder="e.g. Liquid Cane Sugar, Bottles, Caps"
-                value={material}
-                onChange={(e) => setMaterial(e.target.value)}
-                className="form-input"
-                required
-              />
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Material Code (Optional)</label>
-              <input
-                type="text"
-                placeholder="Auto-generated if blank"
-                value={materialCode}
-                onChange={(e) => setMaterialCode(e.target.value)}
-                className="form-input"
-              />
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="form-input"
-              >
-                <option value="Raw Material">Raw Material</option>
-                <option value="Packaging">Packaging</option>
-              </select>
-            </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Inbound Quantity</label>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <input
-                  type="number"
-                  placeholder="e.g. 5000"
-                  value={qty}
-                  onChange={(e) => setQty(e.target.value)}
+      {loadingPos ? (
+        <Card style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)" }}>
+          Loading open Purchase Orders...
+        </Card>
+      ) : purchaseOrders.length === 0 ? (
+        <Card style={{ padding: "32px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
+          <PackageCheck size={32} color="#8B6914" />
+          <div style={{ fontSize: "15px", fontWeight: 700 }}>No Open Purchase Orders Available for Receiving</div>
+          <div style={{ fontSize: "13px", color: "var(--text-muted)" }}>
+            Create a Purchase Order in Purchasing &amp; Suppliers before recording an inbound receipt.
+          </div>
+          <Button variant="primary" onClick={() => navigate("/warehouse/purchasing")}>
+            Go to Purchase Orders
+          </Button>
+        </Card>
+      ) : (
+        <form onSubmit={handleReceive}>
+          <Card style={{ padding: "28px", display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
+              <div>
+                <label className="form-label">PO Number *</label>
+                <select
+                  value={selectedPoNumber}
+                  onChange={(e) => {
+                    setSelectedPoNumber(e.target.value);
+                    setSelectedLineIndex(0);
+                  }}
                   className="form-input"
-                  style={{ flex: 1 }}
                   required
-                />
+                >
+                  {purchaseOrders.map((po) => (
+                    <option key={po.id} value={po.poNumber}>
+                      {po.poNumber} — {po.supplierName} ({po.status})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label">Supplier (Auto)</label>
                 <input
                   type="text"
-                  placeholder="Liters"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
+                  value={selectedPo?.supplierName || ""}
+                  readOnly
                   className="form-input"
-                  style={{ width: "90px" }}
-                  required
+                  style={{ background: "#FAF8F5" }}
                 />
+              </div>
+
+              <div>
+                <label className="form-label">Item (From PO) *</label>
+                <select
+                  value={selectedLineIndex}
+                  onChange={(e) => setSelectedLineIndex(Number(e.target.value))}
+                  className="form-input"
+                  required
+                >
+                  {poLines.map((line, idx) => (
+                    <option key={idx} value={idx}>
+                      {line.skuCode ? `${line.skuCode} — ` : ""}{line.itemName} (Outstanding: {line.outstandingQty} {line.unit})
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Unit Cost (USD, Optional)</label>
+            {/* Auto Quantity Summary */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px", padding: "14px", background: "#FAF8F5", borderRadius: "10px", border: "1px solid #E8DDCF" }}>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Ordered Quantity</div>
+                <div style={{ fontSize: "16px", fontWeight: 800 }}>{selectedLine ? `${selectedLine.orderedQty} ${selectedLine.unit}` : "-"}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Previously Received</div>
+                <div style={{ fontSize: "16px", fontWeight: 800 }}>{selectedLine ? `${selectedLine.receivedQty} ${selectedLine.unit}` : "-"}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Outstanding Quantity</div>
+                <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7" }}>{selectedLine ? `${selectedLine.outstandingQty} ${selectedLine.unit}` : "-"}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Unit (Auto)</div>
+                <div style={{ fontSize: "16px", fontWeight: 800 }}>{selectedLine?.unit || "-"}</div>
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
+              <div>
+                <label className="form-label">Receiving Quantity *</label>
+                <input
+                  type="number"
+                  min="0.0001"
+                  step="any"
+                  value={receivingQuantity}
+                  onChange={(e) => setReceivingQuantity(e.target.value)}
+                  className="form-input"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="form-label">Lot Number *</label>
+                <input
+                  type="text"
+                  value={lotNumber}
+                  onChange={(e) => setLotNumber(e.target.value)}
+                  className="form-input"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="form-label">Dock Bay</label>
+                <select value={dockBay} onChange={(e) => setDockBay(e.target.value)} className="form-input">
+                  <option value="Dock Bay 01">Dock Bay 01</option>
+                  <option value="Dock Bay 02">Dock Bay 02</option>
+                  <option value="Dock Bay 03 (Cold Chain)">Dock Bay 03 (Cold Chain)</option>
+                  <option value="Dock Bay 04">Dock Bay 04</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label">QA Status *</label>
+                <select value={qaStatus} onChange={(e) => setQaStatus(e.target.value)} className="form-input">
+                  <option value="Pending Inspection">Pending Inspection (Quarantined)</option>
+                  <option value="Quarantined">Quarantined</option>
+                  <option value="Released">Released</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label">Carrier</label>
+                <input type="text" placeholder="e.g. Schneider Freight" value={carrier} onChange={(e) => setCarrier(e.target.value)} className="form-input" />
+              </div>
+
+              <div>
+                <label className="form-label">Truck Number</label>
+                <input type="text" placeholder="e.g. TRK-4092" value={truckNumber} onChange={(e) => setTruckNumber(e.target.value)} className="form-input" />
+              </div>
+
+              <div>
+                <label className="form-label">BOL Number</label>
+                <input type="text" placeholder="e.g. BOL-88321" value={bolNumber} onChange={(e) => setBolNumber(e.target.value)} className="form-input" />
+              </div>
+
+              <div>
+                <label className="form-label">Temperature (if applicable)</label>
+                <input type="text" placeholder="e.g. 3.5°C" value={temperature} onChange={(e) => setTemperature(e.target.value)} className="form-input" />
+              </div>
+            </div>
+
+            <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", cursor: "pointer" }}>
               <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="e.g. 10.00"
-                value={costPerUnit}
-                onChange={(e) => setCostPerUnit(e.target.value)}
-                className="form-input"
+                type="checkbox"
+                checked={allowOverReceive}
+                onChange={(e) => setAllowOverReceive(e.target.checked)}
               />
-            </div>
+              Authorize Over-Receiving (if quantity exceeds PO outstanding balance)
+            </label>
 
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">QA Status</label>
-              <select
-                value={qaStatus}
-                onChange={(e) => setQaStatus(e.target.value)}
-                className="form-input"
-              >
-                <option value="Pending Inspection">Pending Inspection</option>
-                <option value="Quarantine">Quarantine</option>
-                <option value="Released">Released</option>
-              </select>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px" }}>
+              <Button type="button" variant="outline" onClick={() => navigate("/warehouse/purchasing")}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" icon={Save} loading={isSubmitting}>
+                Confirm Inbound Receipt
+              </Button>
             </div>
-
-            <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Lot Code Registration</label>
-              <input
-                type="text"
-                value={lotNum}
-                onChange={(e) => setLotNum(e.target.value)}
-                className="form-input"
-                required
-              />
-            </div>
-          </div>
-
-          <Button type="submit" variant="primary" icon={Save} disabled={isSubmitting} style={{ width: "100%", justifyContent: "center", padding: "12px", marginTop: "8px" }}>
-            {isSubmitting ? "Receiving..." : "Confirm Material Receipt & Go To Staging"}
-          </Button>
-        </Card>
-      </form>
+          </Card>
+        </form>
+      )}
     </div>
   );
 }
 
+export default ReceiveMaterial;

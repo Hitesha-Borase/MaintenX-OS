@@ -154,6 +154,7 @@ export async function warehouseRoutes(fastify: FastifyInstance) {
 
   // Pallets & Cargo Containers
   fastify.get("/pallets-containers", { schema: { tags: ["Warehouse & Shipping"], summary: "List Staged & Loaded Pallets / Containers" } }, warehouseController.getPalletsContainers.bind(warehouseController));
+  fastify.post("/pallets-containers", { schema: { tags: ["Warehouse & Shipping"], summary: "Create / Register Pallet Container" } }, warehouseController.createPalletContainer.bind(warehouseController));
   fastify.get("/picking/pallets", { schema: { tags: ["Warehouse & Shipping"], summary: "List Staged Pallets (Alias)" } }, warehouseController.getPalletsContainers.bind(warehouseController));
   fastify.post("/pallets-containers/load", { schema: { tags: ["Warehouse & Shipping"], summary: "Load Cargo Pallet into Carrier Trailer" } }, warehouseController.loadPalletContainer.bind(warehouseController));
   fastify.post("/pallets-containers/:id/load", { schema: { tags: ["Warehouse & Shipping"], summary: "Load Specific Cargo Pallet" } }, warehouseController.loadPalletContainer.bind(warehouseController));

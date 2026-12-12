@@ -4,7 +4,8 @@ import { skus, bomItems, boms, productionLines } from "../../db/schema/masterDat
 import { productionOrders } from "../../db/schema/production.js";
 import { plants } from "../../db/schema/tenants.js";
 import { inventoryLots, shipmentOrders, rawMaterialReservations } from "../../db/schema/warehouse.js";
-import { eq, and, or, sql, inArray } from "drizzle-orm";
+import { eq, and, or, sql, inArray, desc } from "drizzle-orm";
+import { BusinessRuleError } from "../../shared/errors/AppError.js";
 import {
   CreateCustomerOrderInput,
   UpdateCustomerOrderInput,
@@ -420,6 +421,56 @@ export class PlanningService {
       updateValues.priority = input.priority;
     }
     if (input.status) {
+      const targetUpper = input.status.toString().trim().toUpperCase();
+      if (targetUpper === "FULFILLED") {
+        const isUuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+        const existingOrders = await db
+          .select()
+          .from(customerOrders)
+          .where(
+            isUuidId
+              ? and(eq(customerOrders.tenantId, tenantId), eq(customerOrders.id, id))
+              : and(eq(customerOrders.tenantId, tenantId), eq(customerOrders.orderNumber, id))
+          )
+          .limit(1);
+        const existingOrder = existingOrders[0];
+        if (existingOrder) {
+          const dispatchedStatuses = ["DISPATCHED", "DELIVERED", "IN_TRANSIT", "Dispatched", "Delivered", "In Transit"];
+          const shippedRows = await db
+            .select({ id: shipmentOrders.id, status: shipmentOrders.status })
+            .from(shipmentOrders)
+            .where(
+              and(
+                eq(shipmentOrders.tenantId, tenantId),
+                or(
+                  eq(shipmentOrders.orderNumber, existingOrder.orderNumber),
+                  sql`${shipmentOrders.shippedLots}->>'orderId' = ${existingOrder.id}`,
+                  sql`${shipmentOrders.shippedLots}->>'orderRef' = ${existingOrder.orderNumber}`
+                ),
+                inArray(shipmentOrders.status, dispatchedStatuses)
+              )
+            )
+            .limit(1);
+
+          const completedPoRows = await db
+            .select({ id: productionOrders.id, status: productionOrders.status })
+            .from(productionOrders)
+            .where(
+              and(
+                eq(productionOrders.tenantId, tenantId),
+                eq(productionOrders.skuId, existingOrder.skuId),
+                inArray(productionOrders.status, ["COMPLETED", "RELEASED_TO_WAREHOUSE", "Completed"])
+              )
+            )
+            .limit(1);
+
+          if (shippedRows.length === 0 && completedPoRows.length === 0) {
+            throw new BusinessRuleError(
+              `Cannot mark order ${existingOrder.orderNumber} as Fulfilled: no completed production order or dispatched shipment exists.`
+            );
+          }
+        }
+      }
       updateValues.status = input.status;
     }
     if (input.requestedShipDate || input.requestedDate) {
@@ -1341,6 +1392,22 @@ export class PlanningService {
       .where(lineConditions);
 
     const schedules = await this.listApsSchedules(tenantId, plantId);
+    const poCondition = resolvedPlant
+      ? and(eq(productionOrders.tenantId, tenantId), eq(productionOrders.plantId, resolvedPlant))
+      : eq(productionOrders.tenantId, tenantId);
+    const prodOrders = await db
+      .select({
+        id: productionOrders.id,
+        lineId: productionOrders.lineId,
+        apsScheduleId: productionOrders.apsScheduleId,
+        plannedStart: productionOrders.plannedStart,
+        plannedEnd: productionOrders.plannedEnd,
+        status: productionOrders.status,
+      })
+      .from(productionOrders)
+      .where(poCondition);
+
+    const scheduleIdsInAps = new Set(schedules.map((s: any) => s.id));
     const availableHoursPerLine = 120;
 
     const linesData = dbLines.map((line) => {
@@ -1348,16 +1415,27 @@ export class PlanningService {
         (s: any) => s.lineId === line.id || (s.lineCode && s.lineCode === line.code)
       );
 
-      const plannedHours = Number(
-        lineSchedules
-          .reduce((sum: number, s: any) => {
-            if (!s.startTime || !s.endTime) return sum;
-            const diffHrs = (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 3600000;
-            return sum + (diffHrs > 0 ? diffHrs : 0);
-          }, 0)
-          .toFixed(1)
+      const apsHours = lineSchedules.reduce((sum: number, s: any) => {
+        if (!s.startTime || !s.endTime) return sum;
+        const diffHrs = (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 3600000;
+        return sum + (diffHrs > 0 ? diffHrs : 0);
+      }, 0);
+
+      // Include active production orders not already represented in aps_schedules
+      const unlinkedLinePos = prodOrders.filter(
+        (po) =>
+          po.lineId === line.id &&
+          !["CANCELLED", "Cancelled"].includes(po.status || "") &&
+          (!po.apsScheduleId || !scheduleIdsInAps.has(po.apsScheduleId))
       );
 
+      const poHours = unlinkedLinePos.reduce((sum: number, po) => {
+        if (!po.plannedStart || !po.plannedEnd) return sum;
+        const diffHrs = (new Date(po.plannedEnd).getTime() - new Date(po.plannedStart).getTime()) / 3600000;
+        return sum + (diffHrs > 0 ? diffHrs : 0);
+      }, 0);
+
+      const plannedHours = Number((apsHours + poHours).toFixed(1));
       const remainingHours = Number(Math.max(0, availableHoursPerLine - plannedHours).toFixed(1));
       const utilizationPercent = Math.round((plannedHours / availableHoursPerLine) * 100);
 
@@ -1372,7 +1450,7 @@ export class PlanningService {
         utilizationPercent,
         hasConflict: utilizationPercent > 100,
         runRateSpec: line.nominalSpeedBpm ? `${line.nominalSpeedBpm} BPM` : "Standard",
-        assignedOrdersCount: lineSchedules.length,
+        assignedOrdersCount: lineSchedules.length + unlinkedLinePos.length,
         status: line.status || "RUNNING"
       };
     });
@@ -1480,13 +1558,19 @@ export class PlanningService {
 
     return rows.map((r) => {
       const gross = Number(r.grossRequirement) || 0;
-      const safety = Number(r.safetyStock) || 1000;
+      const safety = r.safetyStock !== null && r.safetyStock !== undefined ? Number(r.safetyStock) : 0;
       const available = Number(r.availableStock) || 0;
       const allocated = Number(r.reservedStock) || 0;
       const inbound = Number(r.scheduledReceipts) || 0;
-      const effective = available - allocated + inbound;
-      const net = Math.max(0, (gross + safety) - effective);
-      const shortage = Number(r.netShortage) !== undefined ? Number(r.netShortage) : net;
+      const calc = calculateNetRequirements({
+        demand: gross,
+        availableStock: available,
+        reservedStock: allocated,
+        scheduledReceipts: inbound,
+        safetyStock: safety,
+      });
+      const net = calc.netRequirement;
+      const shortage = net;
       const risk = shortage > 8000 ? "CRITICAL" : shortage > 0 ? "HIGH" : "LOW";
       const name = r.materialName || r.dbSkuName || "BOM Component";
       const skuCode = r.skuCode || r.dbSkuCode || "SKU-RM";
@@ -1598,59 +1682,175 @@ export class PlanningService {
     return { success: true, id };
   }
 
+  /**
+   * Compute live MRP material requirements from actual DB tables:
+   * open customer_orders + active production_orders -> BOM explosion ->
+   * inventory_lots (available & reserved) + raw_material_reservations +
+   * purchase_requisitions (incoming) + skus.min_stock_level (safety stock).
+   */
+  async computeLiveMrpRequirements(tenantId: string, plantId?: string) {
+    const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
+    const [allSkus, allOrders, allPos, allBoms, allBomItems, allLots, allResv, allPrs] = await Promise.all([
+      db.select().from(skus).where(eq(skus.tenantId, tenantId)),
+      db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId)),
+      db.select().from(productionOrders).where(eq(productionOrders.tenantId, tenantId)),
+      db.select().from(boms).where(eq(boms.tenantId, tenantId)),
+      db.select().from(bomItems),
+      db.select().from(inventoryLots).where(eq(inventoryLots.tenantId, tenantId)),
+      db.select().from(rawMaterialReservations).where(eq(rawMaterialReservations.tenantId, tenantId)),
+      db.select().from(purchaseRequisitions).where(eq(purchaseRequisitions.tenantId, tenantId)),
+    ]);
+
+    const bomBySku = new Map<string, typeof allBoms[number]>();
+    for (const b of allBoms) {
+      if (b.isDefault || !bomBySku.has(b.skuId)) {
+        bomBySku.set(b.skuId, b);
+      }
+    }
+
+    const itemsByBom = new Map<string, typeof allBomItems>();
+    for (const item of allBomItems) {
+      const list = itemsByBom.get(item.bomId) || [];
+      list.push(item);
+      itemsByBom.set(item.bomId, list);
+    }
+
+    const lotAvailBySku = new Map<string, number>();
+    const lotResvBySku = new Map<string, number>();
+    for (const lot of allLots) {
+      if (lot.status !== "RELEASED") continue;
+      lotAvailBySku.set(lot.skuId, (lotAvailBySku.get(lot.skuId) || 0) + (Number(lot.currentQuantity) || 0));
+      lotResvBySku.set(lot.skuId, (lotResvBySku.get(lot.skuId) || 0) + (Number(lot.reservedQuantity) || 0));
+    }
+
+    const resvBySku = new Map<string, number>();
+    for (const r of allResv) {
+      if (["RESERVED", "PARTIALLY_RESERVED"].includes((r.status || "").toUpperCase())) {
+        resvBySku.set(r.skuId, (resvBySku.get(r.skuId) || 0) + (Number(r.reservedQuantity) || 0));
+      }
+    }
+
+    const incomingBySku = new Map<string, number>();
+    for (const pr of allPrs) {
+      if (["PENDING_APPROVAL", "PO_CREATED", "APPROVED"].includes((pr.status || "").toUpperCase())) {
+        incomingBySku.set(pr.skuId, (incomingBySku.get(pr.skuId) || 0) + (Number(pr.quantity) || 0));
+      }
+    }
+
+    const grossBySku = new Map<string, number>();
+    const explodeDemand = (skuId: string, qty: number) => {
+      if (qty <= 0) return;
+      const bom = bomBySku.get(skuId);
+      const components = bom ? itemsByBom.get(bom.id) || [] : [];
+      if (bom && components.length > 0) {
+        const batchSize = Number(bom.batchSize) || 1;
+        for (const comp of components) {
+          if (!comp.componentSkuId) continue;
+          const scrapMultiplier = 1 + (Number(comp.scrapPercentage) || 0) / 100;
+          const needed = (qty / batchSize) * (Number(comp.quantity) || 0) * scrapMultiplier;
+          grossBySku.set(comp.componentSkuId, (grossBySku.get(comp.componentSkuId) || 0) + needed);
+        }
+      } else {
+        grossBySku.set(skuId, (grossBySku.get(skuId) || 0) + qty);
+      }
+    };
+
+    for (const o of allOrders) {
+      if (["CANCELLED", "Cancelled", "FULFILLED", "Fulfilled"].includes(o.status)) continue;
+      explodeDemand(o.skuId, Number(o.quantity) || 0);
+    }
+
+    for (const po of allPos) {
+      if (!["PLANNED", "SCHEDULED", "RELEASED", "RUNNING"].includes((po.status || "").toUpperCase())) continue;
+      const remaining = Math.max(0, (Number(po.targetQuantity) || 0) - (Number(po.producedQuantity) || 0));
+      explodeDemand(po.skuId, remaining);
+    }
+
+    const results: any[] = [];
+    const seenIds = new Set<string>();
+    for (const sku of allSkus) {
+      if (seenIds.has(sku.id)) continue;
+      seenIds.add(sku.id);
+
+      const gross = Math.round((grossBySku.get(sku.id) || 0) * 100) / 100;
+      const available = Math.round((lotAvailBySku.get(sku.id) || 0) * 100) / 100;
+      const reserved = Math.round(Math.max(lotResvBySku.get(sku.id) || 0, resvBySku.get(sku.id) || 0) * 100) / 100;
+      const incoming = Math.round((incomingBySku.get(sku.id) || 0) * 100) / 100;
+      const safety = sku.minStockLevel !== null && sku.minStockLevel !== undefined ? Number(sku.minStockLevel) : 0;
+
+      // Only include SKUs that have active demand or existing stock/incoming/below-safety exposure
+      const isRawOrPkg = ["RAW_MATERIAL", "PACKAGING"].includes((sku.category || "").toUpperCase());
+      if (gross === 0 && available === 0 && incoming === 0 && !isRawOrPkg) continue;
+
+      const calc = calculateNetRequirements({
+        demand: gross,
+        availableStock: available,
+        reservedStock: reserved,
+        scheduledReceipts: incoming,
+        safetyStock: safety,
+      });
+
+      const shortage = Math.round(calc.netRequirement * 100) / 100;
+      const risk = shortage > 8000 ? "CRITICAL" : shortage > 0 ? "HIGH" : "LOW";
+      const uom = sku.uom || "Units";
+
+      results.push({
+        skuId: sku.id,
+        plantId: sku.plantId || resolvedPlant,
+        skuCode: sku.skuCode,
+        materialName: sku.name,
+        name: sku.name,
+        category: sku.category || "RAW_MATERIAL",
+        uom,
+        grossRequirement: gross,
+        grossDemand: gross,
+        safetyStock: safety,
+        availableStock: available,
+        availableInventory: available,
+        reservedStock: reserved,
+        allocatedInventory: reserved,
+        scheduledReceipts: incoming,
+        inboundSupply: incoming,
+        netShortage: shortage,
+        shortage,
+        netRequirement: shortage,
+        status: shortage > 0 ? (risk === "CRITICAL" ? "CRITICAL" : "SHORTAGE_ALERT") : "COVERED",
+        riskLevel: risk,
+        suggestedAction: shortage > 0
+          ? `Raise PO for ${shortage.toLocaleString()} ${uom}`
+          : "Stock Sufficient",
+      });
+    }
+
+    return results.sort((a, b) => b.netShortage - a.netShortage || b.grossRequirement - a.grossRequirement);
+  }
+
   async generateMrpBaselineRequirements(tenantId: string, plantId?: string) {
     const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
-    const orders = await db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId));
+    const liveItems = await this.computeLiveMrpRequirements(tenantId, plantId);
 
     // Clear existing to avoid duplicate accumulation
     await db.delete(mrpRequirements).where(eq(mrpRequirements.tenantId, tenantId));
 
-    const initialInserts = [];
     const requiredDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    const seenCodes = new Set<string>();
-    for (const sku of allSkus) {
-      if (!sku.skuCode || seenCodes.has(sku.skuCode)) continue;
-      seenCodes.add(sku.skuCode);
-
-      const demandTotal = orders
-        .filter((o) => o.skuId === sku.id)
-        .reduce((sum, o) => sum + Number(o.quantity), 0);
-
-      const gross = demandTotal > 0 ? demandTotal : 3500;
-      const safety = sku.uom === "Kg" ? 500 : sku.uom === "Liters" ? 3000 : 15000;
-      const available = sku.skuCode?.includes("PKG") ? 14000 : sku.skuCode?.includes("ING") ? 850 : 22000;
-      const allocated = 0;
-      const inbound = sku.skuCode?.includes("PKG") ? 5000 : 8000;
-
-      const effective = available - allocated + inbound;
-      const netNeed = Math.max(0, (gross + safety) - effective);
-      const shortage = netNeed;
-      const risk = shortage > 8000 ? "CRITICAL" : shortage > 0 ? "HIGH" : "LOW";
-      const suggested = shortage > 0
-        ? `Raise Expedited Purchase Order for ${shortage.toLocaleString()} ${sku.uom || "Units"}`
-        : "Safety Stock Buffer Sufficient";
-
-      initialInserts.push({
-        tenantId,
-        plantId: resolvedPlant,
-        skuId: sku.id,
-        materialName: sku.name,
-        skuCode: sku.skuCode,
-        category: sku.category || "RAW_MATERIAL",
-        uom: sku.uom || "Units",
-        grossRequirement: gross.toString(),
-        safetyStock: safety.toString(),
-        availableStock: available.toString(),
-        reservedStock: allocated.toString(),
-        scheduledReceipts: inbound.toString(),
-        netShortage: shortage.toString(),
-        requiredDate,
-        status: risk === "LOW" ? "COVERED" : risk,
-        suggestedAction: suggested,
-      });
-    }
+    const initialInserts = liveItems.map((item) => ({
+      tenantId,
+      plantId: item.plantId || resolvedPlant,
+      skuId: item.skuId,
+      materialName: item.materialName,
+      skuCode: item.skuCode,
+      category: item.category,
+      uom: item.uom,
+      grossRequirement: item.grossRequirement.toString(),
+      safetyStock: item.safetyStock.toString(),
+      availableStock: item.availableStock.toString(),
+      reservedStock: item.reservedStock.toString(),
+      scheduledReceipts: item.scheduledReceipts.toString(),
+      netShortage: item.netShortage.toString(),
+      requiredDate,
+      status: item.status,
+      suggestedAction: item.suggestedAction,
+    }));
 
     if (initialInserts.length > 0) {
       await db.insert(mrpRequirements).values(initialInserts);
@@ -2529,27 +2729,37 @@ export class PlanningService {
   async getPlanningDashboardSummary(tenantId: string, plantId?: string, horizon: string = "14d") {
     const resolvedPlant = await this.resolvePlantId(tenantId, plantId);
 
-    // 1. Demand Orders (Real DB)
+    // 1. Customer Orders (Real DB, kept separate from forecasts)
     const orders = await this.listCustomerOrders(tenantId, plantId);
     const openOrders = orders.filter(
       (o: any) => !["CANCELLED", "Cancelled", "FULFILLED", "Fulfilled"].includes(o.status)
     );
     const openDemandVolume = openOrders.reduce((sum: number, o: any) => sum + (Number(o.quantity) || 0), 0);
+    const orderUoms = Array.from(new Set(openOrders.map((o: any) => o.uom).filter(Boolean)));
+    const ordersUom = orderUoms.length === 1 ? orderUoms[0] : (orderUoms.length > 1 ? "Mixed" : (orders[0]?.uom || "Units"));
 
-    // 2. Forecasts (Real DB)
+    // 2. Demand Forecasts (Real DB, kept strictly separate from Customer Orders)
     const fcs = await this.listForecasts(tenantId, plantId);
     const totalForecastVolume = fcs.reduce((sum: number, f: any) => sum + (Number(f.finalForecast) || 0), 0);
+    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const skuMap = new Map(allSkus.map((s) => [s.id, s]));
+    const fcUoms = Array.from(new Set(fcs.map((f: any) => skuMap.get(f.skuId)?.uom).filter(Boolean)));
+    const forecastUom = fcUoms.length === 1 ? fcUoms[0] : (fcUoms.length > 1 ? "Mixed" : "Units");
 
-    // 3. MRP Net Requirements (Real DB)
+    // 3. Live MRP Material Shortages (Real stock, reserved, incoming, BOM, safety stock)
     let mrpData: any[] = [];
     try {
-      mrpData = await this.runMrpExplosion(tenantId, plantId);
+      mrpData = await this.computeLiveMrpRequirements(tenantId, plantId);
     } catch {
       mrpData = [];
     }
-    const shortagesCount = mrpData.filter((m: any) => m.netShortage > 0).length;
+    const shortageItems = mrpData.filter((m: any) => Number(m.netShortage) > 0);
+    const shortagesCount = shortageItems.length;
+    const totalShortageQty = shortageItems.reduce((sum: number, m: any) => sum + (Number(m.netShortage) || 0), 0);
+    const shortageUoms = Array.from(new Set(shortageItems.map((m: any) => m.uom).filter(Boolean)));
+    const shortageUom = shortageUoms.length === 1 ? shortageUoms[0] : (shortageUoms.length > 1 ? "Mixed" : "Units");
 
-    // 4. Capacity & APS (Real DB)
+    // 4. Production Capacity Utilization (Actual scheduled production from APS + Production Orders)
     let capacityData: any = {};
     try {
       capacityData = await this.getCapacityCalculations(tenantId, plantId);
@@ -2560,100 +2770,180 @@ export class PlanningService {
     const conflictsCount = capacityList.filter((c: any) => c.hasConflict).length;
     const avgLineUtil = capacityData?.overallUtilization ?? 0;
 
-    // 5. Production Orders Count (Real DB)
-    let productionOrdersCount = 0;
+    // 5. Production Orders Status (Real DB)
+    let prodOrdersList: any[] = [];
     try {
       const poCondition = resolvedPlant
         ? and(eq(productionOrders.tenantId, tenantId), eq(productionOrders.plantId, resolvedPlant))
         : eq(productionOrders.tenantId, tenantId);
-      const [poCountRow] = await db
-        .select({ count: sql<number>`count(*)::int` })
+      const poRows = await db
+        .select({
+          id: productionOrders.id,
+          orderNumber: productionOrders.orderNumber,
+          skuId: productionOrders.skuId,
+          lineId: productionOrders.lineId,
+          orderType: productionOrders.orderType,
+          uom: productionOrders.uom,
+          targetQuantity: productionOrders.targetQuantity,
+          producedQuantity: productionOrders.producedQuantity,
+          status: productionOrders.status,
+          plannedStart: productionOrders.plannedStart,
+          plannedEnd: productionOrders.plannedEnd,
+        })
         .from(productionOrders)
-        .where(poCondition);
-      productionOrdersCount = poCountRow?.count ?? 0;
-    } catch {
-      productionOrdersCount = 0;
-    }
+        .where(poCondition)
+        .orderBy(desc(productionOrders.createdAt));
 
-    // 6. Material Reservations Count (Real DB)
-    let materialAllocationsCount = 0;
-    let unreservedMaterialsCount = 0;
+      const dbLines = await db.select().from(productionLines).where(eq(productionLines.tenantId, tenantId));
+      const lineMap = new Map(dbLines.map((l) => [l.id, l]));
+
+      prodOrdersList = poRows.map((po) => {
+        const sku = skuMap.get(po.skuId);
+        const line = po.lineId ? lineMap.get(po.lineId) : null;
+        return {
+          id: po.id,
+          orderNumber: po.orderNumber,
+          skuCode: sku?.skuCode || "-",
+          productName: sku?.name || "Production Item",
+          orderType: po.orderType,
+          targetQuantity: Number(po.targetQuantity) || 0,
+          producedQuantity: Number(po.producedQuantity) || 0,
+          uom: sku?.uom || po.uom || "Units",
+          lineName: line?.name || "Unassigned",
+          plannedStart: po.plannedStart ? new Date(po.plannedStart).toISOString().slice(0, 10) : null,
+          plannedEnd: po.plannedEnd ? new Date(po.plannedEnd).toISOString().slice(0, 10) : null,
+          status: po.status,
+        };
+      });
+    } catch {
+      prodOrdersList = [];
+    }
+    const productionOrdersCount = prodOrdersList.length;
+    const activeProductionOrdersCount = prodOrdersList.filter(
+      (po) => !["COMPLETED", "RELEASED_TO_WAREHOUSE", "CANCELLED"].includes((po.status || "").toUpperCase())
+    ).length;
+
+    // 6. APS Schedules (Real DB)
+    const rawSchedules = await this.listApsSchedules(tenantId, plantId);
+    const dbLinesAll = await db.select().from(productionLines).where(eq(productionLines.tenantId, tenantId));
+    const lineLookup = new Map(dbLinesAll.map((l) => [l.id, l]));
+    const scheduleOverviewItems = rawSchedules.map((s: any) => {
+      const sku = skuMap.get(s.skuId);
+      const line = lineLookup.get(s.lineId);
+      return {
+        id: s.id,
+        skuCode: sku?.skuCode || "-",
+        productName: sku?.name || "Scheduled Item",
+        lineName: line?.name || "Production Line",
+        quantity: Number(s.quantity) || 0,
+        uom: sku?.uom || "Units",
+        startTime: s.startTime ? new Date(s.startTime).toISOString().slice(0, 16).replace("T", " ") : "-",
+        endTime: s.endTime ? new Date(s.endTime).toISOString().slice(0, 16).replace("T", " ") : "-",
+        status: s.status,
+      };
+    });
+
+    // 7. Pending & Outbound Shipments (Real DB)
+    let shipmentRows: any[] = [];
     try {
-      const resCondition = resolvedPlant
-        ? and(eq(rawMaterialReservations.tenantId, tenantId), eq(rawMaterialReservations.plantId, resolvedPlant))
-        : eq(rawMaterialReservations.tenantId, tenantId);
-      const resRows = await db
-        .select({ status: rawMaterialReservations.status })
-        .from(rawMaterialReservations)
-        .where(resCondition);
-      materialAllocationsCount = resRows.length;
-      unreservedMaterialsCount = resRows.filter(
-        (r) => r.status === "PARTIALLY_RESERVED" || r.status === "NOT_RESERVED"
-      ).length;
+      const rawShipments = await db
+        .select()
+        .from(shipmentOrders)
+        .where(eq(shipmentOrders.tenantId, tenantId))
+        .orderBy(desc(shipmentOrders.createdAt));
+
+      const orderByRef = new Map(orders.map((o: any) => [o.orderNumber, o]));
+      shipmentRows = rawShipments.map((r) => {
+        const meta = (r.shippedLots && typeof r.shippedLots === "object" && !Array.isArray(r.shippedLots)) ? (r.shippedLots as any) : {};
+        const orderRef = r.orderNumber || meta.orderRef || r.trackingNumber || r.shipmentNumber;
+        const matchedOrder = orderByRef.get(orderRef);
+        const parsedQty = Number(r.quantity) || Number(String(meta.units || "").replace(/[^0-9.]/g, "")) || 0;
+        const uom = matchedOrder?.uom || (String(meta.units || "").replace(/[0-9,.\s]/g, "") || "Units");
+        const pallets = Number(meta.pallets) || 0;
+        const rawSt = (r.status || "Scheduled").toString().trim();
+        return {
+          id: r.id,
+          shipmentNumber: r.shipmentNumber || "-",
+          orderRef,
+          customerName: r.customerName,
+          quantity: parsedQty,
+          uom,
+          pallets,
+          carrier: r.carrier || "-",
+          scheduledDate: r.dispatchDate ? new Date(r.dispatchDate).toISOString().slice(0, 10) : "-",
+          status: rawSt,
+        };
+      });
     } catch {
-      materialAllocationsCount = 0;
-      unreservedMaterialsCount = 0;
+      shipmentRows = [];
     }
 
-    // 7. Schedules & Validation (Real DB)
-    const schedules = await this.listApsSchedules(tenantId, plantId);
-    const versions = await this.listScheduleVersions(tenantId);
-    const activeVersion = versions.find((v: any) => v.status === "Published")?.versionId || null;
-    const validation = await this.validateSchedule(tenantId);
-
-    const mrpAllocations = mrpData.slice(0, 4).map((m: any) => ({
-      item: `${m.materialName} (${m.skuCode})`,
-      status: m.netShortage > 0
-        ? `Shortage: ${Number(m.netShortage).toLocaleString()} ${m.uom}`
-        : `Stock ${Number(m.availableStock).toLocaleString()} ${m.uom} OK`,
-      hasShortage: m.netShortage > 0
-    }));
-
-    const topShortage = mrpData.find((m: any) => m.netShortage > 0);
-    const overloadedLine = capacityList.find((c: any) => c.hasConflict);
-    let aiAdviceText = "No urgent planning alerts. Customer orders, forecasts, and capacity are currently balanced.";
-    if (topShortage) {
-      aiAdviceText = `Material shortage detected for ${topShortage.materialName} (${topShortage.skuCode}): ${Number(topShortage.netShortage).toLocaleString()} ${topShortage.uom} deficit. Review MRP Shortages to raise a purchase requisition.`;
-    } else if (overloadedLine) {
-      aiAdviceText = `${overloadedLine.name} is at ${overloadedLine.utilizationPercent}% capacity load. Consider rebalancing scheduled batches in the APS Scheduler.`;
-    } else if (openOrders.length > 0) {
-      const firstOrder = openOrders[0];
-      aiAdviceText = `${openOrders.length} active customer order(s) totaling ${Math.round(openDemandVolume).toLocaleString()} units (e.g., ${firstOrder.orderNumber} for ${firstOrder.customerName}). Run MRP & APS scheduling to allocate materials and line capacity.`;
-    }
+    const pendingShipments = shipmentRows.filter(
+      (s) => !["DISPATCHED", "DELIVERED", "CANCELLED"].includes((s.status || "").toUpperCase())
+    );
+    const pendingShipmentsCount = pendingShipments.length;
+    const pendingShipmentsQty = pendingShipments.reduce((sum, s) => sum + (Number(s.quantity) || 0), 0);
+    const shipUoms = Array.from(new Set(pendingShipments.map((s) => s.uom).filter(Boolean)));
+    const pendingShipmentsUom = shipUoms.length === 1 ? shipUoms[0] : (shipUoms.length > 1 ? "Mixed" : "Units");
 
     return {
       horizon: horizon || "14d",
-      activePublishedVersion: activeVersion,
       metrics: {
+        // 6 Core KPIs (all from real DB)
         openDemandVolume: Math.round(openDemandVolume),
-        activeRequisitionsCount: openOrders.length,
+        openOrdersCount: openOrders.length,
+        totalOrdersCount: orders.length,
+        ordersUom,
+
         totalForecastVolume: Math.round(totalForecastVolume),
-        forecastBaseline: fcs.length > 0 ? `${fcs.length} active forecast entries` : "No forecasts entered",
+        forecastsCount: fcs.length,
+        forecastUom,
+
         shortagesCount,
-        shortageStatus: shortagesCount > 0 ? "Expedited purchase action required" : "All materials covered",
-        avgLineUtil,
-        conflictsCount,
-        conflictDescription: `${conflictsCount} line overload conflicts`,
+        totalShortageQty: Math.round(totalShortageQty),
+        shortageUom,
+
         productionOrdersCount,
-        apsSchedulesCount: schedules.length,
-        materialAllocationsCount,
-        unreservedMaterialsCount,
-        validationGateStatus: validation?.checks?.length === 0 ? "PENDING" : (validation?.isPublishable ? "VALIDATED" : "CHECK REQUIRED"),
-        validationScore: `${validation?.passCount ?? 0}/${validation?.checks?.length ?? 0} Passed`
+        activeProductionOrdersCount,
+
+        avgLineUtil,
+        totalPlannedHours: capacityData?.totalScheduledHours ?? 0,
+        totalAvailableHours: capacityData?.totalAvailableHours ?? 0,
+        conflictsCount,
+
+        pendingShipmentsCount,
+        pendingShipmentsQty: Math.round(pendingShipmentsQty),
+        pendingShipmentsUom,
       },
-      mrpAllocations,
-      capacityOverview: {
-        lines: capacityList.slice(0, 3).map((l: any) => ({
+      // 6 Organized Sections
+      customerDemandSummary: orders.slice(0, 10).map((o: any) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        customerName: o.customerName,
+        skuCode: o.productCode,
+        productName: o.productName,
+        quantity: Number(o.quantity) || 0,
+        uom: o.uom,
+        requestedDate: o.requestedShipDate,
+        priority: o.priority,
+        status: o.status,
+      })),
+      materialShortageAlerts: shortageItems.slice(0, 10),
+      productionScheduleOverview: {
+        lines: capacityList.map((l: any) => ({
+          lineId: l.lineId,
+          lineCode: l.lineCode,
           name: l.name,
+          plannedHours: l.plannedHours,
+          availableHours: l.availableHours,
           utilizationPercent: l.utilizationPercent,
-          status: l.status
+          assignedOrdersCount: l.assignedOrdersCount,
+          status: l.status,
         })),
-        publishedVersion: activeVersion ? `Version ${activeVersion} Published` : "No Published Version"
+        schedules: scheduleOverviewItems.slice(0, 10),
       },
-      aiRecommendation: {
-        title: "AI Planning Assistant — Heuristic Optimization Advice",
-        text: aiAdviceText
-      }
+      productionOrderStatus: prodOrdersList.slice(0, 10),
+      shipmentStatus: shipmentRows.slice(0, 10),
     };
   }
 

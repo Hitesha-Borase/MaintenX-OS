@@ -137,8 +137,21 @@ export function BarcodeScan() {
     };
   }, [cameraActive, continuousMode]);
 
+  const [openPos, setOpenPos] = useState([]);
+  const [selectedPoNumber, setSelectedPoNumber] = useState("");
+  const [selectedLineIndex, setSelectedLineIndex] = useState(0);
+  const [scanReceivingQty, setScanReceivingQty] = useState("");
+  const [scanQaStatus, setScanQaStatus] = useState("Pending Inspection");
+
   useEffect(() => {
     warehouseService.getScannerStats().catch(() => null);
+    warehouseService.getPurchaseOrders().then((res) => {
+      const data = res?.data || res;
+      const list = Array.isArray(data?.purchaseOrders) ? data.purchaseOrders : (Array.isArray(data) ? data : []);
+      const active = list.filter((p) => !["Received", "Cancelled", "Completed"].includes(p.status));
+      setOpenPos(active);
+      if (active.length > 0) setSelectedPoNumber(active[0].poNumber);
+    }).catch(() => null);
   }, []);
 
   // Audio Beep generator using Web Audio API
@@ -258,26 +271,39 @@ export function BarcodeScan() {
     setManualInput("");
   };
 
-  // Ingest Lot into live Inventory Context
+  // Ingest Lot into live Inventory via the same PO-driven receiving workflow
   const handleIngestIntoWms = async () => {
     if (!scannedData) return;
+    if (!selectedPoNumber) {
+      addToast("Please select an open Purchase Order before receiving.", "warning");
+      return;
+    }
+
+    const po = openPos.find((p) => p.poNumber === selectedPoNumber);
+    const line = po?.lines?.[selectedLineIndex] || po?.lines?.[0];
+    const qtyToReceive = Number(scanReceivingQty || scannedData.qtyNum || line?.outstandingQty || 0);
+    if (!qtyToReceive || qtyToReceive <= 0) {
+      addToast("Receiving Quantity must be greater than zero.", "warning");
+      return;
+    }
 
     try {
-      await warehouseService.receiveMaterial({
+      const res = await warehouseService.receiveMaterial({
+        poNumber: selectedPoNumber,
+        lineIndex: line?.lineIndex ?? selectedLineIndex,
+        skuId: line?.skuId,
+        skuCode: line?.skuCode || scannedData.gtin,
+        itemName: line?.itemName || scannedData.materialName,
+        receivingQuantity: qtyToReceive,
         lotNumber: scannedData.lotCode,
-        materialCode: scannedData.gtin || "RM-GEN-01",
-        materialName: scannedData.materialName,
-        category: scannedData.category,
-        quantity: scannedData.qtyNum || 1000,
-        unit: scannedData.unit || "kg",
-        location: scannedData.targetBin,
-        supplier: scannedData.supplier,
         supplierLot: scannedData.serialNo,
-        qaStatus: "Released",
+        qaStatus: scanQaStatus,
         barcode: scannedData.rawBarcode
       });
+      addToast(res?.data?.message || res?.message || `Lot ${scannedData.lotCode} received against ${selectedPoNumber}.`, "success");
     } catch (err) {
-      console.warn("Backend handleIngestIntoWms sync:", err);
+      addToast(err?.response?.data?.message || err.message || "Receiving failed.", "error");
+      return;
     }
 
     addLot && addLot({

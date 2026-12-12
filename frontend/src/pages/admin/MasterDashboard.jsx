@@ -79,9 +79,6 @@ export function MasterDashboard() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <h1 style={{ fontSize: "28px", fontWeight: 800, color: "var(--text-primary)" }}>Platform Overview</h1>
-          <p style={{ fontSize: "13px", color: "var(--text-muted)", marginTop: "2px" }}>
-            Super Admin Control Center · Multi-Tenant Monitoring &amp; Revenue Analytics
-          </p>
         </div>
         {loading && (
           <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>Syncing with PostgreSQL...</span>

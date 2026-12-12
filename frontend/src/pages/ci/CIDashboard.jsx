@@ -287,164 +287,6 @@ export function CIDashboard() {
         </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* STAGE SWITCHER & DUAL-ZONE RELIABILITY COMPARISON */}
-      {/* ========================================================================= */}
-      <Card style={{ padding: "16px 20px", borderLeft: "4px solid #C89547", backgroundColor: "var(--bg-card-subtle)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Gauge size={18} color="#C89547" />
-              <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Operations Reliability & Loss Division by Stage
-              </h3>
-            </div>
-            <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-              Separate tracking for Heavy Thermal/Mechanical Processing vs High-Speed Packaging Lines
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: "4px", backgroundColor: "#FFFFFF", padding: "3px", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-            <button
-              onClick={() => setSelectedStage("ALL")}
-              style={{
-                ...tabBtnStyle,
-                backgroundColor: selectedStage === "ALL" ? "var(--bg-card-subtle)" : "transparent",
-                color: selectedStage === "ALL" ? "#C89547" : "var(--text-secondary)",
-                fontWeight: selectedStage === "ALL" ? 800 : 600
-              }}
-            >
-              All Plant Operations
-            </button>
-            <button
-              onClick={() => setSelectedStage("PROCESSING")}
-              style={{
-                ...tabBtnStyle,
-                backgroundColor: selectedStage === "PROCESSING" ? "rgba(2, 132, 199, 0.1)" : "transparent",
-                color: selectedStage === "PROCESSING" ? "#0284C7" : "var(--text-secondary)",
-                fontWeight: selectedStage === "PROCESSING" ? 800 : 600
-              }}
-            >
-              Processing Hall
-            </button>
-            <button
-              onClick={() => setSelectedStage("PACKAGING")}
-              style={{
-                ...tabBtnStyle,
-                backgroundColor: selectedStage === "PACKAGING" ? "rgba(5, 150, 105, 0.1)" : "transparent",
-                color: selectedStage === "PACKAGING" ? "#059669" : "var(--text-secondary)",
-                fontWeight: selectedStage === "PACKAGING" ? 800 : 600
-              }}
-            >
-              Packaging Lines
-            </button>
-          </div>
-        </div>
-
-        {/* Comparative 2-Column Grid for Processing vs Packaging Metrics */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "14px", marginTop: "14px" }}>
-          {/* PROCESSING ZONE METRICS */}
-          <div style={{ border: "1.5px solid rgba(2, 132, 199, 0.3)", borderRadius: "10px", padding: "14px", backgroundColor: "#FFFFFF" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <FlaskConical size={16} color="#0284C7" />
-                <span style={{ fontSize: "13px", fontWeight: 800, color: "#0284C7", textTransform: "uppercase" }}>
-                  1. Processing Hall Reliability & Mass-Balance
-                </span>
-              </div>
-              <Badge variant="cyan">THERMAL / MECHANICAL</Badge>
-            </div>
-            <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: "0 0 10px 0" }}>
-              Asset classes: High-pressure pumps, batch blend mixers, plate pasteurizers, and vacuum cookers.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-              <div style={{ backgroundColor: "rgba(2, 132, 199, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Processing MTBF</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.processing.avgMtbfHrs || 0} hrs
-                </div>
-              </div>
-              <div style={{ backgroundColor: "rgba(2, 132, 199, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Processing MTTR</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.processing.avgMttrMin || 0} min
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Repeat Bad Actors</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: stageBreakdown.processing.badActorsCount > 0 ? "#DC2626" : "var(--text-primary)" }}>
-                  {stageBreakdown.processing.badActorsCount > 0 ? `${stageBreakdown.processing.badActorsCount} Bad Actor${stageBreakdown.processing.badActorsCount > 1 ? "s" : ""}` : "0 Bad Actors"}
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Mass-Balance Loss</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                  ${Number(stageBreakdown.processing.totalLossUSD || 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Loss Focus: Scaling, evaporation & pipeline flush heels</span>
-              <button onClick={() => navigate("/ci/loss/yield")} style={{ background: "transparent", border: "none", color: "#0284C7", fontSize: "11px", fontWeight: 700, cursor: "pointer" }}>
-                View Yield Loss →
-              </button>
-            </div>
-          </div>
-
-          {/* PACKAGING ZONE METRICS */}
-          <div style={{ border: "1.5px solid rgba(5, 150, 105, 0.3)", borderRadius: "10px", padding: "14px", backgroundColor: "#FFFFFF" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                <Layers size={16} color="#059669" />
-                <span style={{ fontSize: "13px", fontWeight: 800, color: "#059669", textTransform: "uppercase" }}>
-                  2. Packaging Lines Reliability & Scrap Loss
-                </span>
-              </div>
-              <Badge variant="emerald">HIGH-SPEED FILLING</Badge>
-            </div>
-            <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: "0 0 10px 0" }}>
-              Asset classes: Rotary filling carousels, magnetic chuck cappers, vision rejectors & case packers.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-              <div style={{ backgroundColor: "rgba(5, 150, 105, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Packaging MTBF</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "#059669", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.packaging.avgMtbfHrs || 0} hrs
-                </div>
-              </div>
-              <div style={{ backgroundColor: "rgba(5, 150, 105, 0.05)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Packaging MTTR</div>
-                <div style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", fontFamily: "var(--font-mono)" }}>
-                  {stageBreakdown.packaging.avgMttrMin || 0} min
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Repeat Bad Actors</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: stageBreakdown.packaging.badActorsCount > 0 ? "#DC2626" : "var(--text-primary)" }}>
-                  {stageBreakdown.packaging.badActorsCount > 0 ? `${stageBreakdown.packaging.badActorsCount} Bad Actor${stageBreakdown.packaging.badActorsCount > 1 ? "s" : ""}` : "0 Bad Actors"}
-                </div>
-              </div>
-              <div style={{ backgroundColor: "var(--bg-card-subtle)", padding: "8px", borderRadius: "6px" }}>
-                <div style={{ color: "var(--text-muted)", fontSize: "11px" }}>Scrap / Defect Loss</div>
-                <div style={{ fontSize: "14px", fontWeight: 800, color: "#D97706", fontFamily: "var(--font-mono)" }}>
-                  ${Number(stageBreakdown.packaging.totalLossUSD || 0).toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "10px", borderTop: "1px dashed var(--border-subtle)", paddingTop: "8px" }}>
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>Loss Focus: Preform jams, bad capping torque & outer corrugate</span>
-              <button onClick={() => navigate("/ci/loss/scrap")} style={{ background: "transparent", border: "none", color: "#059669", fontSize: "11px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                View Scrap Loss →
-              </button>
-            </div>
-          </div>
-        </div>
-      </Card>
-
       {/* KPI Stats - Dynamic and Decision-Oriented */}
       <div
         className="kpi-grid-responsive grid-4"
@@ -457,40 +299,40 @@ export function CIDashboard() {
         }}
       >
         <StatCard
-          title={selectedStage === "ALL" ? "Overall Fleet MTBF" : `${selectedStage} MTBF`}
+          title="Machine Run Time"
           value={`${selectedStage === "PROCESSING" ? stageBreakdown.processing.avgMtbfHrs : (selectedStage === "PACKAGING" ? stageBreakdown.packaging.avgMtbfHrs : fleetMTBF || 0)} hrs`}
-          unit="Mean Time Between Failures"
-          trend={{ value: (fleetMTBF > 0 || stageBreakdown.processing.avgMtbfHrs > 0 || stageBreakdown.packaging.avgMtbfHrs > 0) ? "Target: > 120 hrs" : "Zero Failures Logged", isPositive: true, text: "" }}
+          unit="Hours Before Stop"
+          trend={{ value: (fleetMTBF > 0 || stageBreakdown.processing.avgMtbfHrs > 0 || stageBreakdown.packaging.avgMtbfHrs > 0) ? "Target: > 120 hrs" : "No failures logged", isPositive: true, text: "" }}
           icon={Gauge}
           colorVariant="emerald"
           onClick={() => navigate("/ci/reliability")}
         />
         <StatCard
-          title={selectedStage === "ALL" ? "Overall Fleet MTTR" : `${selectedStage} MTTR`}
+          title="Repair Time"
           value={`${selectedStage === "PROCESSING" ? stageBreakdown.processing.avgMttrMin : (selectedStage === "PACKAGING" ? stageBreakdown.packaging.avgMttrMin : fleetMTTR || 0)} min`}
-          unit="Mean Time To Repair"
-          trend={{ value: (fleetMTTR > 0 || stageBreakdown.processing.avgMttrMin > 0 || stageBreakdown.packaging.avgMttrMin > 0) ? "Target: < 30 min" : "Zero Repair Downtime", isPositive: true, text: "" }}
+          unit="Avg Time to Fix"
+          trend={{ value: (fleetMTTR > 0 || stageBreakdown.processing.avgMttrMin > 0 || stageBreakdown.packaging.avgMttrMin > 0) ? "Target: < 30 min" : "No repair downtime", isPositive: true, text: "" }}
           icon={Clock}
           colorVariant="cyan"
           onClick={() => navigate("/ci/reliability")}
         />
         <StatCard
-          title="Active RCA Investigations"
+          title="Open Issues"
           value={filteredInvestigations.length}
-          unit="8D Root Cause Trees"
-          trend={{ value: `${filteredInvestigations.filter((i) => i.status === "Root Cause Validated").length} Validated`, isPositive: true, text: "" }}
+          unit="Being Checked"
+          trend={{ value: `${filteredInvestigations.filter((i) => i.status === "Root Cause Validated").length} Solved`, isPositive: true, text: "" }}
           icon={SearchCode}
           colorVariant="rose"
           onClick={() => navigate("/ci/rca/investigations")}
         />
         <StatCard
-          title="Verified YTD Benefits"
+          title="Total Money Saved"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
-          unit="21 CFR Part 11 Locked"
+          unit="Verified Savings"
           trend={{ value: `$${projectedSavingsTotal.toLocaleString()} Target`, isPositive: true, text: "" }}
           icon={DollarSign}
           colorVariant="amber"
-          onClick={() => navigate("/ci/projects/benefits")}
+          onClick={() => navigate("/ci/projects/savings")}
         />
       </div>
 
@@ -498,7 +340,7 @@ export function CIDashboard() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: "12px",
           width: "100%",
           minWidth: 0
@@ -518,7 +360,7 @@ export function CIDashboard() {
           }}
         >
           <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Bad Actor Assets</div>
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Problem Machines</div>
             <div style={{ fontSize: "18px", fontWeight: 800, color: (badActorsCount || 0) > 0 ? "#EF4444" : "var(--text-primary)", marginTop: "2px" }}>
               {badActorsCount || 0} Critical
             </div>
@@ -543,7 +385,7 @@ export function CIDashboard() {
           }}
         >
           <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>CAPA Action Items</div>
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Open Fix Actions</div>
             <div style={{ fontSize: "18px", fontWeight: 800, color: overdueCapaCount > 0 ? "#D97706" : "#059669", marginTop: "2px" }}>
               {capaActions.filter((c) => c.status !== "Closed" && c.status !== "Verified").length} Active
             </div>
@@ -552,48 +394,6 @@ export function CIDashboard() {
             </div>
           </div>
           <ShieldCheck size={24} color={overdueCapaCount > 0 ? "#D97706" : "#059669"} />
-        </Card>
-
-        <Card
-          onClick={() => navigate("/ci/projects/benefits")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Awaiting Verification</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: "#0284C7", marginTop: "2px" }}>{pendingBenefitsCount} Projects</div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>Ready for GM Lock</div>
-          </div>
-          <ShieldCheck size={24} color="#0284C7" />
-        </Card>
-
-        <Card
-          onClick={() => navigate("/ci/engineering")}
-          style={{
-            backgroundColor: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "12px",
-            padding: "14px 16px",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}
-        >
-          <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Engineering Capex</div>
-            <div style={{ fontSize: "18px", fontWeight: 800, color: "#8C5B23", marginTop: "2px" }}>{openCapexCount} Open</div>
-            <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>Redesign Initiatives</div>
-          </div>
-          <Zap size={24} color="#C89547" />
         </Card>
       </div>
 
@@ -941,7 +741,7 @@ export function CIDashboard() {
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <SearchCode size={18} color="#C89547" />
                 <h2 style={{ fontSize: "16px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                  Log New Root Cause Investigation
+                  Report New Issue
                 </h2>
               </div>
               <button onClick={() => setIsCreateRcaOpen(false)} style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}>
@@ -951,11 +751,11 @@ export function CIDashboard() {
 
             <form onSubmit={handleCreateRca} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", maxHeight: "80vh", overflowY: "auto" }}>
               <div>
-                <label className="form-label">Investigation Incident Title *</label>
+                <label className="form-label">Issue Title *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Pasteurizer Holding Tube Temperature Excursion"
+                  placeholder="e.g. Machine stopped due to valve heat issue"
                   value={rcaForm.title}
                   onChange={(e) => setRcaForm({ ...rcaForm, title: e.target.value })}
                   className="form-input"
@@ -965,28 +765,28 @@ export function CIDashboard() {
 
               {/* OPERATIONAL STAGE SELECTOR */}
               <div>
-                <label className="form-label">Manufacturing Operational Stage *</label>
+                <label className="form-label">Work Area *</label>
                 <select
                   className="form-select"
                   value={rcaForm.stage}
                   onChange={(e) => setRcaForm({ ...rcaForm, stage: e.target.value })}
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="PROCESSING">Processing Hall (Bulk Formulation / Thermal Kitchen)</option>
-                  <option value="PACKAGING">Packaging Lines (Bottling / Filling / Canning Monobloc)</option>
+                  <option value="PROCESSING">Processing Area</option>
+                  <option value="PACKAGING">Packaging Area</option>
                 </select>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Process Area / Line</label>
+                  <label className="form-label">Production Line</label>
                   <select
                     className="form-select"
                     value={rcaForm.lineId}
                     onChange={(e) => setRcaForm({ ...rcaForm, lineId: e.target.value })}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="">-- Select Production Line --</option>
+                    <option value="">-- Select Line --</option>
                     {availableLines.map((line) => (
                       <option key={line.id} value={line.id}>
                         {line.name || line.line_name || line.code || line.id}
@@ -999,14 +799,14 @@ export function CIDashboard() {
                 </div>
 
                 <div>
-                  <label className="form-label">Target Asset / Equipment</label>
+                  <label className="form-label">Machine (Optional)</label>
                   <select
                     className="form-select"
                     value={rcaForm.assetId}
                     onChange={(e) => setRcaForm({ ...rcaForm, assetId: e.target.value })}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="">-- Select Asset (Optional) --</option>
+                    <option value="">-- Select Machine --</option>
                     {availableAssets.map((ast) => (
                       <option key={ast.id} value={ast.id}>
                         {ast.name || ast.asset_name || ast.assetName || ast.id} ({ast.asset_code || ast.assetCode || ast.tag || "Asset"})
@@ -1017,24 +817,24 @@ export function CIDashboard() {
               </div>
 
               <div>
-                <label className="form-label">Severity Level</label>
+                <label className="form-label">Priority / Impact</label>
                 <select
                   className="form-select"
                   value={rcaForm.severity}
                   onChange={(e) => setRcaForm({ ...rcaForm, severity: e.target.value })}
                   style={{ backgroundColor: "#FFFFFF" }}
                 >
-                  <option value="Critical">Critical (CCP / Quality Impact)</option>
-                  <option value="High">High (High Scrap / Downtime)</option>
-                  <option value="Medium">Medium (Speed Loss)</option>
+                  <option value="Critical">Critical (Safety / Quality Risk)</option>
+                  <option value="High">High (Major Stop / Waste)</option>
+                  <option value="Medium">Medium (Slow Speed)</option>
                 </select>
               </div>
 
               <div>
-                <label className="form-label">Incident Symptom & Preliminary Findings</label>
+                <label className="form-label">What Happened? (Details)</label>
                 <textarea
                   rows={3}
-                  placeholder="Describe the initial non-conformance observation, affected batches, and immediate containment..."
+                  placeholder="Describe what went wrong and what was checked..."
                   value={rcaForm.description}
                   onChange={(e) => setRcaForm({ ...rcaForm, description: e.target.value })}
                   className="form-textarea"
@@ -1047,7 +847,7 @@ export function CIDashboard() {
                   Cancel
                 </Button>
                 <Button variant="primary" type="submit">
-                  Initiate 8D Investigation
+                  Save & Start Check
                 </Button>
               </div>
             </form>

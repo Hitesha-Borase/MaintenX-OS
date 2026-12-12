@@ -311,8 +311,8 @@ export function PackagingMasterPage() {
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Pack Code</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Associated Master SKU</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Units / Pack</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Finished Product</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Units Per Pack</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Packaging Type</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Pallet Config</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
@@ -446,7 +446,7 @@ export function PackagingMasterPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Finished SKU Reference *</label>
+                  <label className="form-label">Finished Product *</label>
                   <select
                     value={newPkg.skuId}
                     onChange={(e) => setNewPkg({ ...newPkg, skuId: e.target.value })}
@@ -464,7 +464,7 @@ export function PackagingMasterPage() {
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">Units per Pack *</label>
+                  <label className="form-label">Units Per Pack *</label>
                   <input
                     type="number"
                     min="1"
@@ -476,7 +476,7 @@ export function PackagingMasterPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Pack Format Type</label>
+                  <label className="form-label">Packaging Type</label>
                   <input
                     type="text"
                     placeholder="e.g. Corrugated Tray & Shrink Wrap"
@@ -555,7 +555,7 @@ export function PackagingMasterPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">Units per Pack *</label>
+                  <label className="form-label">Units Per Pack *</label>
                   <input
                     type="number"
                     min="1"
@@ -569,7 +569,7 @@ export function PackagingMasterPage() {
               </div>
 
               <div>
-                <label className="form-label">Pack Format Type</label>
+                <label className="form-label">Packaging Type</label>
                 <input
                   type="text"
                   value={editingPkg.packType}

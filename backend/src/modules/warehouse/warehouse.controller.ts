@@ -81,8 +81,9 @@ export class WarehouseController {
   }
 
   async scanBarcode(request: FastifyRequest, reply: FastifyReply) {
-    const barcode = (request.body as any)?.barcode || "";
-    const data = await warehouseService.scanBarcode(request.user.tenantId, barcode);
+    const body = (request.body as any) || {};
+    const barcode = body.barcode || "";
+    const data = await warehouseService.scanBarcode(request.user.tenantId, barcode, body);
     return reply.send(formatSuccess(data, "Barcode scanned & validated"));
   }
 
@@ -536,6 +537,11 @@ export class WarehouseController {
   async getPalletsContainers(request: FastifyRequest, reply: FastifyReply) {
     const data = await warehouseService.getPalletsContainers(request.user.tenantId);
     return reply.send(formatSuccess(data));
+  }
+
+  async createPalletContainer(request: FastifyRequest<{ Body?: any }>, reply: FastifyReply) {
+    const data = await warehouseService.createPalletContainer(request.user.tenantId, request.body || {});
+    return reply.code(201).send(formatSuccess(data, data.message));
   }
 
   async loadPalletContainer(request: FastifyRequest<{ Params?: { id?: string }; Body?: any }>, reply: FastifyReply) {

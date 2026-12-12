@@ -3,10 +3,88 @@ import { skus, boms, bomItems, productionLines, workCenters, assets, staff, qual
 import { tenants, plants } from "../../db/schema/tenants.js";
 import { eq, and, or, sql, desc, asc, ilike, isNull } from "drizzle-orm";
 import { CreateSkuInput, CreateBomInput } from "./masterData.schema.js";
-import { NotFoundError, BusinessRuleError } from "../../shared/errors/AppError.js";
+import { NotFoundError, BusinessRuleError, ValidationError, ConflictError } from "../../shared/errors/AppError.js";
 
 const isUuidValue = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+
+const UNIT_CONVERSIONS: Record<string, { family: "WEIGHT" | "VOLUME" | "COUNT"; factor: number }> = {
+  kg: { family: "WEIGHT", factor: 1 },
+  kgs: { family: "WEIGHT", factor: 1 },
+  kilogram: { family: "WEIGHT", factor: 1 },
+  kilograms: { family: "WEIGHT", factor: 1 },
+  g: { family: "WEIGHT", factor: 0.001 },
+  gm: { family: "WEIGHT", factor: 0.001 },
+  gram: { family: "WEIGHT", factor: 0.001 },
+  grams: { family: "WEIGHT", factor: 0.001 },
+  mg: { family: "WEIGHT", factor: 0.000001 },
+  lb: { family: "WEIGHT", factor: 0.45359237 },
+  lbs: { family: "WEIGHT", factor: 0.45359237 },
+  ton: { family: "WEIGHT", factor: 1000 },
+  mt: { family: "WEIGHT", factor: 1000 },
+  l: { family: "VOLUME", factor: 1 },
+  liter: { family: "VOLUME", factor: 1 },
+  liters: { family: "VOLUME", factor: 1 },
+  litre: { family: "VOLUME", factor: 1 },
+  litres: { family: "VOLUME", factor: 1 },
+  ml: { family: "VOLUME", factor: 0.001 },
+  gal: { family: "VOLUME", factor: 3.78541 },
+  gallon: { family: "VOLUME", factor: 3.78541 },
+  gallons: { family: "VOLUME", factor: 3.78541 },
+  unit: { family: "COUNT", factor: 1 },
+  units: { family: "COUNT", factor: 1 },
+  pcs: { family: "COUNT", factor: 1 },
+  pc: { family: "COUNT", factor: 1 },
+  ea: { family: "COUNT", factor: 1 },
+  each: { family: "COUNT", factor: 1 },
+  can: { family: "COUNT", factor: 1 },
+  cans: { family: "COUNT", factor: 1 },
+  bottle: { family: "COUNT", factor: 1 },
+  bottles: { family: "COUNT", factor: 1 },
+  case: { family: "COUNT", factor: 1 },
+  cases: { family: "COUNT", factor: 1 },
+};
+
+function getUnitInfo(uom?: string) {
+  const key = String(uom || "units").trim().toLowerCase();
+  return UNIT_CONVERSIONS[key] || null;
+}
+
+function convertQtyBetweenUnits(qty: number, fromUom?: string, toUom?: string): number {
+  const from = getUnitInfo(fromUom);
+  const to = getUnitInfo(toUom);
+  if (from && to && from.family === to.family) {
+    return (qty * from.factor) / to.factor;
+  }
+  return qty;
+}
+
+function calculateNormalizedYieldPercent(
+  expectedOutputQty: number,
+  expectedOutputUom: string,
+  ingredients: Array<{ quantity: number; uom: string }>
+): number {
+  if (!ingredients || ingredients.length === 0 || expectedOutputQty <= 0) return 0;
+  const outInfo = getUnitInfo(expectedOutputUom);
+  let totalInputNormalized = 0;
+  let normalizedCount = 0;
+
+  for (const ing of ingredients) {
+    const q = Number(ing.quantity) || 0;
+    if (q <= 0) continue;
+    const inInfo = getUnitInfo(ing.uom);
+    if (outInfo && inInfo && outInfo.family === inInfo.family) {
+      totalInputNormalized += (q * inInfo.factor) / outInfo.factor;
+      normalizedCount++;
+    } else {
+      totalInputNormalized += q;
+    }
+  }
+
+  if (totalInputNormalized <= 0) return 0;
+  const pct = (expectedOutputQty / totalInputNormalized) * 100;
+  return Math.round(pct * 100) / 100;
+}
 
 // In-Memory Persistent Store synced with database records
 export interface CompanyEntity {
@@ -1167,6 +1245,7 @@ export class MasterDataService {
   // ==========================================
   async listRoutings(tenantId?: string) {
     try {
+      const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
       const dbRoutings = await db
         .select({
           id: routings.id,
@@ -1192,7 +1271,7 @@ export class MasterDataService {
         .from(routings)
         .leftJoin(skus, eq(routings.skuId, skus.id))
         .leftJoin(productionLines, eq(routings.lineId, productionLines.id))
-        .where(tenantId ? eq(routings.tenantId, tenantId) : undefined)
+        .where(validTenant ? eq(routings.tenantId, validTenant) : undefined)
         .orderBy(desc(routings.createdAt));
 
       if (dbRoutings && dbRoutings.length > 0) {
@@ -1215,365 +1294,342 @@ export class MasterDataService {
           stepsByRoutingId.set(step.routingId, list);
         }
 
-        const mapped: RoutingEntity[] = dbRoutings.map((r) => ({
+        return dbRoutings.map((r) => ({
           id: r.id,
           routingId: r.id,
           routingCode: r.routingCode,
           skuId: r.skuId,
-          skuCode: r.skuCode || "SKU-5001",
-          skuName: r.skuName || "Product",
-          lineId: r.lineId || "LIN-01",
-          lineCode: r.lineCode || "LINE-1",
-          lineName: r.lineName || "Line 1",
+          skuCode: r.skuCode || "",
+          skuName: r.skuName || "Finished Product",
+          lineId: r.lineId || "",
+          lineCode: r.lineCode || "",
+          lineName: r.lineName || "Unassigned Line",
           revision: r.revision,
           approvalStatus: r.approvalStatus,
           status: r.status,
           stdRunRateBPH: r.stdRunRateBPH,
           setupDurationMin: r.setupDurationMin,
           expectedYieldPct: Number(r.expectedYieldPct),
-          effectiveFrom: r.effectiveFrom ? r.effectiveFrom.toISOString().substring(0, 10) : "2024-01-01",
-          effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().substring(0, 10) : "2030-12-31",
+          effectiveFrom: r.effectiveFrom ? r.effectiveFrom.toISOString().substring(0, 10) : null,
+          effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().substring(0, 10) : null,
           notes: r.notes || "",
           steps: stepsByRoutingId.get(r.id) || [],
         }));
-
-        return mapped;
       }
     } catch (err) {
-      console.warn("Could not query DB routings, falling back to memory:", (err as Error).message);
+      console.warn("Could not query DB routings:", (err as Error).message);
     }
-    return tenantId ? [] : inMemoryRoutings;
+    return [];
   }
 
   async getRoutingById(tenantId: string | undefined, id: string) {
-    try {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      const condition = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
+    const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+    const isUUID = isUuidValue(id);
+    const idCond = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
+    const condition = validTenant ? and(eq(routings.tenantId, validTenant), idCond) : idCond;
 
-      const [r] = await db
-        .select({
-          id: routings.id,
-          routingCode: routings.routingCode,
-          skuId: routings.skuId,
-          skuCode: skus.skuCode,
-          skuName: skus.name,
-          lineId: routings.lineId,
-          lineCode: productionLines.code,
-          lineName: productionLines.name,
-          revision: routings.revision,
-          approvalStatus: routings.approvalStatus,
-          status: routings.status,
-          stdRunRateBPH: routings.stdRunRateBph,
-          setupDurationMin: routings.setupDurationMin,
-          expectedYieldPct: routings.expectedYieldPct,
-          effectiveFrom: routings.effectiveFrom,
-          effectiveTo: routings.effectiveTo,
-          notes: routings.notes,
-          createdAt: routings.createdAt,
-          updatedAt: routings.updatedAt,
-        })
-        .from(routings)
-        .leftJoin(skus, eq(routings.skuId, skus.id))
-        .leftJoin(productionLines, eq(routings.lineId, productionLines.id))
-        .where(condition)
-        .limit(1);
+    const [r] = await db
+      .select({
+        id: routings.id,
+        routingCode: routings.routingCode,
+        skuId: routings.skuId,
+        skuCode: skus.skuCode,
+        skuName: skus.name,
+        lineId: routings.lineId,
+        lineCode: productionLines.code,
+        lineName: productionLines.name,
+        revision: routings.revision,
+        approvalStatus: routings.approvalStatus,
+        status: routings.status,
+        stdRunRateBPH: routings.stdRunRateBph,
+        setupDurationMin: routings.setupDurationMin,
+        expectedYieldPct: routings.expectedYieldPct,
+        effectiveFrom: routings.effectiveFrom,
+        effectiveTo: routings.effectiveTo,
+        notes: routings.notes,
+      })
+      .from(routings)
+      .leftJoin(skus, eq(routings.skuId, skus.id))
+      .leftJoin(productionLines, eq(routings.lineId, productionLines.id))
+      .where(condition)
+      .limit(1);
 
-      if (r) {
-        const steps = await db
-          .select()
-          .from(routingSteps)
-          .where(eq(routingSteps.routingId, r.id))
-          .orderBy(asc(routingSteps.sequence));
+    if (!r) return null;
 
-        return {
-          id: r.id,
-          routingId: r.id,
-          routingCode: r.routingCode,
-          skuId: r.skuId,
-          skuCode: r.skuCode || "SKU-5001",
-          skuName: r.skuName || "Product",
-          lineId: r.lineId || "LIN-01",
-          lineCode: r.lineCode || "LINE-1",
-          lineName: r.lineName || "Line 1",
-          revision: r.revision,
-          approvalStatus: r.approvalStatus,
-          status: r.status,
-          stdRunRateBPH: r.stdRunRateBPH,
-          setupDurationMin: r.setupDurationMin,
-          expectedYieldPct: Number(r.expectedYieldPct),
-          effectiveFrom: r.effectiveFrom ? r.effectiveFrom.toISOString().substring(0, 10) : "2024-01-01",
-          effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().substring(0, 10) : "2030-12-31",
-          notes: r.notes || "",
-          steps: steps.map((s) => ({
-            id: s.id,
-            sequence: s.sequence,
-            operationCode: s.operationCode,
-            operationName: s.operationName,
-            workCenterId: s.workCenterId,
-            stdDurationMin: Number(s.stdDurationMin),
-            setupDurationMin: Number(s.setupDurationMin),
-            crewSize: s.crewSize,
-            isQualityGate: s.isQualityGate,
-            instructions: s.instructions,
-          })),
-        };
-      }
-    } catch (err) {
-      console.warn("DB getRoutingById fallback:", (err as Error).message);
-    }
-    const found = inMemoryRoutings.find((r) => matchKey(r, id, ["id", "routingId", "routingCode"]));
-    return found || null;
+    const steps = await db
+      .select()
+      .from(routingSteps)
+      .where(eq(routingSteps.routingId, r.id))
+      .orderBy(asc(routingSteps.sequence));
+
+    return {
+      id: r.id,
+      routingId: r.id,
+      routingCode: r.routingCode,
+      skuId: r.skuId,
+      skuCode: r.skuCode || "",
+      skuName: r.skuName || "Finished Product",
+      lineId: r.lineId || "",
+      lineCode: r.lineCode || "",
+      lineName: r.lineName || "Unassigned Line",
+      revision: r.revision,
+      approvalStatus: r.approvalStatus,
+      status: r.status,
+      stdRunRateBPH: r.stdRunRateBPH,
+      setupDurationMin: r.setupDurationMin,
+      expectedYieldPct: Number(r.expectedYieldPct),
+      effectiveFrom: r.effectiveFrom ? r.effectiveFrom.toISOString().substring(0, 10) : null,
+      effectiveTo: r.effectiveTo ? r.effectiveTo.toISOString().substring(0, 10) : null,
+      notes: r.notes || "",
+      steps: steps.map((s) => ({
+        id: s.id,
+        sequence: s.sequence,
+        operationCode: s.operationCode,
+        operationName: s.operationName,
+        workCenterId: s.workCenterId,
+        stdDurationMin: Number(s.stdDurationMin),
+        setupDurationMin: Number(s.setupDurationMin),
+        crewSize: s.crewSize,
+        isQualityGate: s.isQualityGate,
+        instructions: s.instructions,
+      })),
+    };
   }
 
   async createRouting(tenantId: string | undefined, input: any) {
-    try {
-      let resolvedTenantId = tenantId;
-      if (!resolvedTenantId) {
-        const [defaultTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
-        resolvedTenantId = defaultTenant?.id;
-      }
+    let resolvedTenantId = isUuidValue(tenantId) ? tenantId : undefined;
+    if (!resolvedTenantId) {
+      const [defaultTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
+      resolvedTenantId = defaultTenant?.id;
+    }
+    if (!resolvedTenantId) throw new ValidationError("Tenant context is required to create a routing.");
 
-      const isUuid = (val: any) => typeof val === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+    // 1. Validate Finished Product SKU strictly (never create or silently fallback)
+    const rawSku = String(input.skuId || input.skuCode || "").trim();
+    if (!rawSku) throw new ValidationError("Finished Product SKU is required.");
 
-      let resolvedSkuId = input.skuId;
-      let skuCode = input.skuCode;
-      let skuName = input.skuName;
-      if (!isUuid(resolvedSkuId)) {
-        const rawSku = input.skuCode || input.skuId || "";
-        const [sku] = await db.select().from(skus).where(or(eq(skus.skuCode, rawSku), eq(skus.name, rawSku), ilike(skus.skuCode, `%${rawSku}%`))).limit(1);
-        if (sku) {
-          resolvedSkuId = sku.id;
-          skuCode = sku.skuCode;
-          skuName = sku.name;
-        } else {
-          const [firstSku] = await db.select().from(skus).limit(1);
-          if (firstSku) {
-            resolvedSkuId = firstSku.id;
-            skuCode = firstSku.skuCode;
-            skuName = firstSku.name;
-          }
-        }
-      } else {
-        const [sku] = await db.select().from(skus).where(eq(skus.id, resolvedSkuId)).limit(1);
-        if (sku) {
-          skuCode = sku.skuCode;
-          skuName = sku.name;
-        }
-      }
+    const skuMatchCond = isUuidValue(rawSku)
+      ? and(eq(skus.tenantId, resolvedTenantId), eq(skus.id, rawSku))
+      : and(eq(skus.tenantId, resolvedTenantId), or(eq(skus.skuCode, rawSku), ilike(skus.name, rawSku)));
+    const [sku] = await db.select().from(skus).where(skuMatchCond).limit(1);
+    if (!sku) throw new NotFoundError("Finished Product SKU", `SKU "${rawSku}" not found in Item Master.`);
 
-      let resolvedLineId = input.lineId;
-      let lineCode = input.lineCode;
-      let lineName = input.lineName;
-      if (!isUuid(resolvedLineId)) {
-        const rawLine = input.lineCode || input.lineId || "LINE-1";
-        const [line] = await db.select().from(productionLines).where(or(eq(productionLines.code, rawLine), ilike(productionLines.code, `%${rawLine}%`), eq(productionLines.name, rawLine))).limit(1);
-        if (line) {
-          resolvedLineId = line.id;
-          lineCode = line.code;
-          lineName = line.name;
-        } else {
-          const [firstLine] = await db.select().from(productionLines).limit(1);
-          if (firstLine) {
-            resolvedLineId = firstLine.id;
-            lineCode = firstLine.code;
-            lineName = firstLine.name;
-          }
-        }
-      } else {
-        const [line] = await db.select().from(productionLines).where(eq(productionLines.id, resolvedLineId)).limit(1);
-        if (line) {
-          lineCode = line.code;
-          lineName = line.name;
-        }
-      }
-
-      const routingCode = (input.routingCode || `RTG-${skuCode || "5000"}-L1`).toUpperCase();
-      const resolvedPlantId = isUuid(input.plantId) ? input.plantId : null;
-
-      if (resolvedTenantId && resolvedSkuId) {
-        const [inserted] = await db
-          .insert(routings)
-          .values({
-            tenantId: resolvedTenantId,
-            plantId: resolvedPlantId,
-            routingCode,
-            skuId: resolvedSkuId,
-            lineId: resolvedLineId || null,
-            revision: input.revision || "R1",
-            approvalStatus: input.approvalStatus || "Approved",
-            status: input.status || "Active",
-            stdRunRateBph: Number(input.stdRunRateBPH || input.stdRunRateBph) || 12000,
-            setupDurationMin: Number(input.setupDurationMin) || 45,
-            expectedYieldPct: String(input.expectedYieldPct || "98.50"),
-            effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : null,
-            effectiveTo: input.effectiveTo ? new Date(input.effectiveTo) : null,
-            notes: input.notes || null,
-          })
-          .returning();
-
-        const createdSteps: any[] = [];
-        if (Array.isArray(input.steps) && input.steps.length > 0) {
-          for (const s of input.steps) {
-            const [st] = await db
-              .insert(routingSteps)
-              .values({
-                routingId: inserted.id,
-                sequence: Number(s.sequence) || 10,
-                operationCode: s.operationCode || "OP-10",
-                operationName: s.operationName || "Operation",
-                workCenterId: s.workCenterId || null,
-                stdDurationMin: String(s.stdDurationMin || "15.00"),
-                setupDurationMin: String(s.setupDurationMin || "10.00"),
-                crewSize: Number(s.crewSize) || 2,
-                isQualityGate: Boolean(s.isQualityGate),
-                instructions: s.instructions || null,
-              })
-              .returning();
-            createdSteps.push({
-              id: st.id,
-              sequence: st.sequence,
-              operationCode: st.operationCode,
-              operationName: st.operationName,
-              workCenterId: st.workCenterId,
-              stdDurationMin: Number(st.stdDurationMin),
-              setupDurationMin: Number(st.setupDurationMin),
-              crewSize: st.crewSize,
-              isQualityGate: st.isQualityGate,
-              instructions: st.instructions,
-            });
-          }
-        }
-
-        const newRtg: RoutingEntity = {
-          id: inserted.id,
-          routingId: inserted.id,
-          routingCode: inserted.routingCode,
-          skuId: inserted.skuId,
-          skuCode: skuCode || "SKU-5001",
-          skuName: skuName || "Product",
-          lineId: inserted.lineId || "LIN-01",
-          lineCode: lineCode || "LINE-1",
-          lineName: lineName || "Line 1",
-          revision: inserted.revision,
-          approvalStatus: inserted.approvalStatus,
-          status: inserted.status,
-          stdRunRateBPH: inserted.stdRunRateBph,
-          setupDurationMin: inserted.setupDurationMin,
-          expectedYieldPct: Number(inserted.expectedYieldPct),
-          effectiveFrom: input.effectiveFrom || new Date().toISOString().substring(0, 10),
-          effectiveTo: input.effectiveTo || "2030-12-31",
-          notes: inserted.notes || "",
-          steps: createdSteps,
-        };
-
-        inMemoryRoutings.unshift(newRtg);
-        return newRtg;
-      }
-    } catch (err) {
-      console.warn("DB createRouting error, falling back to memory:", (err as Error).message);
+    const skuCat = (sku.category || "").toUpperCase();
+    if (["RAW_MATERIAL", "PACKAGING"].includes(skuCat)) {
+      throw new BusinessRuleError(`SKU "${sku.skuCode}" (${sku.category}) cannot have a finished-product routing.`);
     }
 
-    const newId = `RTG-00${inMemoryRoutings.length + 1}`;
-    const newRtg: RoutingEntity = {
-      id: newId,
-      routingId: newId,
-      routingCode: (input.routingCode || `RTG-${input.skuCode || "5000"}-L1`).toUpperCase(),
-      skuId: input.skuId,
-      skuCode: input.skuCode || "SKU-5001",
-      skuName: input.skuName || "Product",
-      lineId: input.lineId || "LIN-01",
-      lineCode: input.lineCode || "LINE-1",
-      lineName: input.lineName || "High-Speed Bottling Line 1",
-      revision: input.revision || "R1",
-      approvalStatus: input.approvalStatus || "Approved",
-      status: input.status || "Active",
-      stdRunRateBPH: Number(input.stdRunRateBPH || input.stdRunRateBph) || 38000,
-      setupDurationMin: Number(input.setupDurationMin) || 30,
-      expectedYieldPct: Number(input.expectedYieldPct) || 99.0,
-      effectiveFrom: input.effectiveFrom || new Date().toISOString().substring(0, 10),
-      effectiveTo: input.effectiveTo || "2030-12-31",
-      steps: input.steps || [],
+    // 2. Validate Production Line strictly
+    const rawLine = String(input.lineId || input.lineCode || "").trim();
+    if (!rawLine) throw new ValidationError("Production Line is required.");
+
+    const lineMatchCond = isUuidValue(rawLine)
+      ? and(eq(productionLines.tenantId, resolvedTenantId), eq(productionLines.id, rawLine))
+      : and(eq(productionLines.tenantId, resolvedTenantId), or(eq(productionLines.code, rawLine), ilike(productionLines.name, rawLine)));
+    const [line] = await db.select().from(productionLines).where(lineMatchCond).limit(1);
+    if (!line) throw new NotFoundError("Production Line", `Production line "${rawLine}" not found.`);
+
+    // 3. Validate Run Rate, Setup Time, Yield, and Steps
+    const stdRunRateBph = Number(input.stdRunRateBPH ?? input.stdRunRateBph);
+    if (!Number.isFinite(stdRunRateBph) || stdRunRateBph <= 0) {
+      throw new ValidationError("Standard Run Rate must be a positive number.");
+    }
+    const setupDurationMin = Number(input.setupDurationMin ?? 0);
+    if (!Number.isFinite(setupDurationMin) || setupDurationMin < 0) {
+      throw new ValidationError("Setup Time must be 0 or greater.");
+    }
+    const expectedYieldPct = Number(input.expectedYieldPct ?? 98.5);
+    if (!Number.isFinite(expectedYieldPct) || expectedYieldPct <= 0 || expectedYieldPct > 100) {
+      throw new ValidationError("Expected Yield % must be between 0 and 100.");
+    }
+
+    const stepsInput = Array.isArray(input.steps) ? input.steps : [];
+    for (let i = 0; i < stepsInput.length; i++) {
+      if (!String(stepsInput[i].operationName || stepsInput[i].stepName || "").trim()) {
+        throw new ValidationError(`Production Step #${i + 1} must have a step name.`);
+      }
+    }
+
+    // 4. Auto-generate Routing Code & Revision
+    const existingForSkuLine = await db
+      .select({ id: routings.id, revision: routings.revision, routingCode: routings.routingCode })
+      .from(routings)
+      .where(and(eq(routings.tenantId, resolvedTenantId), eq(routings.skuId, sku.id), eq(routings.lineId, line.id)));
+
+    const maxRev = existingForSkuLine.reduce((max, r) => {
+      const m = String(r.revision || "").match(/(\d+)/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    const revision = String(input.revision || `R${maxRev + 1}`).trim();
+    const cleanSku = sku.skuCode.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+    const cleanLine = line.code.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+    const routingCode = String(input.routingCode || `RTG-${cleanSku}-${cleanLine}-${revision}`).trim().toUpperCase();
+
+    const approvalStatus = input.approvalStatus || "Draft";
+    const status = input.status || (approvalStatus === "Approved" ? "Active" : "Draft");
+    const resolvedPlantId = isUuidValue(input.plantId) ? input.plantId : null;
+
+    const [inserted] = await db
+      .insert(routings)
+      .values({
+        tenantId: resolvedTenantId,
+        plantId: resolvedPlantId,
+        routingCode,
+        skuId: sku.id,
+        lineId: line.id,
+        revision,
+        approvalStatus,
+        status,
+        stdRunRateBph: Math.round(stdRunRateBph),
+        setupDurationMin: Math.round(setupDurationMin),
+        expectedYieldPct: expectedYieldPct.toFixed(2),
+        effectiveFrom: input.effectiveFrom ? new Date(input.effectiveFrom) : new Date(),
+        effectiveTo: input.effectiveTo ? new Date(input.effectiveTo) : null,
+        notes: input.notes || null,
+      })
+      .returning();
+
+    const createdSteps: any[] = [];
+    for (let idx = 0; idx < stepsInput.length; idx++) {
+      const s = stepsInput[idx];
+      const seq = Number(s.sequence) || (idx + 1) * 10;
+      const wcId = isUuidValue(s.workCenterId) ? s.workCenterId : null;
+      const [st] = await db
+        .insert(routingSteps)
+        .values({
+          routingId: inserted.id,
+          sequence: seq,
+          operationCode: s.operationCode || `OP-${seq}`,
+          operationName: String(s.operationName || s.stepName).trim(),
+          workCenterId: wcId,
+          stdDurationMin: String(Number(s.stdDurationMin ?? 0)),
+          setupDurationMin: String(Number(s.setupDurationMin ?? 0)),
+          crewSize: Number(s.crewSize) || 1,
+          isQualityGate: Boolean(s.isQualityGate),
+          instructions: s.instructions || null,
+        })
+        .returning();
+      createdSteps.push({
+        id: st.id,
+        sequence: st.sequence,
+        operationCode: st.operationCode,
+        operationName: st.operationName,
+        workCenterId: st.workCenterId,
+        stdDurationMin: Number(st.stdDurationMin),
+        setupDurationMin: Number(st.setupDurationMin),
+        crewSize: st.crewSize,
+        isQualityGate: st.isQualityGate,
+        instructions: st.instructions,
+      });
+    }
+
+    return {
+      id: inserted.id,
+      routingId: inserted.id,
+      routingCode: inserted.routingCode,
+      skuId: inserted.skuId,
+      skuCode: sku.skuCode,
+      skuName: sku.name,
+      lineId: inserted.lineId,
+      lineCode: line.code,
+      lineName: line.name,
+      revision: inserted.revision,
+      approvalStatus: inserted.approvalStatus,
+      status: inserted.status,
+      stdRunRateBPH: inserted.stdRunRateBph,
+      setupDurationMin: inserted.setupDurationMin,
+      expectedYieldPct: Number(inserted.expectedYieldPct),
+      effectiveFrom: inserted.effectiveFrom ? inserted.effectiveFrom.toISOString().substring(0, 10) : null,
+      effectiveTo: inserted.effectiveTo ? inserted.effectiveTo.toISOString().substring(0, 10) : null,
+      notes: inserted.notes || "",
+      steps: createdSteps,
     };
-    inMemoryRoutings.unshift(newRtg);
-    return newRtg;
   }
 
   async updateRouting(tenantId: string | undefined, id: string, input: any) {
-    try {
-      const updateData: any = { updatedAt: new Date() };
-      if (input.routingCode) updateData.routingCode = input.routingCode.toUpperCase();
-      if (input.revision) updateData.revision = input.revision;
-      if (input.approvalStatus) updateData.approvalStatus = input.approvalStatus;
-      if (input.status) updateData.status = input.status;
-      if (input.stdRunRateBPH || input.stdRunRateBph) updateData.stdRunRateBph = Number(input.stdRunRateBPH || input.stdRunRateBph);
-      if (input.setupDurationMin) updateData.setupDurationMin = Number(input.setupDurationMin);
-      if (input.expectedYieldPct) updateData.expectedYieldPct = String(input.expectedYieldPct);
-      if (input.effectiveFrom) updateData.effectiveFrom = new Date(input.effectiveFrom);
-      if (input.effectiveTo) updateData.effectiveTo = new Date(input.effectiveTo);
-      if (input.notes !== undefined) updateData.notes = input.notes;
+    const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+    const isUUID = isUuidValue(id);
+    const idCond = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
+    const condition = validTenant ? and(eq(routings.tenantId, validTenant), idCond) : idCond;
 
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      const condition = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
+    const [existing] = await db.select().from(routings).where(condition).limit(1);
+    if (!existing) throw new NotFoundError("Production Routing");
 
-      const [updated] = await db
-        .update(routings)
-        .set(updateData)
-        .where(condition)
-        .returning();
+    const hasContentEdits =
+      input.steps !== undefined ||
+      input.stdRunRateBPH !== undefined ||
+      input.stdRunRateBph !== undefined ||
+      input.setupDurationMin !== undefined ||
+      input.expectedYieldPct !== undefined ||
+      input.lineId !== undefined ||
+      input.skuId !== undefined ||
+      input.notes !== undefined;
 
-      if (updated) {
-        if (Array.isArray(input.steps)) {
-          await db.delete(routingSteps).where(eq(routingSteps.routingId, updated.id));
-          for (const s of input.steps) {
-            await db.insert(routingSteps).values({
-              routingId: updated.id,
-              sequence: Number(s.sequence) || 10,
-              operationCode: s.operationCode || "OP-10",
-              operationName: s.operationName || "Operation",
-              workCenterId: s.workCenterId || null,
-              stdDurationMin: String(s.stdDurationMin || "15.00"),
-              setupDurationMin: String(s.setupDurationMin || "10.00"),
-              crewSize: Number(s.crewSize) || 2,
-              isQualityGate: Boolean(s.isQualityGate),
-              instructions: s.instructions || null,
-            });
-          }
+    if (existing.approvalStatus === "Approved" && hasContentEdits) {
+      throw new BusinessRuleError(
+        `Routing ${existing.routingCode} (${existing.revision}) is Approved and cannot be overwritten. Create a new revision instead.`
+      );
+    }
+
+    const updateData: any = { updatedAt: new Date() };
+    if (input.routingCode) updateData.routingCode = String(input.routingCode).trim().toUpperCase();
+    if (input.revision) updateData.revision = String(input.revision).trim();
+    if (input.approvalStatus) updateData.approvalStatus = input.approvalStatus;
+    if (input.status) updateData.status = input.status;
+    if (input.lineId && isUuidValue(input.lineId)) updateData.lineId = input.lineId;
+
+    if (input.stdRunRateBPH !== undefined || input.stdRunRateBph !== undefined) {
+      const rr = Number(input.stdRunRateBPH ?? input.stdRunRateBph);
+      if (!Number.isFinite(rr) || rr <= 0) throw new ValidationError("Standard Run Rate must be a positive number.");
+      updateData.stdRunRateBph = Math.round(rr);
+    }
+    if (input.setupDurationMin !== undefined) {
+      const st = Number(input.setupDurationMin);
+      if (!Number.isFinite(st) || st < 0) throw new ValidationError("Setup Time must be 0 or greater.");
+      updateData.setupDurationMin = Math.round(st);
+    }
+    if (input.expectedYieldPct !== undefined) {
+      const y = Number(input.expectedYieldPct);
+      if (!Number.isFinite(y) || y <= 0 || y > 100) throw new ValidationError("Expected Yield % must be between 0 and 100.");
+      updateData.expectedYieldPct = y.toFixed(2);
+    }
+    if (input.effectiveFrom) updateData.effectiveFrom = new Date(input.effectiveFrom);
+    if (input.effectiveTo) updateData.effectiveTo = new Date(input.effectiveTo);
+    if (input.notes !== undefined) updateData.notes = input.notes;
+
+    const [updated] = await db
+      .update(routings)
+      .set(updateData)
+      .where(eq(routings.id, existing.id))
+      .returning();
+
+    if (Array.isArray(input.steps)) {
+      for (let i = 0; i < input.steps.length; i++) {
+        if (!String(input.steps[i].operationName || input.steps[i].stepName || "").trim()) {
+          throw new ValidationError(`Production Step #${i + 1} must have a step name.`);
         }
-        return await this.getRoutingById(tenantId, updated.id);
       }
-    } catch (err) {
-      console.warn("DB updateRouting error, falling back to memory:", (err as Error).message);
+      await db.delete(routingSteps).where(eq(routingSteps.routingId, updated.id));
+      for (let idx = 0; idx < input.steps.length; idx++) {
+        const s = input.steps[idx];
+        const seq = Number(s.sequence) || (idx + 1) * 10;
+        const wcId = isUuidValue(s.workCenterId) ? s.workCenterId : null;
+        await db.insert(routingSteps).values({
+          routingId: updated.id,
+          sequence: seq,
+          operationCode: s.operationCode || `OP-${seq}`,
+          operationName: String(s.operationName || s.stepName).trim(),
+          workCenterId: wcId,
+          stdDurationMin: String(Number(s.stdDurationMin ?? 0)),
+          setupDurationMin: String(Number(s.setupDurationMin ?? 0)),
+          crewSize: Number(s.crewSize) || 1,
+          isQualityGate: Boolean(s.isQualityGate),
+          instructions: s.instructions || null,
+        });
+      }
     }
 
-    const idx = inMemoryRoutings.findIndex((r) => matchKey(r, id, ["id", "routingId", "routingCode", "skuCode", "name"]));
-    if (idx === -1) {
-      const fallback: RoutingEntity = {
-        id,
-        routingId: id,
-        routingCode: input.routingCode || id,
-        skuCode: input.skuCode || "SKU-5001",
-        skuName: input.skuName || "Product",
-        lineId: input.lineId || "LIN-01",
-        lineName: input.lineName || "Line 1",
-        revision: input.revision || "R1",
-        approvalStatus: input.approvalStatus || "Approved",
-        effectiveFrom: input.effectiveFrom || "2024-01-01",
-        effectiveTo: input.effectiveTo || "2030-12-31",
-        stdRunRateBPH: 38000,
-        setupDurationMin: 30,
-        expectedYieldPct: 99.0,
-        status: "Active",
-      };
-      inMemoryRoutings.push(fallback);
-      return fallback;
-    }
-    inMemoryRoutings[idx] = {
-      ...inMemoryRoutings[idx],
-      ...input,
-      id: inMemoryRoutings[idx].id,
-      routingId: inMemoryRoutings[idx].routingId || inMemoryRoutings[idx].id,
-    };
-    return inMemoryRoutings[idx];
+    return await this.getRoutingById(validTenant, updated.id);
   }
 
   async updateRoutingStatus(tenantId: string | undefined, id: string, input: { status?: string; approvalStatus?: string }) {
@@ -1581,20 +1637,19 @@ export class MasterDataService {
   }
 
   async deleteRouting(tenantId: string | undefined, id: string) {
-    try {
-      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-      const condition = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
-      await db.delete(routings).where(condition);
-    } catch (err) {
-      console.warn("DB deleteRouting error:", (err as Error).message);
+    const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+    const isUUID = isUuidValue(id);
+    const idCond = isUUID ? eq(routings.id, id) : eq(routings.routingCode, id);
+    const condition = validTenant ? and(eq(routings.tenantId, validTenant), idCond) : idCond;
+
+    const [existing] = await db.select().from(routings).where(condition).limit(1);
+    if (!existing) throw new NotFoundError("Production Routing");
+    if (existing.approvalStatus === "Approved") {
+      throw new BusinessRuleError("Approved routings cannot be deleted to preserve audit history.");
     }
 
-    const idx = inMemoryRoutings.findIndex((r) => matchKey(r, id, ["id", "routingId", "routingCode", "skuCode", "name"]));
-    if (idx !== -1) {
-      const deleted = inMemoryRoutings.splice(idx, 1);
-      return deleted[0];
-    }
-    return { id, message: "Routing deleted" };
+    await db.delete(routings).where(eq(routings.id, existing.id));
+    return { id: existing.id, message: "Routing deleted" };
   }
 
   // ==========================================
@@ -1645,7 +1700,12 @@ export class MasterDataService {
     const name = String(input.name || "Product Family").trim();
     const category = input.category || "Finished Goods";
     const description = input.description || "";
-    const plantId = input.plantId || "PLT-01";
+    const rawPlant = input.plantId ? String(input.plantId).trim() : "";
+    let plantId: string | null = isUuidValue(rawPlant) ? rawPlant : null;
+    if (!plantId && rawPlant && isUuidValue(tenantId)) {
+      const [p] = await db.select({ id: plants.id }).from(plants).where(and(eq(plants.tenantId, tenantId), eq(plants.code, rawPlant))).limit(1);
+      if (p) plantId = p.id;
+    }
     const allergenRisk = input.allergenRisk || "None";
     const standardMargin = input.standardMargin || "55.0%";
     const status = input.status || "Active";
@@ -2917,63 +2977,65 @@ export class MasterDataService {
   }
 
   async createSku(tenantId: string | undefined, input: any) {
-    const newId = `SKU-00${inMemorySkus.length + 1}`;
-    const newSku = {
-      id: newId,
-      skuId: newId,
-      skuCode: input.skuCode || input.code || `SKU-500${inMemorySkus.length + 1}`,
-      code: input.skuCode || input.code || `SKU-500${inMemorySkus.length + 1}`,
-      name: input.name,
-      category: input.category || "Finished Goods",
-      itemType: input.itemType || "Finished Good",
-      familyId: input.familyId || "",
-      family: input.family || "",
-      uom: input.uom || "Bottles",
-      plantId: input.plantId || "PLT-01",
-      stdCost: Number(input.stdCost || input.standardCost) || 0.50,
-      revision: input.revision || "R1",
-      status: input.status || "Active",
-      approvalStatus: input.approvalStatus || "Approved",
-      shelfLifeDays: Number(input.shelfLifeDays) || 365,
-      packConfigCode: input.packConfigCode || "PCK-5001-24",
-      packSize: input.packSize || "24 x 500ml",
-      eligibleLineIds: input.eligibleLineIds || ["LIN-01", "LIN-02"],
-      stdRunRateBPH: Number(input.stdRunRateBPH) || 38000,
-      expectedYieldPct: Number(input.expectedYieldPct) || 99.0,
-    };
-    inMemorySkus.unshift(newSku);
+    let tId = isUuidValue(tenantId) ? tenantId : undefined;
+    if (!tId) {
+      const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
+      tId = firstTenant?.id;
+    }
+    if (!tId) throw new ValidationError("Tenant context is required to create an Item.");
 
-    try {
-      // Use tenantId from request; if missing, fallback to first tenant in DB
-      let tId = tenantId;
-      if (!tId) {
-        const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
-        tId = firstTenant?.id;
-      }
-      if (!tId) throw new Error("No tenantId available to persist SKU");
-      const cat = input.category || newSku.category || "Finished Goods";
-      const costRaw = String(newSku.stdCost || "0").replace(/[^\d.]/g, "");
-      const [insertedSku] = await db.insert(skus).values({
-        tenantId: tId,
-        plantId: (newSku.plantId && newSku.plantId.includes("-") && newSku.plantId.length > 20) ? newSku.plantId : null,
-        skuCode: newSku.skuCode,
-        name: newSku.name,
-        category: cat,
-        uom: newSku.uom,
-        standardCost: isNaN(Number(costRaw)) ? "0" : costRaw,
-        shelfLifeDays: newSku.shelfLifeDays,
-        familyId: isUuidValue(input.familyId) ? input.familyId : null,
-        isActive: newSku.status !== "Inactive",
-      }).returning();
-      if (insertedSku) {
-        newSku.id = insertedSku.id;
-        (newSku as any).skuId = insertedSku.id;
-      }
-    } catch (err: any) {
-      console.warn("DB insert sku error:", err.message);
-      throw new Error(`Database error saving SKU: ${err.message}`);
+    const skuCode = String(input.skuCode || input.code || `SKU-${Date.now().toString().slice(-5)}`).trim();
+    const name = String(input.name || "").trim();
+    if (!name) throw new ValidationError("Item Name is required.");
+
+    // Prevent duplicate Item Codes within the same tenant
+    const [existingDup] = await db
+      .select({ id: skus.id })
+      .from(skus)
+      .where(and(eq(skus.tenantId, tId), ilike(skus.skuCode, skuCode)))
+      .limit(1);
+    if (existingDup) {
+      throw new ConflictError(`Item Code "${skuCode}" already exists in Item Master.`);
     }
 
+    const cat = input.category || "Finished Goods";
+    const costRaw = String(input.stdCost ?? input.standardCost ?? "0").replace(/[^\d.]/g, "");
+    const uom = String(input.uom || "Units").trim();
+    const plantId = (input.plantId && isUuidValue(input.plantId)) ? input.plantId : null;
+    const familyId = isUuidValue(input.familyId) ? input.familyId : null;
+
+    const [insertedSku] = await db.insert(skus).values({
+      tenantId: tId,
+      plantId,
+      skuCode,
+      name,
+      category: cat,
+      uom,
+      standardCost: isNaN(Number(costRaw)) ? "0" : costRaw,
+      shelfLifeDays: Number(input.shelfLifeDays) || 365,
+      familyId,
+      isActive: (input.status || "Active") !== "Inactive",
+    }).returning();
+
+    const newSku = {
+      id: insertedSku.id,
+      skuId: insertedSku.id,
+      skuCode: insertedSku.skuCode,
+      code: insertedSku.skuCode,
+      name: insertedSku.name,
+      category: insertedSku.category,
+      itemType: input.itemType || insertedSku.category,
+      familyId: insertedSku.familyId || "",
+      family: input.family || "",
+      uom: insertedSku.uom,
+      plantId: insertedSku.plantId || "",
+      stdCost: Number(insertedSku.standardCost) || 0,
+      revision: input.revision || "R1",
+      status: insertedSku.isActive ? "Active" : "Inactive",
+      approvalStatus: input.approvalStatus || "Approved",
+      shelfLifeDays: insertedSku.shelfLifeDays || 365,
+    };
+    inMemorySkus.unshift(newSku);
     return newSku;
   }
 
@@ -3046,93 +3108,250 @@ export class MasterDataService {
     return deleted;
   }
 
+  private async detectCircularBomDependency(
+    tenantId: string,
+    finishedSkuId: string,
+    componentSkuIds: string[]
+  ): Promise<void> {
+    if (componentSkuIds.some((cid) => cid === finishedSkuId)) {
+      throw new BusinessRuleError("Circular BOM dependency detected: a product cannot consume itself.");
+    }
+
+    const tenantBoms = await db
+      .select({ id: boms.id, skuId: boms.skuId })
+      .from(boms)
+      .where(eq(boms.tenantId, tenantId));
+    if (tenantBoms.length === 0) return;
+
+    const allItems = await db
+      .select({ bomId: bomItems.bomId, componentSkuId: bomItems.componentSkuId })
+      .from(bomItems);
+
+    const bomToSku = new Map<string, string>(tenantBoms.map((b) => [b.id, b.skuId]));
+    const skuToChildren = new Map<string, Set<string>>();
+    for (const item of allItems) {
+      const parentSku = bomToSku.get(item.bomId);
+      if (!parentSku || !item.componentSkuId) continue;
+      const set = skuToChildren.get(parentSku) || new Set<string>();
+      set.add(item.componentSkuId);
+      skuToChildren.set(parentSku, set);
+    }
+
+    const visited = new Set<string>();
+    const queue = [...componentSkuIds];
+    while (queue.length > 0) {
+      const curr = queue.shift()!;
+      if (curr === finishedSkuId) {
+        throw new BusinessRuleError(
+          "Circular BOM dependency detected: an ingredient indirectly references the finished product."
+        );
+      }
+      if (visited.has(curr)) continue;
+      visited.add(curr);
+      const children = skuToChildren.get(curr);
+      if (children) {
+        for (const ch of children) queue.push(ch);
+      }
+    }
+  }
+
+  private async resolveIngredientSkus(
+    tenantId: string,
+    finishedSkuId: string,
+    rawComponents: any[]
+  ): Promise<Array<{
+    componentSkuId: string;
+    skuCode: string;
+    name: string;
+    quantity: number;
+    uom: string;
+    scrapPercentage: number;
+    stage: string;
+    standardCost: number;
+    totalCost: number;
+  }>> {
+    if (!Array.isArray(rawComponents) || rawComponents.length === 0) {
+      throw new ValidationError("At least one ingredient component is required.");
+    }
+
+    const tenantSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const skuById = new Map(tenantSkus.map((s) => [s.id, s]));
+    const skuByCode = new Map(tenantSkus.map((s) => [s.skuCode.toLowerCase(), s]));
+    const resolved: any[] = [];
+
+    for (let i = 0; i < rawComponents.length; i++) {
+      const comp = rawComponents[i];
+      const rawRef = String(comp.skuId || comp.componentSkuId || comp.skuCode || "").trim();
+      const matched =
+        (isUuidValue(rawRef) ? skuById.get(rawRef) : undefined) ||
+        (rawRef ? skuByCode.get(rawRef.toLowerCase()) : undefined) ||
+        (comp.name ? tenantSkus.find((s) => s.name.toLowerCase() === String(comp.name).trim().toLowerCase()) : undefined);
+
+      if (!matched) {
+        throw new NotFoundError(
+          "Ingredient SKU",
+          `Ingredient #${i + 1} ("${comp.name || rawRef}") does not exist in Item Master. Register it in Item Master first.`
+        );
+      }
+
+      const cat = (matched.category || "").toUpperCase();
+      if (cat === "FINISHED_GOODS" || cat === "FINISHED_GOOD") {
+        throw new BusinessRuleError(
+          `SKU "${matched.skuCode}" (${matched.name}) is a Finished Good and cannot be used as a BOM ingredient.`
+        );
+      }
+
+      const qty = Number(comp.quantity);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        throw new ValidationError(`Ingredient "${matched.name}" quantity must be greater than 0.`);
+      }
+
+      const uom = String(comp.uom || matched.uom || "Kg").trim();
+      const scrapPct = Math.max(0, Number(String(comp.scrapFactor ?? comp.scrapPercentage ?? 0).replace(/[^\d.]/g, "")) || 0);
+      const standardCost = Number(matched.standardCost) || 0;
+      const qtyInSkuUom = convertQtyBetweenUnits(qty, uom, matched.uom);
+      const totalCost = Math.round(qtyInSkuUom * standardCost * 100) / 100;
+
+      resolved.push({
+        componentSkuId: matched.id,
+        skuCode: matched.skuCode,
+        name: matched.name,
+        quantity: qty,
+        uom,
+        scrapPercentage: scrapPct,
+        stage: comp.type || comp.stage || "MIXING",
+        standardCost,
+        totalCost,
+      });
+    }
+
+    await this.detectCircularBomDependency(
+      tenantId,
+      finishedSkuId,
+      resolved.map((r) => r.componentSkuId)
+    );
+
+    return resolved;
+  }
+
   async listBoms(tenantId?: string) {
     try {
-      // Fetch ALL BOMs from DB (no strict tenant filter) so data is always visible.
-      const res = await db.execute(sql`
-        SELECT 
-          b.id,
-          COALESCE(b.bom_number, b.name, b.id::text) AS bom_number,
-          b.name,
-          b.version,
-          b.batch_size,
-          b.batch_uom,
-          b.yield_percent,
-          b.status,
-          COALESCE(b.approval_status, 'Approved') AS approval_status,
-          b.created_by,
-          b.created_at,
-          b.updated_at,
-          s.id AS sku_id,
-          s.sku_code,
-          s.name AS sku_name
-        FROM public.boms b
-        LEFT JOIN public.skus s ON b.sku_id = s.id
-        ORDER BY b.created_at DESC
-      `);
-      const rows = (res as any)?.rows || (Array.isArray(res) ? res : []);
-      if (rows && rows.length > 0) {
-        // Also fetch bom_items for each bom
-        let allItems: any[] = [];
-        try {
-          const itemsRes = await db.execute(sql`
+      const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+      const res = validTenant
+        ? await db.execute(sql`
             SELECT 
-              bi.id, bi.bom_id, bi.component_sku_id, bi.quantity, bi.scrap_percentage, bi.uom, bi.sequence, bi.stage,
-              COALESCE(bi.component_name, s.name) AS component_name,
-              COALESCE(bi.sku_code, s.sku_code) AS sku_code
-            FROM public.bom_items bi
-            LEFT JOIN public.skus s ON bi.component_sku_id = s.id
-            ORDER BY bi.sequence ASC
+              b.id, b.tenant_id, COALESCE(b.bom_number, b.name, b.id::text) AS bom_number,
+              b.name, b.version, b.batch_size, b.batch_uom, b.yield_percent,
+              b.is_default, b.status, COALESCE(b.approval_status, 'Draft') AS approval_status,
+              b.effective_date, b.created_by, b.created_at, b.updated_at,
+              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom
+            FROM public.boms b
+            LEFT JOIN public.skus s ON b.sku_id = s.id
+            WHERE b.tenant_id = ${validTenant}
+            ORDER BY b.created_at DESC
+          `)
+        : await db.execute(sql`
+            SELECT 
+              b.id, b.tenant_id, COALESCE(b.bom_number, b.name, b.id::text) AS bom_number,
+              b.name, b.version, b.batch_size, b.batch_uom, b.yield_percent,
+              b.is_default, b.status, COALESCE(b.approval_status, 'Draft') AS approval_status,
+              b.effective_date, b.created_by, b.created_at, b.updated_at,
+              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom
+            FROM public.boms b
+            LEFT JOIN public.skus s ON b.sku_id = s.id
+            ORDER BY b.created_at DESC
           `);
-          allItems = (itemsRes as any)?.rows || (Array.isArray(itemsRes) ? itemsRes : []);
-        } catch (itemErr: any) {
-          console.warn("DB list bom_items error:", itemErr.message);
-        }
 
-        return rows.map((r: any) => {
-          const bomItems = allItems.filter((it: any) => String(it.bom_id) === String(r.id));
-          const components = bomItems.length > 0
-            ? bomItems.map((bi: any) => ({
-                id: String(bi.id),
-                skuId: bi.component_sku_id ? String(bi.component_sku_id) : undefined,
-                skuCode: bi.sku_code || "ING-1001",
-                name: bi.component_name || "Component Ingredient",
-                quantity: Number(bi.quantity) || 100,
-                uom: bi.uom || "Kg",
-                scrapFactor: `${bi.scrap_percentage || 0}%`,
-                type: bi.stage || "Ingredient"
-              }))
-            : [
-                { id: `cmp-${r.id}`, skuId: r.sku_id ? String(r.sku_id) : "SKU-101", skuCode: r.sku_code || "ING-1001", name: r.sku_name || "Active Recipe Component", quantity: 1, uom: r.batch_uom || "Liters" }
-              ];
+      const rows = (res as any)?.rows || (Array.isArray(res) ? res : []);
+      if (!rows || rows.length === 0) return [];
 
-          const statusDisplay = (r.status || "ACTIVE").toUpperCase() === "ACTIVE" ? "Active" : (r.status || "Active");
+      const itemsRes = await db.execute(sql`
+        SELECT 
+          bi.id, bi.bom_id, bi.component_sku_id, bi.quantity, bi.scrap_percentage, bi.uom, bi.sequence, bi.stage,
+          COALESCE(s.name, bi.component_name) AS component_name,
+          COALESCE(s.sku_code, bi.sku_code) AS sku_code,
+          COALESCE(s.standard_cost, 0) AS standard_cost,
+          COALESCE(s.uom, bi.uom) AS sku_uom
+        FROM public.bom_items bi
+        LEFT JOIN public.skus s ON bi.component_sku_id = s.id
+        ORDER BY bi.sequence ASC
+      `);
+      const allItems = (itemsRes as any)?.rows || (Array.isArray(itemsRes) ? itemsRes : []);
+
+      // Group versions by sku_id for version history
+      const versionsBySku = new Map<string, any[]>();
+      for (const r of rows) {
+        if (!r.sku_id) continue;
+        const list = versionsBySku.get(String(r.sku_id)) || [];
+        list.push({
+          id: String(r.id),
+          bomNumber: r.bom_number,
+          revision: r.version || "v1.0",
+          status: r.approval_status || "Draft",
+          createdBy: r.created_by || "System",
+          date: r.created_at ? new Date(r.created_at).toISOString().substring(0, 10) : "",
+          changes: `Batch ${Number(r.batch_size || 0).toLocaleString()} ${r.batch_uom || "Units"} (Yield ${Number(r.yield_percent || 0).toFixed(2)}%)`,
+          approvedBy: r.approval_status === "Approved" ? "QA / Engineering" : "-",
+        });
+        versionsBySku.set(String(r.sku_id), list);
+      }
+
+      return rows.map((r: any) => {
+        const bomItemsRows = allItems.filter((it: any) => String(it.bom_id) === String(r.id));
+        const components = bomItemsRows.map((bi: any) => {
+          const qty = Number(bi.quantity) || 0;
+          const uom = bi.uom || "Kg";
+          const stdCost = Number(bi.standard_cost) || 0;
+          const normQty = convertQtyBetweenUnits(qty, uom, bi.sku_uom || uom);
+          const totalCost = Math.round(normQty * stdCost * 100) / 100;
           return {
-            id: String(r.id),
-            bomId: String(r.id),
-            bomNumber: r.bom_number || `BOM-${String(r.id).substring(0, 4)}`,
-            finishedSkuId: r.sku_id ? String(r.sku_id) : "SKU-001",
-            finishedSkuCode: r.sku_code || "SKU-5001",
-            finishedSkuName: r.name || r.sku_name || "Finished Meat Product",
-            revision: r.version || "R1",
-            batchSize: `${Number(r.batch_size || 10000).toLocaleString()} ${r.batch_uom || 'LBS'}`,
-            yieldTarget: `${Number(r.yield_percent || 99.0).toFixed(1)}%`,
-            expectedYieldPct: Number(r.yield_percent) || 99.0,
-            status: statusDisplay,
-            approvalStatus: r.approval_status || "Approved",
-            createdBy: r.created_by || "Alex Morgan",
-            lastUpdated: r.updated_at ? new Date(r.updated_at).toISOString().substring(0, 10) : new Date().toISOString().substring(0, 10),
-            components,
-            revisionHistory: [
-              { revision: r.version || "R1", status: r.approval_status || "Approved", createdBy: r.created_by || "Alex Morgan", date: new Date(r.created_at).toISOString().substring(0, 10), changes: "Formulation active in PostgreSQL public.boms", approvedBy: "Dr. Rachel Thorne" }
-            ]
+            id: String(bi.id),
+            skuId: bi.component_sku_id ? String(bi.component_sku_id) : undefined,
+            skuCode: bi.sku_code || "",
+            name: bi.component_name || "Ingredient",
+            quantity: qty,
+            uom,
+            standardCost: stdCost,
+            totalCost,
+            scrapFactor: `${bi.scrap_percentage || 0}%`,
+            type: bi.stage || "MIXING",
           };
         });
-      }
+
+        const totalMaterialCost = Math.round(components.reduce((sum: number, c: any) => sum + (c.totalCost || 0), 0) * 100) / 100;
+        const batchSizeNum = Number(r.batch_size) || 0;
+        const batchUom = r.batch_uom || r.sku_uom || "Kg";
+        const yieldNum = Number(r.yield_percent) || 0;
+        const statusDisplay = (r.status || "Draft").toUpperCase() === "ACTIVE" ? "Active" : (r.status || "Draft");
+
+        return {
+          id: String(r.id),
+          bomId: String(r.id),
+          bomNumber: r.bom_number,
+          finishedSkuId: r.sku_id ? String(r.sku_id) : "",
+          finishedSkuCode: r.sku_code || "",
+          finishedSkuName: r.sku_name || r.name || "Finished Product",
+          revision: r.version || "v1.0",
+          batchSizeNum,
+          batchUom,
+          batchSize: `${batchSizeNum.toLocaleString()} ${batchUom}`,
+          expectedYieldPct: yieldNum,
+          yieldTarget: `${yieldNum.toFixed(2)}%`,
+          effectiveDate: r.effective_date ? new Date(r.effective_date).toISOString().substring(0, 10) : (r.created_at ? new Date(r.created_at).toISOString().substring(0, 10) : ""),
+          status: statusDisplay,
+          approvalStatus: r.approval_status || "Draft",
+          isDefault: Boolean(r.is_default),
+          totalMaterialCost,
+          createdBy: r.created_by || "System",
+          lastUpdated: r.updated_at ? new Date(r.updated_at).toISOString().substring(0, 10) : "",
+          components,
+          revisionHistory: versionsBySku.get(String(r.sku_id)) || [],
+        };
+      });
     } catch (err: any) {
       console.warn("DB listBoms error:", err.message);
+      return [];
     }
-    return [];
   }
 
   async getBomById(tenantId: string, id: string) {
@@ -3143,227 +3362,207 @@ export class MasterDataService {
   }
 
   async createBom(tenantId: string | undefined, input: any) {
-    try {
-      // 1. Resolve tenantId
-      let resolvedTenantId = tenantId;
-      if (resolvedTenantId) {
-        const [tCheck] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, resolvedTenantId)).limit(1);
-        if (!tCheck) resolvedTenantId = undefined;
-      }
-      if (!resolvedTenantId) {
-        const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
-        resolvedTenantId = firstTenant?.id;
-      }
-      if (!resolvedTenantId) throw new Error("No tenant available");
-
-      // 2. Resolve or create finished product SKU
-      let skuId: string | null = null;
-      if (input.finishedSkuId || input.skuId) {
-        const rawSku = input.finishedSkuId || input.skuId;
-        const isUuid = rawSku && rawSku.length === 36 && rawSku.includes("-");
-        const condition = isUuid 
-          ? or(eq(skus.id, rawSku), eq(skus.skuCode, rawSku), ilike(skus.name, rawSku))
-          : or(eq(skus.skuCode, rawSku), ilike(skus.name, rawSku));
-        
-        const [skuMatch] = await db.select({ id: skus.id }).from(skus).where(condition).limit(1);
-        if (skuMatch) skuId = skuMatch.id;
-      }
-      if (!skuId && input.finishedSkuName) {
-        const [nameMatch] = await db.select({ id: skus.id }).from(skus).where(ilike(skus.name, input.finishedSkuName)).limit(1);
-        if (nameMatch) skuId = nameMatch.id;
-      }
-      if (!skuId) {
-        const [fallbackSku] = await db.select({ id: skus.id }).from(skus).limit(1);
-        if (fallbackSku) {
-          skuId = fallbackSku.id;
-        } else {
-          throw new Error("No SKU available in database. Please register an SKU first in SKU Master.");
-        }
-      }
-
-      // 3. Prepare BOM fields
-      const bomNumber = String(input.bomNumber || `BOM-${Math.floor(5000 + Math.random() * 900)}`).trim();
-      const name = String(input.finishedSkuName || input.name || bomNumber).trim();
-      const version = input.revision || "R1";
-      const batchSizeNum = Number(String(input.batchSize || "10000").replace(/[^\d.]/g, "")) || 10000;
-      const batchUom = String(input.batchSize || "").toLowerCase().includes("liter") ? "Liters" : "Units";
-      const yieldNum = Number(String(input.yieldTarget || input.yieldPercent || "99.0").replace(/[^\d.]/g, "")) || 99.0;
-      const status = input.status || "Draft";
-      const approvalStatus = input.approvalStatus || (status === "Active" ? "Approved" : "Draft");
-      const createdBy = input.createdBy || "Sarah Jenkins";
-
-      // 4. Insert into public.boms
-      const [inserted] = await db.insert(boms).values({
-        tenantId: resolvedTenantId,
-        skuId: skuId!,
-        bomNumber,
-        name,
-        version,
-        batchSize: String(batchSizeNum),
-        batchUom,
-        yieldPercent: String(yieldNum),
-        status,
-        approvalStatus,
-        createdBy,
-        isDefault: true,
-      }).returning();
-
-      const newBomId = inserted.id;
-
-      // 5. Insert components
-      const componentsRes: any[] = [];
-      if (Array.isArray(input.components) && input.components.length > 0) {
-        for (let i = 0; i < input.components.length; i++) {
-          const comp = input.components[i];
-          let compSkuId: string | null = null;
-          if (comp.skuId || comp.skuCode) {
-            const raw = comp.skuId || comp.skuCode;
-            const isUuid = raw && raw.length === 36 && raw.includes("-");
-            const condition = isUuid
-              ? or(eq(skus.id, raw), eq(skus.skuCode, raw), ilike(skus.name, comp.name || ""))
-              : or(eq(skus.skuCode, raw), ilike(skus.name, comp.name || ""));
-            
-            const [cMatch] = await db.select({ id: skus.id }).from(skus).where(condition).limit(1);
-            if (cMatch) compSkuId = cMatch.id;
-          }
-          if (!compSkuId && comp.name) {
-            const [cMatch] = await db.select({ id: skus.id }).from(skus).where(ilike(skus.name, comp.name)).limit(1);
-            if (cMatch) compSkuId = cMatch.id;
-          }
-          if (!compSkuId) {
-            try {
-              const [newCompSku] = await db.insert(skus).values({
-                tenantId: resolvedTenantId,
-                skuCode: comp.skuCode || `ING-${Date.now().toString().slice(-4)}-${i}`,
-                name: comp.name || "Recipe Component",
-                category: "RAW_MATERIAL",
-                uom: comp.uom || "Kg",
-                standardCost: "5.00",
-                isActive: true,
-              }).returning({ id: skus.id });
-              if (newCompSku) compSkuId = newCompSku.id;
-            } catch {}
-          }
-
-          const [insItem] = await db.insert(bomItems).values({
-            bomId: newBomId,
-            componentSkuId: compSkuId || skuId!,
-            componentName: comp.name || "Component Ingredient",
-            skuCode: comp.skuCode || "ING-1001",
-            quantity: String(Number(comp.quantity) || 100),
-            scrapPercentage: String(Number(String(comp.scrapFactor || "0.5").replace(/[^\d.]/g, "")) || 0.5),
-            uom: comp.uom || "Kg",
-            sequence: i + 1,
-            stage: comp.type || "MIXING",
-          }).returning();
-
-          componentsRes.push({
-            id: insItem?.id || `cmp-${i}`,
-            skuId: compSkuId || skuId,
-            skuCode: comp.skuCode || "ING-1001",
-            name: comp.name || "Component Ingredient",
-            quantity: Number(comp.quantity) || 100,
-            uom: comp.uom || "Kg",
-            scrapFactor: `${comp.scrapFactor || "0.5%"}`,
-            type: comp.type || "MIXING"
-          });
-        }
-      }
-
-      return {
-        id: newBomId,
-        bomId: newBomId,
-        bomNumber,
-        finishedSkuId: skuId,
-        finishedSkuName: name,
-        finishedSkuCode: input.finishedSkuCode || "SKU-5001",
-        revision: version,
-        batchSize: `${batchSizeNum.toLocaleString()} ${batchUom}`,
-        yieldTarget: `${yieldNum.toFixed(1)}%`,
-        status: status === "ACTIVE" ? "Active" : status,
-        approvalStatus,
-        components: componentsRes.length > 0 ? componentsRes : (input.components || []),
-        createdBy,
-        lastUpdated: new Date().toISOString().substring(0, 10),
-        revisionHistory: [
-          { revision: version, status: approvalStatus, createdBy, date: new Date().toISOString().substring(0, 10), changes: "Initial BOM Draft Formulation registered in DB.", approvedBy: approvalStatus === "Approved" ? "Dr. Rachel Thorne" : "-" }
-        ]
-      };
-    } catch (err: any) {
-      console.warn("DB createBom error:", err.message);
-      throw err;
+    let resolvedTenantId = isUuidValue(tenantId) ? tenantId : undefined;
+    if (!resolvedTenantId) {
+      const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
+      resolvedTenantId = firstTenant?.id;
     }
+    if (!resolvedTenantId) throw new ValidationError("Tenant context is required to create a BOM.");
+
+    // 1. Validate Finished Product SKU strictly (must exist in Item Master)
+    const rawSku = String(input.finishedSkuId || input.skuId || input.finishedSkuCode || "").trim();
+    if (!rawSku) throw new ValidationError("Finished Product SKU is required.");
+
+    const skuMatchCond = isUuidValue(rawSku)
+      ? and(eq(skus.tenantId, resolvedTenantId), eq(skus.id, rawSku))
+      : and(eq(skus.tenantId, resolvedTenantId), or(eq(skus.skuCode, rawSku), ilike(skus.name, rawSku)));
+    const [finishedSku] = await db.select().from(skus).where(skuMatchCond).limit(1);
+    if (!finishedSku) {
+      throw new NotFoundError("Finished Product SKU", `Finished Product "${rawSku}" not found in Item Master.`);
+    }
+
+    const fgCat = (finishedSku.category || "").toUpperCase();
+    if (["RAW_MATERIAL", "PACKAGING"].includes(fgCat)) {
+      throw new BusinessRuleError(`SKU "${finishedSku.skuCode}" (${finishedSku.category}) is not a Finished Good.`);
+    }
+
+    // 2. Validate Ingredients strictly against existing Item Master & check circular dependencies
+    const resolvedComponents = await this.resolveIngredientSkus(
+      resolvedTenantId,
+      finishedSku.id,
+      input.components || []
+    );
+
+    // 3. Batch size, UOM, and Yield % = (Expected Output / Normalized Total Input) * 100
+    const batchSizeNum = Number(String(input.batchSizeNum ?? input.batchSize ?? "").replace(/[^\d.]/g, ""));
+    if (!Number.isFinite(batchSizeNum) || batchSizeNum <= 0) {
+      throw new ValidationError("Batch Size must be a positive number.");
+    }
+    const batchUom = String(
+      input.batchUom ||
+      (String(input.batchSize || "").replace(/[\d,.\s]/g, "").trim()) ||
+      finishedSku.uom ||
+      "Kg"
+    ).trim();
+
+    const calculatedYield = calculateNormalizedYieldPercent(batchSizeNum, batchUom, resolvedComponents);
+    const rawYieldInput = input.expectedYieldPct ?? input.yieldPercent ?? input.yieldTarget;
+    const parsedYield = rawYieldInput !== undefined && rawYieldInput !== ""
+      ? Number(String(rawYieldInput).replace(/[^\d.]/g, ""))
+      : calculatedYield;
+    const yieldNum = Number.isFinite(parsedYield) && parsedYield > 0 ? Math.min(100, Math.round(parsedYield * 100) / 100) : calculatedYield;
+
+    // 4. Auto-generate BOM Number and Version
+    const existingBoms = await db
+      .select({ id: boms.id, version: boms.version, bomNumber: boms.bomNumber })
+      .from(boms)
+      .where(and(eq(boms.tenantId, resolvedTenantId), eq(boms.skuId, finishedSku.id)));
+
+    const maxVer = existingBoms.reduce((max, b) => {
+      const m = String(b.version || "").match(/(\d+)/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    const version = String(input.revision || input.version || `v${maxVer + 1}.0`).trim();
+    const cleanSkuCode = finishedSku.skuCode.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
+    const bomNumber = String(input.bomNumber || `BOM-${cleanSkuCode}-${version.toUpperCase().replace(/[^A-Z0-9]/g, "")}`).trim();
+
+    const approvalStatus = input.approvalStatus || (input.status === "Active" ? "Approved" : "Draft");
+    const status = input.status || (approvalStatus === "Approved" ? "Active" : "Draft");
+    const isDefault = approvalStatus === "Approved";
+    const effectiveDate = input.effectiveDate ? new Date(input.effectiveDate) : new Date();
+    const createdBy = input.createdBy || "Sarah Jenkins";
+
+    const [inserted] = await db.insert(boms).values({
+      tenantId: resolvedTenantId,
+      skuId: finishedSku.id,
+      bomNumber,
+      name: finishedSku.name,
+      version,
+      batchSize: batchSizeNum.toFixed(2),
+      batchUom,
+      yieldPercent: yieldNum.toFixed(2),
+      status,
+      approvalStatus,
+      effectiveDate,
+      createdBy,
+      isDefault,
+    }).returning();
+
+    for (let i = 0; i < resolvedComponents.length; i++) {
+      const comp = resolvedComponents[i];
+      await db.insert(bomItems).values({
+        bomId: inserted.id,
+        componentSkuId: comp.componentSkuId,
+        componentName: comp.name,
+        skuCode: comp.skuCode,
+        quantity: String(comp.quantity),
+        scrapPercentage: String(comp.scrapPercentage),
+        uom: comp.uom,
+        sequence: i + 1,
+        stage: comp.stage,
+      });
+    }
+
+    return await this.getBomById(resolvedTenantId, inserted.id);
   }
 
   async updateBom(tenantId: string | undefined, id: string, input: any) {
-    try {
-      const updates: any = { updatedAt: new Date() };
-      if (input.bomNumber) updates.bomNumber = input.bomNumber;
-      if (input.finishedSkuName || input.name) updates.name = input.finishedSkuName || input.name;
-      if (input.batchSize) updates.batchSize = String(Number(String(input.batchSize).replace(/[^\d.]/g, "")) || 10000);
-      if (input.yieldTarget || input.yieldPercent) updates.yieldPercent = String(Number(String(input.yieldTarget || input.yieldPercent).replace(/[^\d.]/g, "")) || 99.0);
-      if (input.status) updates.status = input.status;
-      if (input.approvalStatus) updates.approvalStatus = input.approvalStatus;
-      if (input.revision) updates.version = input.revision;
+    const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+    const isUuid = isUuidValue(id);
+    const idCond = isUuid ? eq(boms.id, id) : or(eq(boms.bomNumber, id), eq(boms.name, id));
+    const whereCond = validTenant ? and(eq(boms.tenantId, validTenant), idCond) : idCond;
 
-      const [foundBom] = await db.select().from(boms).where(or(eq(boms.id, id), eq(boms.bomNumber, id), eq(boms.name, id))).limit(1);
+    const [foundBom] = await db.select().from(boms).where(whereCond).limit(1);
+    if (!foundBom) throw new NotFoundError("BOM Recipe");
 
-      if (foundBom) {
-        await db.update(boms).set(updates).where(eq(boms.id, foundBom.id));
-        if (Array.isArray(input.components) && input.components.length > 0) {
-          await db.delete(bomItems).where(eq(bomItems.bomId, foundBom.id));
-          for (let i = 0; i < input.components.length; i++) {
-            const comp = input.components[i];
-            await db.insert(bomItems).values({
-              bomId: foundBom.id,
-              componentSkuId: foundBom.skuId,
-              componentName: comp.name || "Component Ingredient",
-              skuCode: comp.skuCode || "ING-1001",
-              quantity: String(Number(comp.quantity) || 100),
-              scrapPercentage: String(Number(String(comp.scrapFactor || "0.5").replace(/[^\d.]/g, "")) || 0.5),
-              uom: comp.uom || "Kg",
-              sequence: i + 1,
-              stage: comp.type || "MIXING",
-            });
-          }
-        }
-      } else {
-        await db.execute(sql`
-          UPDATE public.boms
-          SET 
-            bom_number = COALESCE(${updates.bomNumber || null}, bom_number),
-            name = COALESCE(${updates.name || null}, name),
-            batch_size = COALESCE(${updates.batchSize != null ? updates.batchSize : null}, batch_size),
-            yield_percent = COALESCE(${updates.yieldPercent != null ? updates.yieldPercent : null}, yield_percent),
-            status = COALESCE(${updates.status || null}, status),
-            approval_status = COALESCE(${updates.approvalStatus || null}, approval_status),
-            version = COALESCE(${updates.version || null}, version),
-            updated_at = now()
-          WHERE id::text = ${id} OR bom_number = ${id} OR name = ${id}
-        `);
-      }
-      return { id, ...input, message: "BOM updated in public.boms" };
-    } catch (err: any) {
-      console.warn("DB updateBom error:", err.message);
-      return { id, ...input };
+    const hasRecipeEdits =
+      input.components !== undefined ||
+      input.batchSize !== undefined ||
+      input.batchSizeNum !== undefined ||
+      input.batchUom !== undefined ||
+      input.yieldTarget !== undefined ||
+      input.yieldPercent !== undefined ||
+      input.expectedYieldPct !== undefined ||
+      input.effectiveDate !== undefined ||
+      input.finishedSkuId !== undefined;
+
+    if (foundBom.approvalStatus === "Approved" && hasRecipeEdits) {
+      throw new BusinessRuleError(
+        `BOM ${foundBom.bomNumber || foundBom.id} (${foundBom.version}) is Approved and cannot be modified directly. Create a new BOM version instead.`
+      );
     }
+
+    const updates: any = { updatedAt: new Date() };
+    if (input.bomNumber) updates.bomNumber = String(input.bomNumber).trim();
+    if (input.revision || input.version) updates.version = String(input.revision || input.version).trim();
+    if (input.effectiveDate) updates.effectiveDate = new Date(input.effectiveDate);
+
+    if (input.batchSizeNum !== undefined || input.batchSize !== undefined) {
+      const bSize = Number(String(input.batchSizeNum ?? input.batchSize).replace(/[^\d.]/g, ""));
+      if (!Number.isFinite(bSize) || bSize <= 0) throw new ValidationError("Batch Size must be a positive number.");
+      updates.batchSize = bSize.toFixed(2);
+    }
+    if (input.batchUom) updates.batchUom = String(input.batchUom).trim();
+
+    if (input.expectedYieldPct !== undefined || input.yieldPercent !== undefined || input.yieldTarget !== undefined) {
+      const y = Number(String(input.expectedYieldPct ?? input.yieldPercent ?? input.yieldTarget).replace(/[^\d.]/g, ""));
+      if (!Number.isFinite(y) || y <= 0 || y > 100) throw new ValidationError("Expected Yield % must be between 0 and 100.");
+      updates.yieldPercent = y.toFixed(2);
+    }
+
+    if (input.status) updates.status = input.status;
+    if (input.approvalStatus) {
+      updates.approvalStatus = input.approvalStatus;
+      if (input.approvalStatus === "Approved") {
+        updates.isDefault = true;
+        if (!input.status) updates.status = "Active";
+      } else if (input.approvalStatus === "Draft" || input.approvalStatus === "Rejected") {
+        updates.isDefault = false;
+      }
+    }
+
+    if (Array.isArray(input.components)) {
+      const resolvedComponents = await this.resolveIngredientSkus(
+        foundBom.tenantId,
+        foundBom.skuId,
+        input.components
+      );
+      await db.delete(bomItems).where(eq(bomItems.bomId, foundBom.id));
+      for (let i = 0; i < resolvedComponents.length; i++) {
+        const comp = resolvedComponents[i];
+        await db.insert(bomItems).values({
+          bomId: foundBom.id,
+          componentSkuId: comp.componentSkuId,
+          componentName: comp.name,
+          skuCode: comp.skuCode,
+          quantity: String(comp.quantity),
+          scrapPercentage: String(comp.scrapPercentage),
+          uom: comp.uom,
+          sequence: i + 1,
+          stage: comp.stage,
+        });
+      }
+    }
+
+    await db.update(boms).set(updates).where(eq(boms.id, foundBom.id));
+    return await this.getBomById(foundBom.tenantId, foundBom.id);
   }
 
   async deleteBom(tenantId: string | undefined, id: string) {
-    try {
-      const [foundBom] = await db.select().from(boms).where(or(eq(boms.id, id), eq(boms.bomNumber, id), eq(boms.name, id))).limit(1);
-      if (foundBom) {
-        await db.delete(bomItems).where(eq(bomItems.bomId, foundBom.id));
-        await db.delete(boms).where(eq(boms.id, foundBom.id));
-      } else {
-        await db.execute(sql`DELETE FROM public.bom_items WHERE bom_id IN (SELECT id FROM public.boms WHERE id::text = ${id} OR bom_number = ${id})`);
-        await db.execute(sql`DELETE FROM public.boms WHERE id::text = ${id} OR bom_number = ${id} OR name = ${id}`);
-      }
-      return { id, message: "BOM deleted from public.boms" };
-    } catch (err: any) {
-      console.warn("DB deleteBom error:", err.message);
-      return { id, message: "BOM deleted" };
+    const validTenant = isUuidValue(tenantId) ? tenantId : undefined;
+    const isUuid = isUuidValue(id);
+    const idCond = isUuid ? eq(boms.id, id) : or(eq(boms.bomNumber, id), eq(boms.name, id));
+    const whereCond = validTenant ? and(eq(boms.tenantId, validTenant), idCond) : idCond;
+
+    const [foundBom] = await db.select().from(boms).where(whereCond).limit(1);
+    if (!foundBom) throw new NotFoundError("BOM Recipe");
+    if (foundBom.approvalStatus === "Approved") {
+      throw new BusinessRuleError("Approved BOMs cannot be deleted to preserve historical audit records.");
     }
+
+    await db.delete(bomItems).where(eq(bomItems.bomId, foundBom.id));
+    await db.delete(boms).where(eq(boms.id, foundBom.id));
+    return { id: foundBom.id, message: "BOM deleted from public.boms" };
   }
 
   async listAssetTypes(tenantId?: string) {

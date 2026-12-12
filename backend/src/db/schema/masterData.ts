@@ -51,6 +51,7 @@ export const boms = pgTable("boms", {
   isDefault: boolean("is_default").default(true).notNull(),
   status: varchar("status", { length: 50 }).default("ACTIVE").notNull(),
   approvalStatus: varchar("approval_status", { length: 50 }).default("Draft"),
+  effectiveDate: timestamp("effective_date"),
   createdBy: varchar("created_by", { length: 100 }).default("Sarah Jenkins"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
