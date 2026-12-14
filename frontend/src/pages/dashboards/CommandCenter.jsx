@@ -49,6 +49,16 @@ import { useApp } from "../../context/AppContext";
 import dashboardService from "../../services/dashboardService";
 import { ciService } from "../../services/ciService";
 
+function SectionHeading({ id, eyebrow, title, description }) {
+  return (
+    <div id={id} style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800, letterSpacing: "-0.1px" }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function CommandCenter() {
   const navigate = useNavigate();
   const { addToast, setIsQuickActionOpen, selectedPlant } = useApp();
@@ -70,6 +80,7 @@ export function CommandCenter() {
 
   const [apiData, setApiData] = useState(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [floorStageView, setFloorStageView] = useState("ALL"); // "ALL" | "PROCESSING" | "PACKAGING"
   const [exceptionFilter, setExceptionFilter] = useState("ALL"); // "ALL" | "PROCESSING" | "PACKAGING"
   const [liveCapaList, setLiveCapaList] = useState([]);
@@ -95,6 +106,9 @@ export function CommandCenter() {
       if (res.status === "fulfilled" && res.value?.data) {
         const payload = res.value.data.data !== undefined ? res.value.data.data : res.value.data;
         setApiData(payload);
+        setLoadError("");
+      } else if (res.status === "rejected") {
+        setLoadError("Live plant data could not be loaded. Showing available local context data.");
       }
       if (capaRes.status === "fulfilled" && capaRes.value) {
         const cVal = capaRes.value?.data !== undefined ? (Array.isArray(capaRes.value.data) ? capaRes.value.data : (capaRes.value.data?.data || [])) : (Array.isArray(capaRes.value) ? capaRes.value : []);
@@ -273,18 +287,31 @@ export function CommandCenter() {
   }, [apiData, holds, p1Exceptions, liveCapaList, liveLossList, liveProjectsList, totalPlantLossUSD, totalRealizedSavings]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
+    <div className="command-center-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
+      <div className="command-center-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Plant Dashboard
-            </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "5px" }}>
+            <span style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>
+              Plant Manager
+            </span>
+            {isSyncing && <Badge variant="cyan">SYNCING</Badge>}
+          </div>
+          <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+            Command Center
+          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <Building2 size={14} color="#B27E33" />
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            {apiData?.plantCode && <Badge variant="slate">{apiData.plantCode}</Badge>}
+            <span style={{ color: "var(--text-muted)" }}>Live operating view</span>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <div className="command-center-actions" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+            {apiData ? "Data available" : isSyncing ? "Loading plant data…" : "Awaiting plant data"}
+          </span>
           <Button
             variant="secondary"
             icon={RotateCcw}
@@ -304,6 +331,34 @@ export function CommandCenter() {
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}>
+          <AlertTriangle size={15} />
+          <span>{loadError}</span>
+        </div>
+      )}
+
+      {/* Plant-at-a-glance KPIs: all values come from the existing command-center payload. */}
+      <section aria-labelledby="plant-kpis-heading">
+        <SectionHeading id="plant-kpis-heading" eyebrow="Decision view" title="Plant at a glance" description="The few signals that determine whether today is on target." />
+        <div className="command-center-kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", width: "100%" }}>
+          <StatCard
+            title="Production target vs actual"
+            value={Number(hbTransactions.total.actual).toLocaleString()}
+            unit={`/ ${Number(hbTransactions.total.target).toLocaleString()} units`}
+            trend={{ value: hbTransactions.total.netVariance >= 0 ? `+${Number(hbTransactions.total.netVariance).toLocaleString()} variance` : `${Number(hbTransactions.total.netVariance).toLocaleString()} variance`, isPositive: Number(hbTransactions.total.netVariance) >= 0, text: hbTransactions.total.shiftPacing || "Shift pacing" }}
+            icon={Layers}
+            colorVariant={Number(hbTransactions.total.netVariance) >= 0 ? "emerald" : "amber"}
+            onClick={() => navigate("/production")}
+          />
+          <StatCard title="Total output" value={pillarsData.productionOutput.value} unit={pillarsData.productionOutput.unit} trend={{ value: pillarsData.productionOutput.trend, isPositive: true, text: "" }} icon={Factory} colorVariant="cyan" onClick={() => navigate("/production/orders")} />
+          <StatCard title="Machine efficiency (OEE)" value={pillarsData.oeeScore.value} unit={pillarsData.oeeScore.unit} trend={{ value: pillarsData.oeeScore.trend, isPositive: true, text: "" }} icon={Gauge} colorVariant="emerald" onClick={() => navigate("/performance/oee")} />
+          <StatCard title="Quality pass rate" value={pillarsData.qualityYield.value} unit={pillarsData.qualityYield.unit} trend={{ value: pillarsData.qualityYield.trend, isPositive: pillarsData.qualityYield.status !== "warning", text: "" }} icon={ShieldCheck} colorVariant={pillarsData.qualityYield.status === "warning" ? "amber" : "emerald"} onClick={() => navigate("/quality")} />
+          <StatCard title="Maintenance health" value={pillarsData.maintenanceMtbf.value} unit={pillarsData.maintenanceMtbf.unit} trend={{ value: pillarsData.maintenanceMtbf.trend, isPositive: true, text: "" }} icon={Wrench} colorVariant="amber" onClick={() => navigate("/maintenance/asset-health")} />
+          <StatCard title="Inventory lots" value={pillarsData.materialStockHealth.value} unit={pillarsData.materialStockHealth.unit} trend={{ value: pillarsData.materialStockHealth.trend, isPositive: true, text: "" }} icon={Package} colorVariant="blue" onClick={() => navigate("/inventory")} />
+        </div>
+      </section>
 
       {/* Active Logged Losses Alert Banner */}
       {totalPlantLossUSD > 0 && (
@@ -355,6 +410,7 @@ export function CommandCenter() {
         </div>
       )}
 
+      <SectionHeading eyebrow="Production overview" title="Output and shift pacing" description="Target, actual output, and recovery signals." />
       {/* ========================================================================= */}
       {/* TRANSACTION-BACKED H/B CARD (Processing + Packaging = Total H/B) */}
       {/* ========================================================================= */}
@@ -450,6 +506,7 @@ export function CommandCenter() {
         </div>
       </Card>
 
+      <SectionHeading eyebrow="Plant performance" title="Lines and machine performance" description="See what is running and where attention is needed." />
       {/* ========================================================================= */}
       {/* LIVE LINE-BY-LINE STATUS (1-GLANCE PLANT LINE OVERVIEW) */}
       {/* ========================================================================= */}
@@ -802,16 +859,7 @@ export function CommandCenter() {
       </Card>
       )}
       {/* ========================================================================= */}
-      <div
-        className="kpi-grid-responsive grid-3"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "12px",
-          width: "100%",
-          minWidth: 0
-        }}
-      >
+      <div className="command-center-loss-strip" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px", width: "100%", minWidth: 0 }}>
         {/* 1. TODAY'S SCRAP & DOWNTIME LOSS */}
         <StatCard
           title="Today's Scrap & Downtime"
@@ -823,41 +871,10 @@ export function CommandCenter() {
           onClick={() => navigate("/performance/oee")}
         />
 
-        {/* 2. OEE */}
-        <StatCard
-          title="Machine Efficiency (OEE)"
-          value={pillarsData.oeeScore.value}
-          unit={pillarsData.oeeScore.unit}
-          trend={{ value: pillarsData.oeeScore.trend, isPositive: true, text: "" }}
-          icon={Gauge}
-          colorVariant="emerald"
-          onClick={() => navigate("/performance/oee")}
-        />
-
-        {/* 3. PRODUCTION */}
-        <StatCard
-          title="Total Produced"
-          value={pillarsData.productionOutput.value}
-          unit={pillarsData.productionOutput.unit}
-          trend={{ value: pillarsData.productionOutput.trend, isPositive: true, text: "" }}
-          icon={Layers}
-          colorVariant="cyan"
-          onClick={() => navigate("/production/orders")}
-        />
-
-        {/* 6. MAINTENANCE */}
-        <StatCard
-          title="Machine Reliability & Repairs"
-          value={pillarsData.maintenanceMtbf.value}
-          unit={pillarsData.maintenanceMtbf.unit}
-          trend={{ value: pillarsData.maintenanceMtbf.trend, isPositive: true, text: "" }}
-          icon={Wrench}
-          colorVariant="emerald"
-          onClick={() => navigate("/maintenance/asset-health")}
-        />
       </div>
 
       {/* ========================================================================= */}
+      <SectionHeading eyebrow="Operational activity" title="Quality, maintenance and exceptions" description="Review issues requiring action or escalation." />
       {/* STAGE-WISE LIVE EXCEPTION CONTROL TOWER FEED */}
       {/* ========================================================================= */}
       <Card style={{ padding: "18px", width: "100%", boxSizing: "border-box" }}>
@@ -995,6 +1012,7 @@ export function CommandCenter() {
         </div>
       </Card>
 
+      {(hourlyPace.length > 0 || chartData.length > 0) && <SectionHeading eyebrow="Recent activity" title="Shift pacing and throughput" description="Detailed activity from the current operating window." />}
       {/* HOURLY TIME-WINDOW PACING BREAKDOWN & THROUGHPUT CHART (only when data exists) */}
       {(hourlyPace.length > 0 || chartData.length > 0) && (
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>

@@ -14,7 +14,8 @@ import {
   Percent,
   Tag,
   Building2,
-  CheckCircle2
+  CheckCircle2,
+  AlertTriangle
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
@@ -44,6 +45,8 @@ export function ProductFamiliesPage() {
   const location = useLocation();
   const [quickCreateCtx, setQuickCreateCtx] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const fetchFamilies = React.useCallback(async () => {
     try {
@@ -52,8 +55,12 @@ export function ProductFamiliesPage() {
       if (Array.isArray(data) && typeof setProductFamilies === "function") {
         setProductFamilies(data);
       }
+      setLoadError("");
     } catch (err) {
       console.warn("Product families load:", err.message);
+      setLoadError("Live product-family data could not be loaded. Showing available family records.");
+    } finally {
+      setLoading(false);
     }
   }, [setProductFamilies]);
 
@@ -260,18 +267,22 @@ export function ProductFamiliesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Product Groups
+              Product Families
             </h1>
             <Badge variant="cyan">{productFamilies.length} Groups</Badge>
           </div>
+          <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Maintain family-to-plant relationships and review the items assigned to each product group.</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="primary" icon={Plus} onClick={handleOpenAddModal} style={{ fontSize: "12px", padding: "7px 12px" }}>
             + Add Product Group
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Tickers */}
       <div
@@ -395,7 +406,9 @@ export function ProductFamiliesPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredFamilies.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={6} style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>Loading product families...</td></tr>
+              ) : filteredFamilies.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>
                     No product groups found matching filters.

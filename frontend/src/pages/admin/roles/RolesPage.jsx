@@ -33,7 +33,7 @@ import {
 
 export function RolesPage() {
   const { roles = [], setRoles, addRole, updateRole, deleteRole } = useAdmin() || {};
-  const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
+  const { addToast } = useApp() || { addToast: () => {} };
   const { currentRole, role } = useRole() || {};
   const canManageRoles = isAdminRole(currentRole || role);
   const navigate = useNavigate();
@@ -167,8 +167,9 @@ export function RolesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Role-Based Access Control (RBAC) Roles
+              Roles & Permissions
             </h1>
+            <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Review role ownership, assigned users and the permissions managed for each profile.</div>
           </div>
         </div>
 

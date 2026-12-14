@@ -83,6 +83,7 @@ let inMemoryRoles: any[] = [];
 
 export class AdminService {
   async getDashboardMetrics(tenantId?: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required for Admin dashboard metrics.");
     let dbLatencyMs = 22;
     let userList: any[] = [];
     let roleList: any[] = [];
@@ -90,28 +91,14 @@ export class AdminService {
     let lineList: any[] = [];
     let skuList: any[] = [];
 
-    try {
-      const startTime = Date.now();
-      await db.execute(sql`SELECT 1`);
-      dbLatencyMs = Date.now() - startTime;
-      userList = tenantId
-        ? await db.select().from(users).where(eq(users.tenantId, tenantId))
-        : await db.select().from(users);
-      roleList = tenantId
-        ? await db.select().from(roles).where(eq(roles.tenantId, tenantId))
-        : await db.select().from(roles);
-      plantList = tenantId
-        ? await db.select().from(plants).where(eq(plants.tenantId, tenantId))
-        : await db.select().from(plants);
-      lineList = tenantId
-        ? await db.select().from(productionLines).where(eq(productionLines.tenantId, tenantId))
-        : await db.select().from(productionLines);
-      skuList = tenantId
-        ? await db.select().from(skus).where(eq(skus.tenantId, tenantId))
-        : await db.select().from(skus);
-    } catch (err: any) {
-      console.warn("getDashboardMetrics DB unavailable, using fallback:", err.message);
-    }
+    const startTime = Date.now();
+    await db.execute(sql`SELECT 1`);
+    dbLatencyMs = Date.now() - startTime;
+    userList = await db.select().from(users).where(eq(users.tenantId, tenantId));
+    roleList = await db.select().from(roles).where(or(eq(roles.tenantId, tenantId), isNull(roles.tenantId)));
+    plantList = await db.select().from(plants).where(eq(plants.tenantId, tenantId));
+    lineList = await db.select().from(productionLines).where(eq(productionLines.tenantId, tenantId));
+    skuList = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
 
     const activeUsersCount = userList.filter((u) => u.status === "ACTIVE").length;
 
@@ -166,24 +153,16 @@ export class AdminService {
   }
 
   async runHealthAudit(tenantId?: string) {
-    let dbPingMs = 18;
-    let totalUsersCount = inMemoryUsers.length;
-    let totalPlantsCount = 2;
-    let totalSkusCount = 5;
-
-    try {
-      const t0 = performance.now();
-      await db.execute(sql`SELECT 1`);
-      dbPingMs = Math.round((performance.now() - t0) * 10) / 10;
-      const [userCountRes] = await db.select({ count: sql<number>`count(*)` }).from(users);
-      const [plantCountRes] = await db.select({ count: sql<number>`count(*)` }).from(plants);
-      const [skuCountRes] = await db.select({ count: sql<number>`count(*)` }).from(skus);
-      totalUsersCount = Number(userCountRes?.count || inMemoryUsers.length);
-      totalPlantsCount = Number(plantCountRes?.count || 2);
-      totalSkusCount = Number(skuCountRes?.count || 5);
-    } catch (err: any) {
-      console.warn("runHealthAudit DB unavailable, using fallback:", err.message);
-    }
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to run an Admin health audit.");
+    const t0 = performance.now();
+    await db.execute(sql`SELECT 1`);
+    const dbPingMs = Math.round((performance.now() - t0) * 10) / 10;
+    const [userCountRes] = await db.select({ count: sql<number>`count(*)` }).from(users).where(eq(users.tenantId, tenantId));
+    const [plantCountRes] = await db.select({ count: sql<number>`count(*)` }).from(plants).where(eq(plants.tenantId, tenantId));
+    const [skuCountRes] = await db.select({ count: sql<number>`count(*)` }).from(skus).where(eq(skus.tenantId, tenantId));
+    const totalUsersCount = Number(userCountRes?.count || 0);
+    const totalPlantsCount = Number(plantCountRes?.count || 0);
+    const totalSkusCount = Number(skuCountRes?.count || 0);
 
     const memoryUsage = process.memoryUsage();
     const uptimeSec = Math.round(process.uptime());
@@ -266,15 +245,8 @@ export class AdminService {
     const passwordHash = await bcrypt.hash(rawPassword, 10);
     const pinHash = await bcrypt.hash(crypto.randomInt(1000, 9999).toString(), 10);
 
-    // Resolve tenant UUID cleanly
-    let activeTenantId = isUuidString(tenantId) ? tenantId : "";
-    if (!activeTenantId) {
-      const [demoTenant] = await db.select().from(tenants).limit(1);
-      activeTenantId = demoTenant?.id || "";
-    }
-    if (!activeTenantId) {
-      throw new ValidationError("Valid organization tenant is required to provision a user.");
-    }
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to provision a user.");
+    const activeTenantId = tenantId;
 
     // Resolve assigned plant strictly within activeTenantId using canonical UUID first
     let assignedPlant: any = null;
@@ -519,82 +491,39 @@ export class AdminService {
   }
 
   async updateUserStatus(tenantId: string | undefined, userId: string, newStatus: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to update a user.");
     const normalizedStatus = newStatus.toUpperCase() === "ACTIVE" ? "ACTIVE" : "SUSPENDED";
     const uiStatus = normalizedStatus === "ACTIVE" ? "Active" : "Suspended";
+    const [targetUser] = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.tenantId, tenantId), or(sql`${users.id}::text = ${userId}`, eq(users.email, userId))))
+      .limit(1);
+    if (!targetUser) throw new NotFoundError(`User with ID ${userId} not found in the authenticated organization.`);
 
-    // Update in-memory user if exists
-    const memUser = inMemoryUsers.find((u) => u.id === userId || u.email.toLowerCase() === userId.toLowerCase());
-    if (memUser) {
-      memUser.status = uiStatus;
-    }
+    const [updated] = await db
+      .update(users)
+      .set({ status: normalizedStatus, updatedAt: new Date() })
+      .where(and(eq(users.id, targetUser.id), eq(users.tenantId, tenantId)))
+      .returning();
+    if (!updated) throw new NotFoundError(`User with ID ${userId} not found in the authenticated organization.`);
 
-    try {
-      // Find user by ID or email
-      let [targetUser] = await db
-        .select()
-        .from(users)
-        .where(sql`${users.id}::text = ${userId} OR ${users.email} = ${userId}`)
-        .limit(1);
-
-      if (!targetUser) {
-        const all = await db.select().from(users);
-        targetUser = all.find((u) => u.id === userId || u.email.toLowerCase() === userId.toLowerCase())!;
-      }
-
-      if (targetUser) {
-        const [updated] = await db
-          .update(users)
-          .set({
-            status: normalizedStatus,
-            updatedAt: new Date(),
-          })
-          .where(eq(users.id, targetUser.id))
-          .returning();
-
-        try {
-          const isTenantUuid = typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
-          let activeTenantId = isTenantUuid ? tenantId : targetUser.tenantId;
-          if (!activeTenantId) {
-            const [demoTenant] = await db.select().from(tenants).limit(1);
-            activeTenantId = demoTenant?.id;
-          }
-          if (activeTenantId) {
-            await db.insert(auditLogs).values({
-              tenantId: activeTenantId,
-              userId: targetUser.id,
-              action: normalizedStatus === "ACTIVE" ? "ACTIVATE_USER" : "SUSPEND_USER",
-              entityType: "User",
-              entityId: targetUser.id,
-              oldValues: { status: targetUser.status },
-              newValues: { status: normalizedStatus },
-              ipAddress: "192.168.1.10",
-            });
-          }
-        } catch (_) {}
-
-        return {
-          id: updated.id,
-          name: `${updated.firstName} ${updated.lastName}`,
-          email: updated.email,
-          status: uiStatus,
-          updatedAt: updated.updatedAt,
-        };
-      }
-    } catch (err: any) {
-      console.warn("updateUserStatus DB update fallback:", err.message);
-    }
-
-    if (memUser) {
-      return {
-        id: memUser.id,
-        name: memUser.name,
-        email: memUser.email,
-        status: uiStatus,
-        updatedAt: new Date().toISOString(),
-      };
-    }
-
-    throw new NotFoundError(`User with ID ${userId} not found.`);
+    await db.insert(auditLogs).values({
+      tenantId,
+      userId: targetUser.id,
+      action: normalizedStatus === "ACTIVE" ? "ACTIVATE_USER" : "SUSPEND_USER",
+      entityType: "User",
+      entityId: targetUser.id,
+      oldValues: { status: targetUser.status },
+      newValues: { status: normalizedStatus },
+    });
+    return {
+      id: updated.id,
+      name: `${updated.firstName} ${updated.lastName}`,
+      email: updated.email,
+      status: uiStatus,
+      updatedAt: updated.updatedAt,
+    };
   }
 
   async editUser(
@@ -615,8 +544,8 @@ export class AdminService {
   ) {
     const validTenantId = isUuidString(tenantId) ? tenantId : undefined;
     const whereClause = validTenantId
-      ? and(eq(users.tenantId, validTenantId), sql`${users.id}::text = ${userId} OR ${users.email} = ${userId}`)
-      : sql`${users.id}::text = ${userId} OR ${users.email} = ${userId}`;
+      ? and(eq(users.tenantId, validTenantId), or(sql`${users.id}::text = ${userId}`, eq(users.email, userId)))
+      : or(sql`${users.id}::text = ${userId}`, eq(users.email, userId));
 
     let [targetUser] = await db.select().from(users).where(whereClause).limit(1);
     if (!targetUser) {
@@ -674,7 +603,9 @@ export class AdminService {
       if (pByName) assignedPlant = pByName;
     }
     if (!assignedPlant && targetUser.plantId) {
-      const [existingP] = await db.select().from(plants).where(eq(plants.id, targetUser.plantId)).limit(1);
+      const [existingP] = await db.select().from(plants)
+        .where(and(eq(plants.id, targetUser.plantId), eq(plants.tenantId, effectiveTenantId)))
+        .limit(1);
       assignedPlant = existingP || null;
     }
     if (assignedPlant) {
@@ -721,8 +652,9 @@ export class AdminService {
     const [updatedUser] = await db
       .update(users)
       .set(updates)
-      .where(eq(users.id, targetUser.id))
+      .where(and(eq(users.id, targetUser.id), eq(users.tenantId, effectiveTenantId)))
       .returning();
+    if (!updatedUser) throw new NotFoundError(`User with ID ${userId} not found in the authenticated organization.`);
 
     if (matchedRole) {
       await db.delete(userRoles).where(eq(userRoles.userId, targetUser.id));
@@ -756,24 +688,15 @@ export class AdminService {
   }
 
   async deleteUser(tenantId: string | undefined, userId: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to delete a user.");
     let [targetUser] = await db
       .select()
       .from(users)
-      .where(sql`${users.id}::text = ${userId} OR ${users.email} = ${userId}`)
+      .where(and(eq(users.tenantId, tenantId), or(sql`${users.id}::text = ${userId}`, eq(users.email, userId))))
       .limit(1);
 
     if (!targetUser) {
-      const all = await db.select().from(users);
-      targetUser = all.find((u) => u.id === userId || u.email.toLowerCase() === userId.toLowerCase())!;
-    }
-
-    if (!targetUser) {
-      inMemoryUsers = inMemoryUsers.filter((u) => u.id !== userId && u.email.toLowerCase() !== userId.toLowerCase());
-      return {
-        success: true,
-        message: `User removed.`,
-        deletedId: userId,
-      };
+      throw new NotFoundError(`User with ID ${userId} not found in the authenticated organization.`);
     }
 
     try {
@@ -805,11 +728,11 @@ export class AdminService {
       await db.execute(sql`UPDATE work_orders SET reported_by = NULL WHERE reported_by = ${targetUser.id}`).catch(() => {});
 
       // 3. HARD DELETE from PostgreSQL users table
-      await db.delete(users).where(eq(users.id, targetUser.id));
+      await db.delete(users).where(and(eq(users.id, targetUser.id), eq(users.tenantId, tenantId)));
     } catch (err: any) {
       console.error("Hard delete user error:", err.message);
       // If error occurs, try direct SQL delete
-      await db.execute(sql`DELETE FROM users WHERE id = ${targetUser.id}`);
+      await db.execute(sql`DELETE FROM users WHERE id = ${targetUser.id} AND tenant_id = ${tenantId}::uuid`);
     }
 
     // Remove from in-memory if present
@@ -823,6 +746,7 @@ export class AdminService {
   }
 
   async bulkUpdateUserStatus(tenantId: string | undefined, action: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to change user statuses.");
     const isActivate = action.toUpperCase().includes("ACTIVATE");
     const targetStatus = isActivate ? "ACTIVE" : "SUSPENDED";
 
@@ -833,29 +757,15 @@ export class AdminService {
         status: targetStatus,
         updatedAt: new Date(),
       })
-      .where(eq(users.isMasterAdmin, false));
+      .where(and(eq(users.tenantId, tenantId), eq(users.isMasterAdmin, false)));
 
-    // Audit log
-    try {
-      const isTenantUuid = typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
-      let activeTenantId = isTenantUuid ? tenantId : null;
-      if (!activeTenantId) {
-        const [demoTenant] = await db.select().from(tenants).limit(1);
-        activeTenantId = demoTenant?.id;
-      }
-      if (activeTenantId) {
-        await db.insert(auditLogs).values({
-          tenantId: activeTenantId,
-          action: isActivate ? "BULK_ACTIVATE_USERS" : "EMERGENCY_LOCK_ALL_USERS",
-          entityType: "User",
-          entityId: "ALL_ACCOUNTS",
-          newValues: { targetStatus },
-          ipAddress: "192.168.1.10",
-        });
-      }
-    } catch (e) {
-      // non-blocking
-    }
+    await db.insert(auditLogs).values({
+      tenantId,
+      action: isActivate ? "BULK_ACTIVATE_USERS" : "EMERGENCY_LOCK_ALL_USERS",
+      entityType: "User",
+      entityId: "ALL_ACCOUNTS",
+      newValues: { targetStatus },
+    });
 
     return {
       success: true,
@@ -868,75 +778,38 @@ export class AdminService {
   }
 
   async getInvitations(tenantId?: string) {
-    try {
-      const isTenantUuid = typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId);
-      const rows = isTenantUuid
-        ? await db
-            .select()
-            .from(userInvitations)
-            .where(eq(userInvitations.tenantId, tenantId!))
-            .orderBy(sql`${userInvitations.createdAt} DESC`)
-        : await db
-            .select()
-            .from(userInvitations)
-            .orderBy(sql`${userInvitations.createdAt} DESC`);
-
-      if (rows) {
-        return rows.map((r) => ({
-          id: r.id,
-          email: r.email,
-          role: r.role,
-          department: r.department,
-          invitedBy: r.invitedBy,
-          sentDate: r.sentDate,
-          status: r.status,
-        }));
-      }
-    } catch (err: any) {
-      console.warn("getInvitations DB error:", err.message);
-      if (tenantId && typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
-        return inMemoryInvitations.filter((i) => i.tenantId === tenantId);
-      }
-      return inMemoryInvitations;
-    }
-    return [];
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to list invitations.");
+    const rows = await db
+      .select()
+      .from(userInvitations)
+      .where(eq(userInvitations.tenantId, tenantId))
+      .orderBy(sql`${userInvitations.createdAt} DESC`);
+    return rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      role: r.role,
+      department: r.department,
+      invitedBy: r.invitedBy,
+      sentDate: r.sentDate,
+      status: r.status,
+    }));
   }
 
   async createInvitation(tenantId: string | undefined, input: { email: string; role: string; department?: string; invitedBy?: string }) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to create an invitation.");
     if (!input.email) {
       throw new ValidationError("Recipient email is required.");
     }
 
     const email = input.email.toLowerCase().trim();
 
-    // Check for existing pending invite in DB
-    try {
-      const existingRows = await db
-        .select()
-        .from(userInvitations)
-        .where(sql`LOWER(${userInvitations.email}) = ${email} AND ${userInvitations.status} = 'Pending'`)
-        .limit(1);
-      if (existingRows.length > 0) {
-        throw new ConflictError(`Active invitation already exists for ${email}.`);
-      }
-    } catch (e: any) {
-      if (e instanceof ConflictError) throw e;
-    }
-
-    const existingInvite = inMemoryInvitations.find((i) => i.email.toLowerCase() === email && i.status === "Pending" && (!tenantId || i.tenantId === tenantId));
+    const [existingInvite] = await db
+      .select({ id: userInvitations.id })
+      .from(userInvitations)
+      .where(and(eq(userInvitations.tenantId, tenantId), sql`LOWER(${userInvitations.email}) = ${email} AND ${userInvitations.status} = 'Pending'`))
+      .limit(1);
     if (existingInvite) {
       throw new ConflictError(`Active invitation already exists for ${email}.`);
-    }
-
-    // Resolve a valid tenant UUID so PostgreSQL foreign key constraint is satisfied
-    let activeTenantId: string | null = null;
-    if (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
-      activeTenantId = tenantId;
-    } else {
-      try {
-        const [demoTenant] = await db.select().from(tenants).limit(1);
-        if (demoTenant?.id) activeTenantId = demoTenant.id;
-      } catch (_) {}
     }
 
     const newId = `INV-${Math.floor(100 + Math.random() * 900)}`;
@@ -944,7 +817,7 @@ export class AdminService {
 
     const memInvite: InvitationRecord = {
       id: newId,
-      tenantId: activeTenantId || undefined,
+      tenantId,
       email,
       role: input.role || "Quality Analyst",
       department: input.department || "Quality",
@@ -952,14 +825,11 @@ export class AdminService {
       sentDate,
       status: "Pending",
     };
-    inMemoryInvitations.unshift(memInvite);
-
-    try {
-      const [inserted] = await db
+    const [inserted] = await db
         .insert(userInvitations)
         .values({
           id: newId,
-          tenantId: activeTenantId,
+          tenantId,
           email,
           role: input.role || "Quality Analyst",
           department: input.department || "Quality",
@@ -968,180 +838,91 @@ export class AdminService {
           status: "Pending",
         })
         .returning();
+    inMemoryInvitations.unshift(memInvite);
 
-      // Audit log (non-blocking)
-      try {
-        if (activeTenantId) {
-          await db.insert(auditLogs).values({
-            tenantId: activeTenantId,
-            action: "DISPATCH_USER_INVITATION",
-            entityType: "Invitation",
-            entityId: inserted.id,
-            newValues: { email: inserted.email, role: inserted.role },
-            ipAddress: "192.168.1.10",
-          });
-        }
-      } catch (e) {}
+    await db.insert(auditLogs).values({
+      tenantId,
+      action: "DISPATCH_USER_INVITATION",
+      entityType: "Invitation",
+      entityId: inserted.id,
+      newValues: { email: inserted.email, role: inserted.role },
+    });
 
-      return {
-        id: inserted.id,
-        email: inserted.email,
-        role: inserted.role,
-        department: inserted.department,
-        invitedBy: inserted.invitedBy,
-        sentDate: inserted.sentDate,
-        status: inserted.status,
-      };
-    } catch (e: any) {
-      console.error("createInvitation DB insert error:", e?.message || e);
-      return memInvite;
-    }
+    return {
+      id: inserted.id,
+      email: inserted.email,
+      role: inserted.role,
+      department: inserted.department,
+      invitedBy: inserted.invitedBy,
+      sentDate: inserted.sentDate,
+      status: inserted.status,
+    };
   }
 
   async resendInvitation(tenantId: string | undefined, invitationId: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to resend an invitation.");
     const todayDate = new Date().toISOString().substring(0, 10);
     const cleanId = (invitationId || "").trim();
     const cleanIdNoSpace = cleanId.replace(/\s+/g, "");
-
-    // Update in-memory
-    const memIndex = inMemoryInvitations.findIndex(
-      (i) =>
-        i.id === cleanId ||
-        i.id.replace(/\s+/g, "") === cleanIdNoSpace ||
-        i.email.toLowerCase() === cleanId.toLowerCase()
-    );
-    if (memIndex !== -1) {
-      inMemoryInvitations[memIndex].sentDate = todayDate;
-      inMemoryInvitations[memIndex].status = "Pending";
-    }
-
-    try {
-      const [existing] = await db
-        .select()
-        .from(userInvitations)
-        .where(
-          sql`${userInvitations.id} = ${cleanId} OR REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace} OR LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
+    const [existing] = await db
+      .select()
+      .from(userInvitations)
+      .where(and(
+        eq(userInvitations.tenantId, tenantId),
+        or(
+          eq(userInvitations.id, cleanId),
+          sql`REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace}`,
+          sql`LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
         )
-        .limit(1);
+      ))
+      .limit(1);
+    if (!existing) throw new NotFoundError(`Invitation ${cleanId} not found in the authenticated organization.`);
 
-      let invite: any;
+    const [invite] = await db
+      .update(userInvitations)
+      .set({ sentDate: todayDate, status: "Pending", updatedAt: new Date() })
+      .where(and(eq(userInvitations.id, existing.id), eq(userInvitations.tenantId, tenantId)))
+      .returning();
+    if (!invite) throw new NotFoundError(`Invitation ${cleanId} not found in the authenticated organization.`);
 
-      if (existing) {
-        const [updated] = await db
-          .update(userInvitations)
-          .set({ sentDate: todayDate, status: "Pending", updatedAt: new Date() })
-          .where(eq(userInvitations.id, existing.id))
-          .returning();
-        invite = updated;
-      } else {
-        let activeTenantId: string | null = null;
-        if (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) {
-          activeTenantId = tenantId;
-        } else {
-          try {
-            const [demoTenant] = await db.select().from(tenants).limit(1);
-            if (demoTenant?.id) activeTenantId = demoTenant.id;
-          } catch (_) {}
-        }
-        const newId = cleanId.startsWith("INV-") ? cleanId : `INV-${Math.floor(100 + Math.random() * 900)}`;
-        const [inserted] = await db
-          .insert(userInvitations)
-          .values({
-            id: newId,
-            tenantId: activeTenantId,
-            email: cleanId.includes("@") ? cleanId : `${cleanId.toLowerCase()}@example.com`,
-            role: "Quality Analyst",
-            department: "Quality",
-            invitedBy: "Sarah Jenkins",
-            sentDate: todayDate,
-            status: "Pending",
-          })
-          .returning();
-        invite = inserted;
-      }
-
-      // Audit log
-      try {
-        const activeTenantId = existing?.tenantId || (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId) ? tenantId : null);
-        if (activeTenantId) {
-          await db.insert(auditLogs).values({
-            tenantId: activeTenantId,
-            action: "RESEND_USER_INVITATION",
-            entityType: "Invitation",
-            entityId: invite.id,
-            newValues: { email: invite.email, resendDate: todayDate },
-            ipAddress: "192.168.1.10",
-          });
-        }
-      } catch (e) {}
-
-      return {
-        success: true,
-        message: `Magic onboarding link re-dispatched to ${invite.email}`,
-        invitation: invite,
-      };
-    } catch (err: any) {
-      console.warn("resendInvitation DB error:", err.message);
-      return {
-        success: true,
-        message: `Magic onboarding link re-dispatched to ${cleanId}`,
-      };
-    }
+    await db.insert(auditLogs).values({
+      tenantId,
+      action: "RESEND_USER_INVITATION",
+      entityType: "Invitation",
+      entityId: invite.id,
+      newValues: { email: invite.email, resendDate: todayDate },
+    });
+    return { success: true, message: `Magic onboarding link re-dispatched to ${invite.email}`, invitation: invite };
   }
 
   async deleteInvitation(tenantId: string | undefined, invitationId: string) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to delete an invitation.");
     const cleanId = (invitationId || "").trim();
     const cleanIdNoSpace = cleanId.replace(/\s+/g, "");
-
-    // 1. Always purge from in-memory store
-    inMemoryInvitations = inMemoryInvitations.filter(
-      (i) =>
-        i.id !== cleanId &&
-        i.id.replace(/\s+/g, "") !== cleanIdNoSpace &&
-        i.email.toLowerCase() !== cleanId.toLowerCase()
-    );
-
-    // 2. Delete directly from database
-    try {
-      const [target] = await db
-        .select()
-        .from(userInvitations)
-        .where(
-          sql`${userInvitations.id} = ${cleanId} OR REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace} OR LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
+    const [target] = await db
+      .select()
+      .from(userInvitations)
+      .where(and(
+        eq(userInvitations.tenantId, tenantId),
+        or(
+          eq(userInvitations.id, cleanId),
+          sql`REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace}`,
+          sql`LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
         )
-        .limit(1);
+      ))
+      .limit(1);
+    if (!target) throw new NotFoundError(`Invitation ${cleanId} not found in the authenticated organization.`);
 
-      if (target) {
-        await db.delete(userInvitations).where(eq(userInvitations.id, target.id));
-
-        // Audit log (non-blocking)
-        try {
-          const activeTenantId = target.tenantId || (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId) ? tenantId : null);
-          if (activeTenantId) {
-            await db.insert(auditLogs).values({
-              tenantId: activeTenantId,
-              action: "REVOKE_USER_INVITATION",
-              entityType: "Invitation",
-              entityId: target.id,
-              oldValues: { email: target.email, role: target.role, status: target.status },
-              ipAddress: "192.168.1.10",
-            });
-          }
-        } catch (e) {}
-
-        return {
-          success: true,
-          message: `Invitation for ${target.email} successfully deleted from database.`,
-        };
-      }
-    } catch (err: any) {
-      console.warn("deleteInvitation DB error:", err.message);
-    }
-
-    return {
-      success: true,
-      message: `Invitation ${cleanId} removed.`,
-    };
+    await db.delete(userInvitations).where(and(eq(userInvitations.id, target.id), eq(userInvitations.tenantId, tenantId)));
+    await db.insert(auditLogs).values({
+      tenantId,
+      action: "REVOKE_USER_INVITATION",
+      entityType: "Invitation",
+      entityId: target.id,
+      oldValues: { email: target.email, role: target.role, status: target.status },
+    });
+    inMemoryInvitations = inMemoryInvitations.filter((i) => i.id !== target.id);
+    return { success: true, message: `Invitation for ${target.email} successfully deleted from database.` };
   }
 
   async updateInvitation(
@@ -1149,85 +930,51 @@ export class AdminService {
     invitationId: string,
     data: { email?: string; role?: string; department?: string; status?: string }
   ) {
+    if (!isUuidString(tenantId)) throw new ValidationError("Authenticated organization is required to update an invitation.");
     const cleanId = (invitationId || "").trim();
     const cleanIdNoSpace = cleanId.replace(/\s+/g, "");
-
-    // 1. Update in-memory store
-    const memIndex = inMemoryInvitations.findIndex(
-      (i) =>
-        i.id === cleanId ||
-        i.id.replace(/\s+/g, "") === cleanIdNoSpace ||
-        i.email.toLowerCase() === cleanId.toLowerCase()
-    );
-    if (memIndex !== -1) {
-      inMemoryInvitations[memIndex] = {
-        ...inMemoryInvitations[memIndex],
-        ...(data.email && { email: data.email.toLowerCase().trim() }),
-        ...(data.role && { role: data.role }),
-        ...(data.department && { department: data.department }),
-        ...(data.status && { status: data.status as any }),
-      };
-    }
-
-    // 2. Update directly in database
-    try {
-      const [target] = await db
-        .select()
-        .from(userInvitations)
-        .where(
-          sql`${userInvitations.id} = ${cleanId} OR REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace} OR LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
+    const [target] = await db
+      .select()
+      .from(userInvitations)
+      .where(and(
+        eq(userInvitations.tenantId, tenantId),
+        or(
+          eq(userInvitations.id, cleanId),
+          sql`REPLACE(${userInvitations.id}, ' ', '') = ${cleanIdNoSpace}`,
+          sql`LOWER(${userInvitations.email}) = ${cleanId.toLowerCase()}`
         )
-        .limit(1);
+      ))
+      .limit(1);
+    if (!target) throw new NotFoundError(`Invitation ${cleanId} not found in the authenticated organization.`);
 
-      if (target) {
-        const updateFields: any = {
-          updatedAt: new Date(),
-        };
-        if (data.email) updateFields.email = data.email.toLowerCase().trim();
-        if (data.role) updateFields.role = data.role;
-        if (data.department) updateFields.department = data.department;
-        if (data.status) updateFields.status = data.status;
-
-        const [updated] = await db
-          .update(userInvitations)
-          .set(updateFields)
-          .where(eq(userInvitations.id, target.id))
-          .returning();
-
-        // Audit log (non-blocking)
-        try {
-          const activeTenantId = target.tenantId || (typeof tenantId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId) ? tenantId : null);
-          if (activeTenantId) {
-            await db.insert(auditLogs).values({
-              tenantId: activeTenantId,
-              action: "UPDATE_USER_INVITATION",
-              entityType: "Invitation",
-              entityId: target.id,
-              oldValues: { email: target.email, role: target.role, department: target.department, status: target.status },
-              newValues: updateFields,
-              ipAddress: "192.168.1.10",
-            });
-          }
-        } catch (e) {}
-
-        return {
-          id: updated.id,
-          email: updated.email,
-          role: updated.role,
-          department: updated.department,
-          invitedBy: updated.invitedBy,
-          sentDate: updated.sentDate,
-          status: updated.status,
-        };
-      }
-    } catch (err: any) {
-      console.warn("updateInvitation DB error:", err.message);
-    }
-
-    if (memIndex !== -1) {
-      return inMemoryInvitations[memIndex];
-    }
-    return { success: true, id: cleanId, ...data };
+    const updateFields: any = { updatedAt: new Date() };
+    if (data.email) updateFields.email = data.email.toLowerCase().trim();
+    if (data.role) updateFields.role = data.role;
+    if (data.department) updateFields.department = data.department;
+    if (data.status) updateFields.status = data.status;
+    const [updated] = await db
+      .update(userInvitations)
+      .set(updateFields)
+      .where(and(eq(userInvitations.id, target.id), eq(userInvitations.tenantId, tenantId)))
+      .returning();
+    if (!updated) throw new NotFoundError(`Invitation ${cleanId} not found in the authenticated organization.`);
+    await db.insert(auditLogs).values({
+      tenantId,
+      action: "UPDATE_USER_INVITATION",
+      entityType: "Invitation",
+      entityId: target.id,
+      oldValues: { email: target.email, role: target.role, department: target.department, status: target.status },
+      newValues: updateFields,
+    });
+    return {
+      id: updated.id,
+      email: updated.email,
+      role: updated.role,
+      department: updated.department,
+      invitedBy: updated.invitedBy,
+      sentDate: updated.sentDate,
+      status: updated.status,
+    };
   }
 
 

@@ -1,0 +1,21 @@
+flowchart LR
+    Plants[Plants] --> Users[Users]
+    Plants --> Lines[Production lines]
+    Plants --> Items[Items / SKUs]
+    Groups[Product groups] --> Items
+    UOM[Units / UOM] -. string code .-> Items
+    Items --> BOM[BOM / Recipe]
+    Items --> Routing[Production routing]
+    Items --> Quality[Quality specs]
+    Items -. soft reference .-> Packaging[Pack configuration]
+    Lines --> Routing
+    Lines --> Assets[Machines and assets]
+    Operations[Standard operations] -. disconnected in current create flow .-> Routing
+    WorkCenters[Work centers] -. UI linkage incomplete .-> Routing
+    Sanitation[Sanitation / allergen classes] -. free-text or stored-only paths .-> Quality
+    BOM --> Planning[MRP / APS]
+    Routing --> Planning
+    Planning --> Production[Production execution]
+    Quality --> Release[Quality release]
+    Production --> Warehouse[Inventory and dispatch]
+    Release --> Warehouse

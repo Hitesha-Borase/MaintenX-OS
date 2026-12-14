@@ -62,6 +62,8 @@ export function ItemMasterPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [quickCreateCtx, setQuickCreateCtx] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const tableRef = useRef(null);
   const scrollToTable = () => tableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -73,8 +75,12 @@ export function ItemMasterPage() {
       if (Array.isArray(data) && typeof setSkus === "function") {
         setSkus(data);
       }
+      setLoadError("");
     } catch (err) {
       console.warn("Live SKU fetch:", err.message);
+      setLoadError("Live item master data could not be loaded. Showing available item records.");
+    } finally {
+      setLoading(false);
     }
   }, [setSkus]);
 
@@ -330,18 +336,22 @@ export function ItemMasterPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Products &amp; Materials
+              Item Master
             </h1>
             <Badge variant="cyan">{skus.length} Total Items</Badge>
           </div>
+          <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Manage SKUs, product families, units and plant assignments without changing item relationships.</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="primary" icon={Plus} onClick={handleOpenAddModal} style={{ fontSize: "12px", padding: "7px 12px" }}>
             + Add Item
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Tickers */}
       <div
@@ -467,7 +477,9 @@ export function ItemMasterPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredSkus.length > 0 ? (
+              {loading ? (
+                <tr><td colSpan={8} style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>Loading item master...</td></tr>
+              ) : filteredSkus.length > 0 ? (
                 filteredSkus.map((sku) => {
                   const plantObj = plants.find((p) => p.id === sku.plantId);
                   const groupObj = productFamilies.find((f) => (f.id || f.familyId) === sku.familyId);

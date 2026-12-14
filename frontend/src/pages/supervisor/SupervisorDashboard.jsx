@@ -28,14 +28,25 @@ import { Modal } from "../../components/common/Modal";
 import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function SupervisorDashboard() {
   const navigate = useNavigate();
-  const { addToast } = useApp();
+  const { addToast, selectedPlant } = useApp();
 
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [shiftName, setShiftName] = useState("Shift A (Day - 06:00 to 14:00)");
   const [authorizingShift, setAuthorizingShift] = useState(false);
   const [floorTab, setFloorTab] = useState("ALL"); // ALL | PROCESSING | PACKAGING
+  const [loadError, setLoadError] = useState("");
 
   const [telemetry, setTelemetry] = useState({
     activeLines: 0,
@@ -75,9 +86,15 @@ export function SupervisorDashboard() {
           stageExceptions: Array.isArray(data.stageExceptions) ? data.stageExceptions : [],
           loading: false
         });
+        setLoadError("");
+      } else {
+        setLoadError("The supervisor dashboard returned no live telemetry.");
+        setTelemetry((current) => ({ ...current, loading: false }));
       }
     } catch (err) {
       console.warn("[SupervisorDashboard] Failed to fetch telemetry:", err.message);
+      setLoadError("Live supervisor telemetry could not be loaded. Showing available empty states.");
+      setTelemetry((current) => ({ ...current, loading: false }));
     }
   };
 
@@ -109,41 +126,61 @@ export function SupervisorDashboard() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%" }}>
+    <div className="supervisor-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div>
-          <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)" }}>
-            Operations Supervisor Command Center
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Operations Supervisor</div>
+          <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", lineHeight: 1.15, margin: 0, fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px" }}>
+            Operations Overview
           </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{telemetry.activeLines} of {telemetry.totalLines} lines active</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{shiftName}</span>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {telemetry.loading && <Badge variant="cyan">LOADING</Badge>}
+          <Button variant="secondary" icon={RefreshCw} onClick={fetchTelemetry} disabled={telemetry.loading} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            {telemetry.loading ? "Refreshing..." : "Refresh Data"}
+          </Button>
+          <Button variant="primary" icon={Play} onClick={() => setIsShiftModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            Authorize Shift
+          </Button>
         </div>
       </div>
 
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
       {/* KPI Stats Grid */}
+      <SectionHeading eyebrow="Decision view" title="Shop-floor health" description="The signals that need attention during the current shift." />
       <div className="grid-4">
         <StatCard
-          title="Running Lines"
+          title="Machine / line status"
           value={`${telemetry.activeLines} / ${telemetry.totalLines} Lines`}
           description={telemetry.activeLines > 0 ? `${telemetry.activeLines} Production Lines Active` : "No Lines Currently Running"}
           icon={Factory}
           color="#38BDF8"
         />
         <StatCard
-          title="Urgent Alerts"
+          title="Downtime & alerts"
           value={`${telemetry.criticalAlarmsP1} Active P1s`}
           description={telemetry.criticalAlarmsP1 > 0 ? "Requires supervisor sign-off" : "All lines cleared"}
           icon={AlertTriangle}
           color={telemetry.criticalAlarmsP1 > 0 ? "#EF4444" : "#10B981"}
         />
         <StatCard
-          title="Shift Staff"
+          title="Shift workforce"
           value={`${telemetry.laborStageAllocation?.processingCrewCount ?? 0} Proc / ${telemetry.laborStageAllocation?.packagingCrewCount ?? 0} Pkg`}
           description={`Total Shift Crew: ${telemetry.laborStageAllocation?.totalCrewCount ?? 0} Staff Members`}
           icon={Users}
           color="#8B5CF6"
         />
         <StatCard
-          title="Holds & Approvals"
+          title="Quality holds & tasks"
           value={`${telemetry.activeHolds} Holds / ${telemetry.pendingApprovals} Appr`}
           description={telemetry.pendingApprovals > 0 ? "PM check sign-offs & rework releases" : "All CCP checks cleared"}
           icon={FileCheck}
@@ -151,6 +188,7 @@ export function SupervisorDashboard() {
         />
       </div>
 
+      <SectionHeading eyebrow="Production summary" title="Unified shop-floor view" description="Follow processing batches through packaging lines." />
       {/* Unified Floor View Header & Tab Bar */}
       <Card style={{ padding: "16px", backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
@@ -260,6 +298,7 @@ export function SupervisorDashboard() {
         )}
       </Card>
 
+      <SectionHeading eyebrow="Line & machine status" title="Production execution" description="Review active batches, runs, and line schedules." />
       {/* Unified Floor Content Grid */}
       <div className="grid-2">
         {/* Processing Hall View */}
@@ -346,6 +385,7 @@ export function SupervisorDashboard() {
         )}
       </div>
 
+      <SectionHeading eyebrow="Recent activities" title="People, handoffs and exceptions" description="Keep staffing and unresolved issues visible." />
       {/* Labor Allocation & Stage Handoff Row */}
       <div className="grid-2">
         {/* Stage-Wise Labor Allocation */}

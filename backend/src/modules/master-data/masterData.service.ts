@@ -504,23 +504,12 @@ export class MasterDataService {
   }
 
   async createPlant(tenantId: string | undefined, input: any) {
-    let dbTenantId = isUuidValue(tenantId) ? tenantId : undefined;
-    try {
-      if (dbTenantId) {
-        const [validT] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, dbTenantId)).limit(1);
-        if (!validT) dbTenantId = undefined;
-      }
-      if (!dbTenantId) {
-        const [firstTenant] = await db.select({ id: tenants.id }).from(tenants).limit(1);
-        dbTenantId = firstTenant?.id;
-      }
-    } catch (e: any) {
-      console.warn("createPlant resolve tenant error:", e.message);
-    }
-
-    if (!dbTenantId) {
+    if (!isUuidValue(tenantId)) {
       throw new ValidationError("Valid organization tenant is required to create a Plant.");
     }
+    const dbTenantId = tenantId;
+    const [validTenant] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, dbTenantId)).limit(1);
+    if (!validTenant) throw new ValidationError("Authenticated organization tenant is unavailable.");
 
     const plantCode = input.code ? String(input.code).trim().toUpperCase() : `PLT-${Date.now().toString().slice(-4)}`;
     const plantName = String(input.name || "").trim();
@@ -592,10 +581,7 @@ export class MasterDataService {
   }
 
   async updatePlant(tenantId: string | undefined, id: string, input: any) {
-    const idx = inMemoryPlants.findIndex((p) => matchKey(p, id, ["id", "plantId", "code", "name"]));
-    if (idx !== -1) {
-      inMemoryPlants[idx] = { ...inMemoryPlants[idx], ...input };
-    }
+    if (!isUuidValue(tenantId)) throw new ValidationError("Valid organization tenant is required to update a Plant.");
 
     try {
       const updateData: any = { updatedAt: new Date() };
@@ -616,36 +602,42 @@ export class MasterDataService {
       }
       if (input.status !== undefined) updateData.isActive = input.status === "Active" || input.status === true;
 
-      await db
+      const [updated] = await db
         .update(plants)
         .set(updateData)
-        .where(sql`${plants.id}::text = ${id} OR ${plants.code} = ${id} OR lower(${plants.code}) = lower(${id})`);
+        .where(and(
+          eq(plants.tenantId, tenantId),
+          or(sql`${plants.id}::text = ${id}`, eq(plants.code, id), sql`lower(${plants.code}) = lower(${id})`, eq(plants.name, id))
+        ))
+        .returning();
+      if (!updated) throw new NotFoundError("Plant", "Plant not found in the authenticated organization");
     } catch (err: any) {
-      console.warn("DB updatePlant error:", err.message);
+      if (err instanceof NotFoundError) throw err;
+      console.error("DB updatePlant error:", err.message);
+      throw err;
     }
 
-    return idx !== -1 ? inMemoryPlants[idx] : { id, ...input };
+    return { id, ...input };
   }
 
   async deletePlant(tenantId: string | undefined, id: string) {
-    try {
-      // Clear FK references in production_lines & departments to prevent FK constraints
-      await db.execute(sql`UPDATE public.production_lines SET plant_id = NULL WHERE plant_id::text = ${id}`);
-      await db.execute(sql`UPDATE public.departments SET plant_id = NULL WHERE plant_id::text = ${id}`);
+    if (!isUuidValue(tenantId)) throw new ValidationError("Valid organization tenant is required to delete a Plant.");
+    const [plant] = await db
+      .select({ id: plants.id })
+      .from(plants)
+      .where(and(
+        eq(plants.tenantId, tenantId),
+        or(sql`${plants.id}::text = ${id}`, eq(plants.code, id), sql`lower(${plants.code}) = lower(${id})`, eq(plants.name, id))
+      ))
+      .limit(1);
+    if (!plant) throw new NotFoundError("Plant", "Plant not found in the authenticated organization");
 
-      await db
-        .delete(plants)
-        .where(sql`${plants.id}::text = ${id} OR ${plants.code} = ${id} OR lower(${plants.code}) = lower(${id}) OR ${plants.name} = ${id}`);
-    } catch (err: any) {
-      console.warn("DB deletePlant error:", err.message);
-    }
-
-    const idx = inMemoryPlants.findIndex((p) => matchKey(p, id, ["id", "plantId", "code", "name"]));
-    if (idx !== -1) {
-      const deleted = inMemoryPlants.splice(idx, 1);
-      return deleted[0];
-    }
-    return { id, message: "Plant facility deleted" };
+    // Keep dependent-row cleanup inside the authenticated tenant and resolved
+    // plant UUID. No reference belonging to another tenant is touched.
+    await db.execute(sql`UPDATE public.production_lines SET plant_id = NULL WHERE tenant_id = ${tenantId}::uuid AND plant_id = ${plant.id}::uuid`);
+    await db.execute(sql`UPDATE public.departments SET plant_id = NULL WHERE tenant_id = ${tenantId}::uuid AND plant_id::text = ${plant.id}`);
+    await db.delete(plants).where(and(eq(plants.id, plant.id), eq(plants.tenantId, tenantId)));
+    return { id: plant.id, message: "Plant facility deleted" };
   }
 
   // ==========================================

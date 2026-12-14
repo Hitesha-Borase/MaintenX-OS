@@ -10,7 +10,8 @@ import {
   Eye,
   ShieldCheck,
   Layers,
-  CheckCircle2
+  CheckCircle2,
+  AlertTriangle
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
@@ -29,8 +30,11 @@ export function CompaniesPage() {
   const [editingComp, setEditingComp] = useState(null);
   const [viewingComp, setViewingComp] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const fetchCompanies = async () => {
+    setLoading(true);
     try {
       const res = await masterDataService.getCompanies();
       const data = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
@@ -38,8 +42,12 @@ export function CompaniesPage() {
       if (typeof setContextCompanies === "function") {
         setContextCompanies(data);
       }
+      setLoadError("");
     } catch (err) {
       console.warn("Failed to fetch companies:", err.message);
+      setLoadError("Live organization data could not be loaded. Showing available organization records.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -132,17 +140,21 @@ export function CompaniesPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Enterprise Companies & Legal Entities
+              Organization Management
             </h1>
+            <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Manage legal entities and review their consolidated plant footprint.</div>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
             + Add Legal Entity
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Tickers */}
       <div
@@ -202,7 +214,9 @@ export function CompaniesPage() {
               </tr>
             </thead>
             <tbody>
-              {companies.length === 0 ? (
+              {loading ? (
+                <tr><td colSpan={7} style={{ textAlign: "center", padding: "32px", color: "var(--text-muted)", fontSize: "13px" }}>Loading organization records...</td></tr>
+              ) : companies.length === 0 ? (
                 <tr>
                   <td colSpan={7} style={{ textAlign: "center", padding: "32px", color: "var(--text-secondary)", fontSize: "13px" }}>
                     No legal entities found in database. Click "+ Add Legal Entity" to register one.

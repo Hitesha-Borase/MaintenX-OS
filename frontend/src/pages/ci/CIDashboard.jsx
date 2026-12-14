@@ -35,6 +35,16 @@ import { useApp } from "../../context/AppContext";
 import { ciService } from "../../services/ciService";
 import { maintenanceService } from "../../services/maintenanceService";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function CIDashboard() {
   const navigate = useNavigate();
   const { addToast } = useApp();
@@ -42,18 +52,26 @@ export function CIDashboard() {
 
   const [selectedStage, setSelectedStage] = useState("ALL"); // "ALL" | "PROCESSING" | "PACKAGING"
   const [summaryData, setSummaryData] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const [liveBreakdowns, setLiveBreakdowns] = useState([]);
 
   // Trigger live GET /api/v1/ci/dashboard/summary, GET /api/v1/ci/projects, and live maintenance breakdowns
   React.useEffect(() => {
+    setLoading(true);
     const plantId = currentPlant?.id || "PLT-01";
     ciService.getDashboardSummary(plantId, selectedStage)
       .then((res) => {
         const payload = res?.data?.data !== undefined ? res.data.data : (res?.data || res);
         setSummaryData(payload);
+        setLoadError("");
       })
-      .catch((err) => console.warn("Live CI summary fetch:", err.message));
+      .catch((err) => {
+        console.warn("Live CI summary fetch:", err.message);
+        setLoadError("Live CI summary could not be loaded. Showing available improvement data.");
+      })
+      .finally(() => setLoading(false));
 
     ciService.getProjects(plantId).catch((err) => console.warn("Live CI projects fetch:", err.message));
 
@@ -263,15 +281,28 @@ export function CIDashboard() {
     };
   }, [summaryData, lossRecords]);
 
+  const openActionsCount = capaActions.filter((c) => c.status !== "Closed" && c.status !== "Verified").length;
+  const completedActionsCount = capaActions.filter((c) => c.status === "Closed" || c.status === "Verified").length;
+  const projectsAtRiskCount = overdueCapaCount;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
+    <div className="ci-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Top Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", width: "100%" }}>
-        <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-          CI / Engineering Dashboard
-        </h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px", width: "100%" }}>
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>CI & Engineering</div>
+          <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+            Continuous Improvement Overview
+          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{currentPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{selectedStage === "ALL" ? "All plant operations" : `${selectedStage.toLowerCase()} reporting period`}</span>
+          </div>
+        </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="secondary" icon={Plus} onClick={() => setIsCreateLossOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
             Log Loss
           </Button>
@@ -280,6 +311,8 @@ export function CIDashboard() {
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* Compact Area Filter Bar */}
       <Card style={{ padding: "12px 18px", borderLeft: "4px solid #C89547", backgroundColor: "var(--bg-card-subtle)" }}>
@@ -329,6 +362,7 @@ export function CIDashboard() {
         </div>
       </Card>
 
+      <SectionHeading eyebrow="Decision view" title="Improvement summary" description="Projects, actions, reviews, risk and verified performance." />
       {/* KPI Stats - Dynamic and Decision-Oriented */}
       <div
         className="kpi-grid-responsive grid-4"
@@ -341,17 +375,17 @@ export function CIDashboard() {
         }}
       >
         <StatCard
-          title="Open Root Cause Cases"
-          value={filteredInvestigations.length}
-          unit="Investigations"
-          trend={{ value: `${filteredInvestigations.filter((i) => i.status === "Root Cause Validated").length} Confirmed`, isPositive: true, text: "" }}
-          icon={SearchCode}
-          colorVariant="rose"
-          onClick={() => navigate("/ci/rca/investigations")}
+          title="Active improvement projects"
+          value={activeProjectsCount || ciProjects.length}
+          unit="Projects"
+          trend={{ value: `${openRcaCount} RCA reviews open`, isPositive: openRcaCount === 0, text: "" }}
+          icon={Briefcase}
+          colorVariant="cyan"
+          onClick={() => navigate("/ci/projects/list")}
         />
         <StatCard
-          title="Open Action Plans (CAPA)"
-          value={capaActions.filter((c) => c.status !== "Closed" && c.status !== "Verified").length}
+          title="Open improvement actions"
+          value={openActionsCount}
           unit="Active"
           trend={{ value: overdueCapaCount > 0 ? `${overdueCapaCount} Overdue` : "All on track", isPositive: overdueCapaCount === 0, text: "" }}
           icon={ShieldCheck}
@@ -359,16 +393,16 @@ export function CIDashboard() {
           onClick={() => navigate("/ci/capa/corrective")}
         />
         <StatCard
-          title="Repeat Problem Machines"
-          value={badActorsCount || 0}
-          unit="Critical"
+          title="Projects at risk"
+          value={projectsAtRiskCount}
+          unit="Overdue actions"
           trend={{ value: `${stageBreakdown.processing.badActorsCount || 0} Processing • ${stageBreakdown.packaging.badActorsCount || 0} Packaging`, isPositive: (badActorsCount || 0) === 0, text: "" }}
           icon={AlertTriangle}
-          colorVariant={(badActorsCount || 0) > 0 ? "rose" : "emerald"}
-          onClick={() => navigate("/ci/reliability")}
+          colorVariant={(projectsAtRiskCount || 0) > 0 ? "rose" : "emerald"}
+          onClick={() => navigate("/ci/capa/corrective")}
         />
         <StatCard
-          title="Total Project Savings"
+          title="Improvement performance"
           value={`$${realizedSavingsTotal.toLocaleString()}`}
           unit="Verified YTD"
           trend={{ value: `$${projectedSavingsTotal.toLocaleString()} Target`, isPositive: true, text: "" }}
@@ -376,10 +410,29 @@ export function CIDashboard() {
           colorVariant="amber"
           onClick={() => navigate("/ci/projects/list")}
         />
+        <StatCard
+          title="Completed actions"
+          value={completedActionsCount}
+          unit="Closed / verified"
+          trend={{ value: `${realizedSavingsTotal.toLocaleString()} savings verified`, isPositive: true, text: "" }}
+          icon={CheckCircle}
+          colorVariant="emerald"
+          onClick={() => navigate("/ci/capa/corrective")}
+        />
+        <StatCard
+          title="Pending reviews"
+          value={pendingBenefitsCount || 0}
+          unit="Benefits / approvals"
+          trend={{ value: openRcaCount > 0 ? `${openRcaCount} RCA reviews open` : "No open RCA reviews", isPositive: openRcaCount === 0, text: "" }}
+          icon={FileCheck}
+          colorVariant={pendingBenefitsCount > 0 || openRcaCount > 0 ? "amber" : "emerald"}
+          onClick={() => navigate("/ci/capa/corrective")}
+        />
       </div>
 
+      <SectionHeading eyebrow="Active projects" title="Improvement action queue" description="Review investigations, CAPA work and loss records for the selected plant area." />
       {/* Operational Modules Responsive Grid - Only shown when active records exist */}
-      {(filteredInvestigations.length > 0 || filteredLosses.length > 0) && (
+      {(filteredInvestigations.length > 0 || filteredLosses.length > 0) ? (
       <div
         style={{
           display: "grid",
@@ -593,6 +646,15 @@ export function CIDashboard() {
           </div>
         </Card>
       </div>
+      ) : (
+        <Card style={{ padding: "20px", textAlign: "center" }}>
+          <div style={{ color: "var(--text-secondary)", fontSize: "13px", marginBottom: "10px" }}>
+            No active investigations or loss records are available for this plant area.
+          </div>
+          <Button variant="secondary" onClick={() => setIsCreateRcaOpen(true)}>
+            Start an improvement investigation
+          </Button>
+        </Card>
       )}
 
       {/* CREATE RCA MODAL WITH STAGE SELECTOR */}

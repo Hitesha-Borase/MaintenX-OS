@@ -88,22 +88,8 @@ class ApiClient {
       sanitizedHeaders["Authorization"] = `Bearer ${token}`;
     }
 
-    if (!endpoint.includes("/auth/login")) {
-      let tenantId = typeof window !== "undefined" ? localStorage.getItem("maintenx_tenant_id") : null;
-      if (!tenantId || tenantId === "5bce8458-909a-4dd2-b221-614c32ac7c89") {
-        tenantId = "0bf4f354-4e0e-41f3-9974-e24de98d25ff";
-      }
-      if (!sanitizedHeaders["X-Tenant-Id"]) {
-        sanitizedHeaders["X-Tenant-Id"] = tenantId;
-      }
-      const tenantName = typeof window !== "undefined" ? (localStorage.getItem("maintenx_tenant_name") || "") : "";
-      if (tenantName && !sanitizedHeaders["X-Tenant-Name"]) {
-        sanitizedHeaders["X-Tenant-Name"] = tenantName;
-      }
-    }
-
     Object.entries(rawHeaders).forEach(([k, v]) => {
-      if (k !== "params" && typeof v === "string") {
+      if (k !== "params" && !["x-tenant-id", "x-tenant-name"].includes(k.toLowerCase()) && typeof v === "string") {
         sanitizedHeaders[k] = v;
       }
     });

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { masterAdminService } from "../services/masterAdminService";
-import authService from "../services/authService";
+import apiClient from "../services/apiClient";
 import { useRole } from "./RoleContext";
 
 const MasterAdminContext = createContext();
@@ -123,33 +123,13 @@ export function MasterAdminProvider({ children }) {
 
   const ensureMasterToken = async () => {
     try {
-      const existing = localStorage.getItem("maintenx_auth_token");
-      if (existing) {
-        const parts = existing.split(".");
-        if (parts.length === 3) {
-          try {
-            const payload = JSON.parse(atob(parts[1]));
-            if (
-              payload.role === "master_admin" ||
-              payload.isMasterAdmin ||
-              payload.role === "admin" ||
-              payload.role === "system_admin" ||
-              payload.role === "super_admin"
-            ) {
-              return;
-            }
-          } catch {
-            // invalid token structure, re-login
-          }
-        }
-      }
-      try {
-        await authService.login("admin@maintenx.com", "Password@123");
-      } catch {
-        await authService.login("master@maintenx.com", "Password@123");
+      if (!apiClient.getToken()) throw new Error("Sign in to access platform administration.");
+      const session = await apiClient.get("/auth/me");
+      if (session?.user?.isMasterAdmin !== true) {
+        throw new Error("Platform administration requires an explicitly authorized Master Admin session.");
       }
     } catch (err) {
-      console.warn("[MasterAdminContext] Auto-token acquisition error:", err.message);
+      throw err;
     }
   };
 

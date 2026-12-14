@@ -40,7 +40,7 @@ import {
 } from "../../../utils/quickCreateNav";
 
 export function UsersPage() {
-  const { users = [], roles = [], setUsers, setRoles, addUser, editUser, deleteUser, updateUserStatus } = useAdmin() || {};
+  const { users = [], roles = [], invitations = [], loading = false, setUsers, setRoles, addUser, editUser, deleteUser, updateUserStatus } = useAdmin() || {};
   const { plants = [], setPlants, departments = [], setDepartments } = useMasterData() || {};
   const { currentRole } = useRole() || {};
   const { addToast } = useApp() || { addToast: () => {} };
@@ -55,6 +55,7 @@ export function UsersPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addModalError, setAddModalError] = useState("");
   const [editModalError, setEditModalError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [showEditModalPassword, setShowEditModalPassword] = useState(false);
@@ -119,9 +120,13 @@ export function UsersPage() {
       .then((data) => {
         if (Array.isArray(data) && setUsers) {
           setUsers(data);
+          setLoadError("");
         }
       })
-      .catch((err) => console.warn("Live users fetch:", err.message));
+      .catch((err) => {
+        console.warn("Live users fetch:", err.message);
+        setLoadError("Live user data could not be loaded. Showing available directory data.");
+      });
 
     refreshDropdownMasters();
 
@@ -381,10 +386,11 @@ export function UsersPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              User Directory & Account Provisioning
+              User Management
             </h1>
             <Badge variant="cyan">{users.length} TOTAL USERS</Badge>
           </div>
+          <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Manage accounts, access assignments and user status from one directory.</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
@@ -393,6 +399,8 @@ export function UsersPage() {
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertCircle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Tickers */}
       <div
@@ -421,8 +429,8 @@ export function UsersPage() {
         />
         <StatCard
           title="Pending Invites"
-          value="0"
-          unit=""
+          value={invitations.filter((invite) => invite.status === "Pending" || invite.status === "Pending Invite").length}
+          unit="Awaiting action"
           icon={Clock}
           colorVariant="amber"
         />
@@ -506,7 +514,11 @@ export function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((u) => {
+              {loading ? (
+                <tr><td colSpan="6" style={{ padding: "28px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>Loading user directory...</td></tr>
+              ) : filteredUsers.length === 0 ? (
+                <tr><td colSpan="6" style={{ padding: "28px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>{searchQuery || roleFilter !== "ALL" ? "No users match the current filters." : "No users are available yet. Add a user to begin managing access."}</td></tr>
+              ) : filteredUsers.map((u) => {
                 const plantName = u.plant || plants.find((p) => p.id === u.plantId)?.name?.split(" - ")[0] || plants[0]?.name?.split(" - ")[0] || "—";
                 const displayRole = normalizeRoleDisplayName(u.roleCode, u.role);
                 return (

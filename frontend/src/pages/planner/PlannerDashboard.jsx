@@ -29,15 +29,26 @@ import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function PlannerDashboard() {
   const navigate = useNavigate();
-  const { addToast } = useApp();
+  const { addToast, selectedPlant } = useApp();
   const planningContext = usePlanning();
   const productionContext = useProduction();
   const masterDataContext = useMasterData();
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [apiData, setApiData] = useState(null);
+  const [loadError, setLoadError] = useState("");
 
   // Live Backend Data Fetching
   const fetchDashboardData = async () => {
@@ -46,9 +57,13 @@ export function PlannerDashboard() {
       const res = await planningService.getDashboardSummary();
       if (res && res.metrics) {
         setApiData(res);
+        setLoadError("");
+      } else {
+        setLoadError("The planning summary returned no live metrics. Showing available planning context.");
       }
     } catch (err) {
       console.warn("Backend planner dashboard summary fallback:", err);
+      setLoadError("Live planning data could not be loaded. Showing available planning context.");
     } finally {
       setLoading(false);
     }
@@ -119,13 +134,14 @@ export function PlannerDashboard() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0, paddingBottom: "40px" }}>
+    <div className="planner-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0, paddingBottom: "40px" }}>
       {/* Header and Horizon Toggle */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
-        <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Production Planning</div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2, margin: 0 }}>
-              Production Planning Dashboard
+            <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+              Planning Overview
             </h1>
             <span style={{
               fontSize: "11px",
@@ -140,6 +156,13 @@ export function PlannerDashboard() {
               MASTER SCHEDULE {activePublishedVer ? `${activePublishedVer} ACTIVE` : "DRAFT MODE"}
             </span>
           </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{publishedVersionLabel}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>Planning horizon: active schedule</span>
+          </div>
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
@@ -149,7 +172,7 @@ export function PlannerDashboard() {
             icon={RefreshCw} 
             onClick={() => {
               fetchDashboardData();
-              addToast("Planning Command Center refreshed from live backend API", "success");
+              addToast("Planning Overview refreshed from live backend API", "success");
             }} 
             loading={loading}
           >
@@ -158,7 +181,10 @@ export function PlannerDashboard() {
         </div>
       </div>
 
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
       {/* Primary KPI Grid (All Clickable) */}
+      <SectionHeading eyebrow="Decision view" title="Planning summary" description="Pending work, material readiness, schedule load and plan status." />
       <div
         className="kpi-grid-responsive grid-4"
         style={{
@@ -210,6 +236,22 @@ export function PlannerDashboard() {
         </div>
       </div>
 
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", width: "100%" }}>
+        <div onClick={() => navigate("/planner/production-orders")} style={{ cursor: "pointer" }}>
+          <StatCard title="Planned production orders" value={prodOrdersCount.toLocaleString()} unit="Orders" description="Current planning order volume" icon={Factory} colorVariant="cyan" />
+        </div>
+        <div onClick={() => navigate("/planner/aps/scheduler")} style={{ cursor: "pointer" }}>
+          <StatCard title="Scheduled orders" value={schedulesCount.toLocaleString()} unit="Schedules" description={activePublishedVer ? "Published schedule available" : "No published schedule"} icon={CalendarRange} colorVariant={activePublishedVer ? "emerald" : "amber"} />
+        </div>
+        <div onClick={() => navigate("/planner/material-reservation")} style={{ cursor: "pointer" }}>
+          <StatCard title="Material readiness" value={`${materialAllocationsCount - unreservedMaterialsCount}/${materialAllocationsCount}`} unit="Reserved" description={`${unreservedMaterialsCount} unreserved or partial`} icon={Boxes} colorVariant={unreservedMaterialsCount > 0 ? "amber" : "emerald"} />
+        </div>
+        <div onClick={() => navigate("/planner/aps/validation")} style={{ cursor: "pointer" }}>
+          <StatCard title="Plan status" value={validationStatus} unit={validationScore} description={`${conflictsCount} capacity conflicts`} icon={CheckCircle2} colorVariant={validationStatus === "VALIDATED" ? "emerald" : "amber"} />
+        </div>
+      </div>
+
+      <SectionHeading eyebrow="Demand and readiness" title="Planning workload" description="Orders, forecasts, shortages and capacity pressure." />
       {/* Secondary Quick-Access Planning Flow Status */}
       <div
         style={{
@@ -231,6 +273,7 @@ export function PlannerDashboard() {
         </div>
       </div>
 
+      <SectionHeading eyebrow="Pending planning tasks" title="Material availability and scheduling" description="Resolve shortages and capacity issues before publishing." />
       {/* Interactive Planning Exceptions & Alerts */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "16px" }}>
         {/* MRP Material Allocations Card */}
@@ -317,6 +360,7 @@ export function PlannerDashboard() {
         </Card>
       </div>
 
+      <SectionHeading eyebrow="Recent planning activities" title="Planning assistant" description="Review the latest planning recommendation before applying it." />
       {/* AI Planning Assistant Callout */}
       <Card style={{ 
         borderLeft: "5px solid #C89547", 

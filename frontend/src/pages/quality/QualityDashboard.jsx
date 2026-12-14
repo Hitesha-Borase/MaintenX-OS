@@ -18,9 +18,21 @@ import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import qualityService from "../../services/qualityService";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function QualityDashboard() {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
+  const { selectedPlant } = useApp();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
   const [pendingBatches, setPendingBatches] = useState([]);
   const [summary, setSummary] = useState({
@@ -42,9 +54,13 @@ export function QualityDashboard() {
       if (data && typeof data === "object") {
         setSummary(prev => ({ ...prev, ...data }));
         setLastUpdated(new Date());
+        setLoadError("");
+      } else {
+        setLoadError("Quality summary returned no live metrics. Showing available empty states.");
       }
     } catch (err) {
       console.warn("Quality dashboard fetch failed:", err.message);
+      setLoadError("Live quality data could not be loaded. Showing available empty states.");
     } finally {
       setLoading(false);
     }
@@ -77,13 +93,19 @@ export function QualityDashboard() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div className="quality-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Quality Assurance</div>
           <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-            Quality Dashboard
+            Quality Overview
           </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{lastUpdated ? `Inspection data refreshed ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Current inspection period"}</span>
+          </div>
         </div>
         <button
           onClick={() => { fetchSummary(); fetchPendingReleaseQueue(); }}
@@ -106,6 +128,9 @@ export function QualityDashboard() {
       </div>
 
       {/* KPI Stats — all live from DB */}
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertOctagon size={15} /><span>{loadError}</span></div>}
+
+      <SectionHeading eyebrow="Decision view" title="Quality summary" description="Focus first on checks, holds, blocked batches and open investigations." />
       <div className="kpi-grid-responsive grid-4">
         <div onClick={() => navigate("/quality/checks/product")} style={{ cursor: "pointer" }}>
           <StatCard
@@ -129,7 +154,7 @@ export function QualityDashboard() {
 
         <div onClick={() => navigate("/quality/events/deviations")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Open Issues (Deviations)"
+            title="Open non-conformances"
             value={summary.openDeviations}
             description={summary.openInvestigations > 0 ? `${summary.openInvestigations} active investigations` : "0 active investigations"}
             icon={SearchCode}
@@ -139,7 +164,7 @@ export function QualityDashboard() {
 
         <div onClick={() => navigate("/quality/release/queue")} style={{ cursor: "pointer" }}>
           <StatCard
-            title="Ready for Release"
+            title="Pending QA releases"
             value={summary.pendingReleases}
             description={summary.pendingReleases > 0 ? "Batches awaiting review" : "All batches reviewed"}
             icon={ShieldCheck}
@@ -148,6 +173,7 @@ export function QualityDashboard() {
         </div>
       </div>
 
+      <SectionHeading eyebrow="Pending inspections" title="Quality actions" description="Start checks, record CCP results, create holds or review releases." />
       {/* Quick Actions */}
       <div>
         <h2 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "16px" }}>
@@ -175,6 +201,7 @@ export function QualityDashboard() {
         </div>
       </div>
 
+      <SectionHeading eyebrow="Inspection results" title="Quality operations" description="Monitor readiness, CCP checks and release activity." />
       {/* Operational Modules */}
       <div className="grid-3">
         {/* Pre-Op & Sanitation Card */}

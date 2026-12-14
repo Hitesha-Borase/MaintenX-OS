@@ -1,9 +1,14 @@
 import { FastifyInstance } from "fastify";
 import { warehouseController } from "./warehouse.controller.js";
 import { authenticate } from "../../middleware/authenticate.js";
+import { authorizeRoles } from "../../middleware/authorize.js";
 
 export async function warehouseRoutes(fastify: FastifyInstance) {
   fastify.addHook("preHandler", authenticate);
+  fastify.addHook("preHandler", authorizeRoles([
+    "warehouse", "plant_manager", "supervisor", "line_lead", "operator", "planner",
+    "admin", "company_admin", "system_admin", "super_admin", "master_admin",
+  ]));
 
   fastify.get("/lots", { schema: { tags: ["Warehouse & WMS"], summary: "List Inventory Lots (Raw, Packaging, Finished Goods)" } }, warehouseController.getLots.bind(warehouseController));
   fastify.post("/lots", { schema: { tags: ["Warehouse & WMS"], summary: "Create / Receive New Lot" } }, warehouseController.createLot.bind(warehouseController));

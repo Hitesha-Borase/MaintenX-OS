@@ -171,8 +171,9 @@ export function PermissionsMatrixPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Granular Role & Permissions Matrix
+              Permissions Matrix
             </h1>
+            <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Select a role and review or update its existing module access without changing the permission model.</div>
           </div>
         </div>
 

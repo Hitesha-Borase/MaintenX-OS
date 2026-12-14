@@ -13,7 +13,8 @@ import {
   Clock,
   Calendar,
   Globe,
-  Hash
+  Hash,
+  AlertTriangle
 } from "lucide-react";
 import { Card } from "../../../components/common/Card";
 import { Badge } from "../../../components/common/Badge";
@@ -41,10 +42,13 @@ export function PlantsPage() {
   const [editingPlant, setEditingPlant] = useState(null);
   const [viewingPlant, setViewingPlant] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const plants = localPlants !== null ? localPlants : contextPlants;
 
   const fetchPlants = async () => {
+    setLoading(true);
     try {
       const res = await masterDataService.getPlants();
       const data = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
@@ -54,8 +58,12 @@ export function PlantsPage() {
           setContextPlants(data);
         }
       }
+      setLoadError("");
     } catch (err) {
       console.warn("Failed to fetch plants:", err.message);
+      setLoadError("Live plant data could not be loaded. Showing available plant records.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -206,18 +214,22 @@ export function PlantsPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Plants &amp; Facilities
+              Plant Management
             </h1>
-            <Badge variant="emerald">{plants.length} {plants.length === 1 ? "Active Plant" : "Active Plants"}</Badge>
+            <Badge variant="emerald">{plants.length} {plants.length === 1 ? "Plant" : "Plants"}</Badge>
           </div>
+          <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Manage facilities, operational status, production lines and plant capacity.</div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
             + Add Plant
           </Button>
         </div>
       </div>
+
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Tickers */}
       <div
@@ -287,7 +299,9 @@ export function PlantsPage() {
               </tr>
             </thead>
             <tbody>
-              {plants.length > 0 ? (
+              {loading ? (
+                <tr><td colSpan={7} style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", fontSize: "13px" }}>Loading plant records...</td></tr>
+              ) : plants.length > 0 ? (
                 plants.map((p) => {
                   const plantLines = lines.filter((l) => l.plantId === (p.id || p.plantId)).length;
                   return (

@@ -60,9 +60,11 @@ import {
   Banknote,
   Headset,
   Award,
-  BookOpen
+  BookOpen,
+  Globe,
+  Shuffle
 } from "lucide-react";
-import { useRole } from "../../context/RoleContext";
+import { getNavigationSection, NAVIGATION_SECTIONS, useRole } from "../../context/RoleContext";
 import { useApp } from "../../context/AppContext";
 import { useCMMS } from "../../context/CMMSContext";
 import { useExceptions } from "../../context/ExceptionContext";
@@ -125,7 +127,9 @@ const iconMap = {
   Banknote,
   Headset,
   Award,
-  BookOpen
+  BookOpen,
+  Globe,
+  Shuffle
 };
 
 export function getGroupOrItemModule(item) {
@@ -501,8 +505,8 @@ export function Sidebar() {
               maxHeight: "calc(100vh - 140px)"
             }}
           >
-            {/* 1. IF SYSTEM ADMINISTRATOR ROLE: STRICT 12 MENUS */}
-            {currentRole?.id === "admin" ? (
+            {/* Retain the legacy administrator markup as an unreachable fallback; the active admin UI uses NAVIGATION_CONFIG below. */}
+            {currentRole?.id === "admin_legacy" ? (
               <>
                 {/* 1. Dashboard */}
                 <NavLink to="/dashboard" end style={navItemStyle} title="Dashboard">
@@ -862,96 +866,106 @@ export function Sidebar() {
               </div>
             ) : (
               /* 2. OTHER ROLES: RENDER CONFIG DYNAMICALLY FILTERED BY SUBSCRIPTION PLAN */
-              (NAVIGATION_CONFIG[currentRole?.id] || [])
-                .filter((item) => {
-                  if (currentRole?.id === "master_admin") return true;
-                  const mod = getGroupOrItemModule(item);
-                  if (mod && typeof isModuleEnabled === "function" && isModuleEnabled(mod) === false) {
-                    return false;
-                  }
-                  return true;
-                })
-                .map((item, idx) => {
-                  if (item.group) {
-                    const visibleSubItems = item.items.filter((subItem) => {
-                      if (currentRole?.id === "master_admin") return true;
-                      const subMod = getGroupOrItemModule(subItem);
-                      if (subMod && typeof isModuleEnabled === "function" && isModuleEnabled(subMod) === false) {
-                        return false;
-                      }
-                      return true;
-                    });
+              NAVIGATION_SECTIONS.map((section) => {
+                const sectionItems = (NAVIGATION_CONFIG[currentRole?.id] || [])
+                  .filter((item) => getNavigationSection(item) === section)
+                  .filter((item) => {
+                    if (currentRole?.id === "master_admin") return true;
+                    const mod = getGroupOrItemModule(item);
+                    return !(mod && typeof isModuleEnabled === "function" && isModuleEnabled(mod) === false);
+                  });
 
-                    if (visibleSubItems.length === 0) return null;
+                if (sectionItems.length === 0) return null;
 
-                    const isGroupOpen = openGroups[item.group] ?? true;
-                    const groupPaths = visibleSubItems.map((i) => i.path);
-                    const active = isGroupActive(groupPaths);
+                const sectionPaths = sectionItems.flatMap((item) => item.items ? item.items.map((child) => child.path) : [item.path]);
+                const sectionActive = isGroupActive(sectionPaths);
 
-                    return (
-                      <div key={item.group || idx}>
-                        <div
-                          onClick={() => toggleGroup(item.group)}
-                          style={groupHeaderStyle(active)}
-                          title={item.group}
-                        >
-                          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                            <Layers size={18} color={active ? "#B27E33" : "var(--text-secondary)"} style={{ flexShrink: 0 }} />
-                            {!isCollapsed && <span>{item.group}</span>}
-                          </div>
-                          {!isCollapsed && (
-                            isGroupOpen ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
-                          )}
-                        </div>
-
-                        {!isCollapsed && isGroupOpen && (
-                          <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
-                            {visibleSubItems.map((subItem) => {
-                              const IconComp = iconMap[subItem.icon] || FileText;
-                              return (
-                                <NavLink
-                                  key={subItem.path}
-                                  to={subItem.path}
-                                  end
-                                  style={subNavItemStyle}
-                                >
-                                  {({ isActive }) => (
-                                    <>
-                                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                        <IconComp size={14} color={isActive ? "#1A0F02" : "currentColor"} />
-                                        <span>{subItem.label}</span>
-                                      </div>
-                                      {renderBadge(subItem.label)}
-                                    </>
-                                  )}
-                                </NavLink>
-                              );
-                            })}
-                          </div>
-                        )}
+                return (
+                  <div key={section} style={{ marginBottom: "8px" }}>
+                    {!isCollapsed && (
+                      <div
+                        style={{
+                          padding: "10px 12px 5px",
+                          color: sectionActive ? "#9A6A2A" : "var(--text-muted)",
+                          fontSize: "10px",
+                          fontWeight: 800,
+                          letterSpacing: "0.11em",
+                          textTransform: "uppercase"
+                        }}
+                      >
+                        {section}
                       </div>
-                    );
-                  }
+                    )}
+                    {sectionItems.map((item, idx) => {
+                      if (item.group) {
+                        const visibleSubItems = item.items.filter((subItem) => {
+                          if (currentRole?.id === "master_admin") return true;
+                          const subMod = getGroupOrItemModule(subItem);
+                          return !(subMod && typeof isModuleEnabled === "function" && isModuleEnabled(subMod) === false);
+                        });
 
-                  const IconComp = iconMap[item.icon] || LayoutDashboard;
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      end
-                      style={navItemStyle}
-                      title={item.label}
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <IconComp size={18} color={isActive ? "#1A0F02" : "currentColor"} style={{ flexShrink: 0 }} />
-                          {!isCollapsed && <span>{item.label}</span>}
-                          {!isCollapsed && renderBadge(item.label)}
-                        </>
-                      )}
-                    </NavLink>
-                  );
-                })
+                        if (visibleSubItems.length === 0) return null;
+
+                        const isGroupOpen = openGroups[item.group] ?? true;
+                        const groupPaths = visibleSubItems.map((i) => i.path);
+                        const active = isGroupActive(groupPaths);
+
+                        return (
+                          <div key={item.group || idx}>
+                            <div
+                              onClick={() => toggleGroup(item.group)}
+                              style={groupHeaderStyle(active)}
+                              title={item.group}
+                            >
+                              <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                                <Layers size={17} color={active ? "#B27E33" : "var(--text-secondary)"} style={{ flexShrink: 0 }} />
+                                {!isCollapsed && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{item.group}</span>}
+                              </div>
+                              {!isCollapsed && (
+                                isGroupOpen ? <ChevronDown size={14} color="var(--text-muted)" /> : <ChevronRight size={14} color="var(--text-muted)" />
+                              )}
+                            </div>
+
+                            {!isCollapsed && isGroupOpen && (
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px", marginTop: "2px" }}>
+                                {visibleSubItems.map((subItem) => {
+                                  const IconComp = iconMap[subItem.icon] || FileText;
+                                  return (
+                                    <NavLink key={subItem.path} to={subItem.path} end style={subNavItemStyle}>
+                                      {({ isActive }) => (
+                                        <>
+                                          <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                                            <IconComp size={14} color={isActive ? "#1A0F02" : "currentColor"} />
+                                            <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{subItem.label}</span>
+                                          </div>
+                                          {renderBadge(subItem.label)}
+                                        </>
+                                      )}
+                                    </NavLink>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      const IconComp = iconMap[item.icon] || LayoutDashboard;
+                      return (
+                        <NavLink key={item.path} to={item.path} end style={navItemStyle} title={item.label}>
+                          {({ isActive }) => (
+                            <>
+                              <IconComp size={18} color={isActive ? "#1A0F02" : "currentColor"} style={{ flexShrink: 0 }} />
+                              {!isCollapsed && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>}
+                              {!isCollapsed && renderBadge(item.label)}
+                            </>
+                          )}
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                );
+              })
             )}
           </nav>
         </div>

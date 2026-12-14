@@ -42,12 +42,22 @@ import { QuickCreateButton } from "../../components/common/QuickCreateButton";
 import { CANONICAL_ROLE_NAMES, normalizeRoleDisplayName, isAdminRole } from "../../utils/roleNormalizer";
 import { startQuickCreate, consumeQuickCreateResume } from "../../utils/quickCreateNav";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function AdminDashboard() {
-  const { users = [], roles = [], setRoles, items = [], dataHealthStats = {}, addUser } = useAdmin() || {};
+  const { users = [], roles = [], invitations = [], activityLogs = [], setRoles, items = [], dataHealthStats = {}, addUser } = useAdmin() || {};
   const { skus: masterSkus = [], plants = [], setPlants, departments = [], setDepartments } = useMasterData() || {};
   const displaySkus = masterSkus.length > 0 ? masterSkus : items;
-  const { currentRole, role: authRole } = (useRole ? useRole() : null) || {};
-  const { addToast } = (useApp ? useApp() : null) || { addToast: () => {} };
+  const { currentRole, role: authRole } = useRole() || {};
+  const { addToast } = useApp() || { addToast: () => {} };
   const navigate = useNavigate();
   const location = useLocation();
   const canManageAdminResources = isAdminRole(currentRole || authRole);
@@ -71,6 +81,7 @@ export function AdminDashboard() {
   ]);
   const [currentAvgLatency, setCurrentAvgLatency] = useState(22);
   const [showModalPassword, setShowModalPassword] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const availableRoles = React.useMemo(() => {
     return (roles || [])
@@ -93,13 +104,19 @@ export function AdminDashboard() {
   // Fetch Live Metrics & Organization Data on Mount + resume Quick-Create state if returning
   React.useEffect(() => {
     let isMounted = true;
+    setLoading(true);
     adminService.getDashboard().then((res) => {
       if (isMounted && res) {
         setLiveMetrics(res.metrics);
         if (res.latencyTrend) setLatencyData(res.latencyTrend);
         if (res.dbLatencyMs) setCurrentAvgLatency(res.dbLatencyMs);
       }
-    }).catch((err) => console.warn("Live metrics fetch error:", err));
+    }).catch((err) => {
+      console.warn("Live metrics fetch error:", err);
+      if (isMounted) setLoadError("Live administration metrics could not be loaded. Showing available local data.");
+    }).finally(() => {
+      if (isMounted) setLoading(false);
+    });
 
     Promise.allSettled([
       masterDataService.getPlants(),
@@ -139,6 +156,12 @@ export function AdminDashboard() {
     }
     return () => { isMounted = false; };
   }, []);
+
+  const pendingApprovals = invitations.filter((invite) => invite.status === "Pending" || invite.status === "Pending Invite").length;
+  const activeRolesCount = liveMetrics?.rolesCount != null ? liveMetrics.rolesCount : availableRoles.length;
+  const activeUsersCount = liveMetrics?.activeUsers != null
+    ? liveMetrics.activeUsers
+    : users.filter((user) => user.status === "Active").length;
 
   const handleRunAudit = async () => {
     setIsAuditing(true);
@@ -210,18 +233,27 @@ export function AdminDashboard() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1200px", margin: "0 auto", minWidth: 0 }}>
+    <div className="admin-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1400px", margin: "0 auto", minWidth: 0 }}>
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              {companyName ? `${companyName} — Admin Dashboard` : "System Administrator Dashboard"}
+            <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>System administration</div>
+            <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+              Administration Overview
             </h1>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+              <span>{companyName || "MaintenX OS organization"}</span>
+              <span style={{ color: "var(--text-muted)" }}>•</span>
+              <span>{plants.length} configured plants</span>
+              <span style={{ color: "var(--text-muted)" }}>•</span>
+              <span>System context</span>
+            </div>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button
             variant="primary"
             icon={Plus}
@@ -233,7 +265,10 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      {/* 4 STREAMLINED CORE GOVERNANCE KPI CARDS - 2x2 on mobile, 4 on desktop */}
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
+      <SectionHeading eyebrow="Decision view" title="Administration summary" description="Users, access, organization coverage and system readiness." />
+      {/* Core administration KPI cards */}
       <div
         className="kpi-grid-responsive grid-4"
         style={{
@@ -244,14 +279,32 @@ export function AdminDashboard() {
           minWidth: 0
         }}
       >
-        {/* 1. Active Users */}
+        {/* 1. Total Users */}
         <StatCard
-          title="Active Users"
+          title="Total users"
           value={liveMetrics?.totalUsers != null ? liveMetrics.totalUsers.toString() : users.length.toString()}
           unit="Accounts"
           icon={Users}
           colorVariant="cyan"
           onClick={() => navigate("/users")}
+        />
+
+        <StatCard
+          title="Active users"
+          value={activeUsersCount}
+          unit="Enabled accounts"
+          icon={CheckCircle2}
+          colorVariant="emerald"
+          onClick={() => navigate("/users")}
+        />
+
+        <StatCard
+          title="Roles & access"
+          value={activeRolesCount}
+          unit="Configured roles"
+          icon={ShieldCheck}
+          colorVariant="cyan"
+          onClick={() => navigate("/roles/permissions")}
         />
 
         {/* 2. Master Data */}
@@ -273,15 +326,34 @@ export function AdminDashboard() {
           colorVariant="emerald"
           onClick={() => navigate("/organization/plants")}
         />
+
+        <StatCard
+          title="Pending approvals"
+          value={pendingApprovals}
+          unit="User invitations"
+          icon={Clock}
+          colorVariant={pendingApprovals > 0 ? "amber" : "emerald"}
+          onClick={() => navigate("/users/invitations")}
+        />
+
+        <StatCard
+          title="System activity"
+          value={activityLogs.length}
+          unit="Recent log entries"
+          icon={Activity}
+          colorVariant="amber"
+          onClick={() => navigate("/audit-logs")}
+        />
       </div>
 
+      <SectionHeading eyebrow="Administration workspace" title="Management areas" description="Frequently used administration actions grouped by responsibility." />
       {/* Main Grid: System Latency & Governance Direct Actions */}
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>
         {/* Master SKUs List */}
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Master SKUs ({displaySkus.length})
+              Master data catalog ({displaySkus.length})
             </h3>
             <button
               onClick={() => navigate("/master-data/items")}
@@ -329,7 +401,7 @@ export function AdminDashboard() {
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
             <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Quick Actions
+              Quick administration actions
             </h3>
           </div>
 
@@ -492,6 +564,37 @@ export function AdminDashboard() {
               </div>
             </button>
           </div>
+        </Card>
+      </div>
+
+      <SectionHeading eyebrow="System activity" title="System health and recent changes" description="Monitor the existing latency trend and data-health indicators." />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px", width: "100%" }}>
+        <Card style={{ padding: "18px", minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "8px" }}>
+            <div>
+              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Database latency trend</h3>
+              <span style={{ color: "var(--text-muted)", fontSize: "11px" }}>Existing administration dashboard telemetry</span>
+            </div>
+            <Badge variant="cyan">{currentAvgLatency} ms average</Badge>
+          </div>
+          <AreaChart data={latencyData} height={170} color="#0284C7" gradientId="adminLatencyGradient" unit="ms" />
+        </Card>
+
+        <Card style={{ padding: "18px", minWidth: 0 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "14px" }}>
+            <div>
+              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Configuration readiness</h3>
+              <span style={{ color: "var(--text-muted)", fontSize: "11px" }}>Current data-health summary</span>
+            </div>
+            <Badge variant={dataHealthStats.healthScore >= 95 ? "emerald" : "warning"}>{dataHealthStats.healthScore ?? "—"}% health</Badge>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "14px" }}>
+            <div style={{ padding: "10px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)" }}><span style={{ display: "block", fontSize: "11px", color: "var(--text-muted)" }}>Missing data</span><strong>{dataHealthStats.missingDataCount ?? 0}</strong></div>
+            <div style={{ padding: "10px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)" }}><span style={{ display: "block", fontSize: "11px", color: "var(--text-muted)" }}>Invalid references</span><strong>{dataHealthStats.invalidRefsCount ?? 0}</strong></div>
+          </div>
+          <Button variant="secondary" icon={RefreshCw} onClick={handleRunAudit} disabled={isAuditing} style={{ width: "100%" }}>
+            {isAuditing ? "Running audit..." : "Run system health audit"}
+          </Button>
         </Card>
       </div>
 

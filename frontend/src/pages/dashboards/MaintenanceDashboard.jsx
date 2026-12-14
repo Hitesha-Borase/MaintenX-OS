@@ -38,13 +38,31 @@ import { useCMMS } from "../../context/CMMSContext";
 import { useApp } from "../../context/AppContext";
 import { useNavigate } from "react-router-dom";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function MaintenanceDashboard() {
-  const { addToast, setIsQuickActionOpen } = useApp();
+  const { addToast, setIsQuickActionOpen, selectedPlant } = useApp();
   const navigate = useNavigate();
+  const [loadError, setLoadError] = React.useState("");
+  const [loading, setLoading] = React.useState(true);
 
   useEffect(() => {
-    maintenanceService.getWorkOrders().catch((err) => console.warn("Work orders load:", err.message));
-    maintenanceService.getPMSchedules().catch((err) => console.warn("PM schedules load:", err.message));
+    Promise.allSettled([
+      maintenanceService.getWorkOrders(),
+      maintenanceService.getPMSchedules()
+    ]).then((results) => {
+      if (results.some((result) => result.status === "rejected")) {
+        setLoadError("Some maintenance data could not be loaded. Showing available CMMS data.");
+      }
+    }).finally(() => setLoading(false));
   }, []);
   const {
     assets = [],
@@ -63,7 +81,10 @@ export function MaintenanceDashboard() {
   // Fetch CMMS Dashboard Telemetry & Reliability on mount
   useEffect(() => {
     dashboardService.getCommandCenterOverview()
-      .catch(err => console.warn("[MaintenanceDashboard] Telemetry fetch warning:", err.message));
+      .catch(err => {
+        console.warn("[MaintenanceDashboard] Telemetry fetch warning:", err.message);
+        setLoadError("Live maintenance telemetry could not be loaded. Showing available CMMS data.");
+      });
     if (refreshReliability) {
       refreshReliability().catch(() => {});
     }
@@ -108,18 +129,25 @@ export function MaintenanceDashboard() {
   const dynamicPmCompliance = totalPms > 0 ? ((compliantPms / totalPms) * 100).toFixed(1) : "100.0";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
+    <div className="maintenance-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Page Title & Quick Actions */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", width: "100%" }}>
         <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Maintenance Operations</div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              Maintenance Dashboard
+            <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+              Maintenance Overview
             </h1>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{iotTelemetry?.lastUpdated ? `Machine data updated ${iotTelemetry.lastUpdated}` : "Current maintenance period"}</span>
           </div>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button
             variant="primary"
             icon={Plus}
@@ -131,7 +159,10 @@ export function MaintenanceDashboard() {
         </div>
       </div>
 
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
       {/* STREAMLINED ESSENTIAL KPI GRID - 2 on mobile, 4 on desktop */}
+      <SectionHeading eyebrow="Decision view" title="Maintenance summary" description="Prioritize breakdowns, open work, preventive maintenance and machine availability." />
       <div
         className="kpi-grid-responsive grid-4"
         style={{
@@ -162,11 +193,41 @@ export function MaintenanceDashboard() {
           onClick={() => navigate("/maintenance/work-orders")}
         />
 
-        {/* Scheduled Service */}
+        {/* Active Breakdowns */}
         <StatCard
-          title="Scheduled Service"
+          title="Active Breakdowns"
+          value={activeBDs.length.toString()}
+          unit="Open"
+          icon={AlertOctagon}
+          colorVariant={activeBDs.length > 0 ? "rose" : "emerald"}
+          onClick={() => navigate("/maintenance/breakdowns")}
+        />
+
+        {/* Preventive Maintenance Due */}
+        <StatCard
+          title="Preventive maintenance due"
+          value={pmDueCount.toString()}
+          unit="Due / upcoming"
+          icon={CalendarCheck}
+          colorVariant={pmDueCount > 0 ? "amber" : "emerald"}
+          onClick={() => navigate("/maintenance/pm-schedules")}
+        />
+
+        {/* Overdue Maintenance */}
+        <StatCard
+          title="Overdue maintenance"
+          value={pmOverdueCount.toString()}
+          unit="Schedules"
+          icon={Clock}
+          colorVariant={pmOverdueCount > 0 ? "rose" : "emerald"}
+          onClick={() => navigate("/maintenance/pm-schedules")}
+        />
+
+        {/* Preventive Maintenance Compliance */}
+        <StatCard
+          title="PM compliance"
           value={`${reliabilityMetrics?.plantOverall?.pmComplianceRate ?? 0}%`}
-          unit=""
+          unit="Completion rate"
           icon={CheckCircle2}
           colorVariant={pmOverdueCount > 0 ? "amber" : "emerald"}
           onClick={() => navigate("/maintenance/pm-schedules")}
@@ -182,6 +243,27 @@ export function MaintenanceDashboard() {
           onClick={() => navigate("/maintenance/breakdowns")}
         />
       </div>
+
+      <SectionHeading eyebrow="Critical breakdowns" title="Immediate attention" description="Open failures and high-priority work requiring maintenance response." />
+      {activeBDs.length > 0 && (
+        <Card style={{ padding: "14px 16px", borderLeft: "4px solid #DC2626", backgroundColor: "rgba(220, 38, 38, 0.035)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <AlertOctagon size={17} color="#DC2626" />
+              <strong style={{ color: "var(--text-primary)", fontSize: "13px" }}>{activeBDs.length} active breakdown{activeBDs.length === 1 ? "" : "s"}</strong>
+            </div>
+            <Button variant="outline" size="sm" icon={ExternalLink} onClick={() => navigate("/maintenance/breakdowns")}>Review Breakdowns</Button>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "10px" }}>
+            {activeBDs.slice(0, 3).map((breakdown) => (
+              <div key={breakdown.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", padding: "7px 9px", borderRadius: "7px", backgroundColor: "#FFFFFF" }}>
+                <span style={{ fontSize: "12px", color: "var(--text-primary)", fontWeight: 700 }}>{breakdown.title || breakdown.assetName || breakdown.assetId || "Active machine breakdown"}</span>
+                <Badge variant={breakdown.priority?.includes("P1") ? "rose" : "amber"}>{breakdown.priority || breakdown.status || "Open"}</Badge>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* IoT LIVE TELEMETRY TICKER BAR */}
       {assets.length > 0 && (
@@ -240,6 +322,7 @@ export function MaintenanceDashboard() {
       </Card>
       )}
 
+      <SectionHeading eyebrow="Machine maintenance status" title="Reliability and breakdown patterns" description="Use existing telemetry and reliability data to prioritize work." />
       {/* MAIN CHARTS: MTBF TREND & BREAKDOWN PARETO - Full 1 Column on Mobile, 2 on Desktop */}
       <div className="grid-2" style={{ width: "100%", minWidth: 0 }}>
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
@@ -277,6 +360,7 @@ export function MaintenanceDashboard() {
         </Card>
       </div>
 
+      <SectionHeading eyebrow="Work order queue" title="Equipment and maintenance work" description="Review machine health and active work orders." />
       {/* DETAILED TABLES: ASSETS REGISTRY & OPEN WORK ORDERS */}
       <div className="grid-2" style={{ width: "100%", minWidth: 0 }}>
         {/* Assets Fleet Status */}

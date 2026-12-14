@@ -18,7 +18,8 @@ import {
   Droplet,
   Search,
   FileText,
-  Check
+  Check,
+  RefreshCw
 } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { StatCard } from "../../components/common/StatCard";
@@ -29,11 +30,22 @@ import { useApp } from "../../context/AppContext";
 import warehouseService from "../../services/warehouseService";
 import productionService from "../../services/productionService";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function WarehouseDashboard() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { addToast } = useApp();
-  const [loading, setLoading] = useState(false);
+  const { addToast, selectedPlant } = useApp();
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
   // Original Approved KPIs & Stats
@@ -150,6 +162,9 @@ export function WarehouseDashboard() {
           shipmentOrdersCount: data.shipmentOrdersCount ?? "0 Orders",
           freightStatus: data.freightStatus || "No Active Shipments",
         }));
+        setLoadError("");
+      } else {
+        setLoadError("Warehouse summary returned no live metrics. Showing available empty states.");
       }
 
       // Fetch live production work orders from Planner
@@ -225,6 +240,7 @@ export function WarehouseDashboard() {
       }
     } catch (err) {
       console.warn("Warehouse dashboard fetch fallback:", err.message);
+      setLoadError("Live warehouse data could not be loaded. Showing available empty states.");
     } finally {
       setLoading(false);
     }
@@ -409,17 +425,34 @@ export function WarehouseDashboard() {
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div className="warehouse-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* 1. Header (PRESERVED) */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div>
-          <h1 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-            Warehouse Operations Hub
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Warehouse Operations</div>
+          <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", margin: 0, letterSpacing: "-0.5px" }}>
+            Warehouse Overview
           </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlant?.name || "Selected plant"}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>Active stage: {stats.activeStage}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>{stats.freightStatus}</span>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
+          <Button variant="secondary" icon={RefreshCw} onClick={() => loadStats(true)} disabled={loading} style={{ fontSize: "12px", padding: "7px 12px" }}>
+            {loading ? "Refreshing..." : "Refresh Data"}
+          </Button>
         </div>
       </div>
 
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
       {/* 2. KPI Stats (PRESERVED) */}
+      <SectionHeading eyebrow="Decision view" title="Warehouse summary" description="Prioritize incoming work, material readiness and outbound activity." />
       <div
         style={{
           display: "grid",
@@ -450,8 +483,30 @@ export function WarehouseDashboard() {
           icon={Boxes}
           color="#10B981"
         />
+        <StatCard
+          title="Material for production"
+          value={`${activeProductionOrders.length} Orders`}
+          description="Active planner work orders"
+          icon={Package}
+          color="#8B5CF6"
+        />
+        <StatCard
+          title="Quality holds / shortages"
+          value={stats.activeLotHolds}
+          description="Lots requiring attention"
+          icon={AlertTriangle}
+          color="#F59E0B"
+        />
+        <StatCard
+          title="Pending dispatches"
+          value={stats.shipmentOrdersCount}
+          description={stats.freightStatus}
+          icon={Send}
+          color="#0EA5E9"
+        />
       </div>
 
+      <SectionHeading eyebrow="Production requirements" title="Material required for production" description="Active planner work orders linked to warehouse execution." />
       {/* Active Production Orders from Plant Planner Highlight Banner */}
       {activeProductionOrders.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -555,6 +610,7 @@ export function WarehouseDashboard() {
         </div>
       )}
 
+      <SectionHeading eyebrow="Warehouse activity" title="Inbound, inventory and dispatch" description="Open the primary operational actions from one place." />
       {/* 3. Operational Sections (PRESERVED) */}
       <div className="grid-3">
         {/* Receiving Card */}
@@ -605,6 +661,7 @@ export function WarehouseDashboard() {
         </Card>
       </div>
 
+      <SectionHeading eyebrow="Material availability" title="Production material flow" description="Track raw materials through WIP, packaging and finished goods." />
       {/* ========================================================================= */}
       {/* 4. END-TO-END MATERIAL PROCESSING & PACKAGING EXECUTION HUB               */}
       {/* Flow: Raw Material → Processing Batch → WIP Lot → Packaging Run → FG Pallet */}

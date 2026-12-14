@@ -201,7 +201,7 @@ export const NAVIGATION_CONFIG = {
     { label: "Profile", path: "/operator/profile", icon: "User" }
   ],
   line_lead: [
-    { label: "Line Lead Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
+    { label: "Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
     { label: "Hourly Output", path: "/linelead/hb-management", icon: "Clock" },
     { label: "Downtime & Stops", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
     { label: "Setup & Cleaning", path: "/linelead/changeover", icon: "Layers" },
@@ -220,7 +220,7 @@ export const NAVIGATION_CONFIG = {
       items: [
         { label: "Employee / Operator List", path: "/supervisor/labour/workforce", icon: "Users" },
         { label: "Labour", path: "/supervisor/labour/time", icon: "Clock" },
-        { label: "Live H/B", path: "/supervisor/hb-management", icon: "Activity" },
+        { label: "Hourly Production", path: "/supervisor/hb-management", icon: "Activity" },
         { label: "Skills", path: "/supervisor/labour/skills", icon: "Award" },
         { label: "Training", path: "/supervisor/labour/training", icon: "BookOpen" },
         { label: "Productivity", path: "/supervisor/labour/performance", icon: "LineChart" },
@@ -289,7 +289,7 @@ export const NAVIGATION_CONFIG = {
     { label: "Production Orders", path: "/planner/production-orders", icon: "Factory" },
     { label: "Material Reservation", path: "/planner/material-reservation", icon: "Package" },
     { label: "Planning Reports", path: "/planner/planning-reports", icon: "FileSpreadsheet" },
-    { label: "AI Planning Assistant", path: "/planner/ai-assistant", icon: "BrainCircuit" },
+    { label: "Planning Assistant", path: "/planner/ai-assistant", icon: "BrainCircuit" },
     { label: "Notifications", path: "/planner/notifications", icon: "Bell" },
     { label: "Profile", path: "/planner/profile", icon: "User" }
   ],
@@ -317,7 +317,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Raw Materials", path: "/warehouse/inventory/raw", icon: "Package" },
         { label: "Packaging Materials", path: "/warehouse/inventory/packaging", icon: "Layers" },
         { label: "Finished Goods", path: "/warehouse/inventory/finished-goods", icon: "ShoppingBag" },
-        { label: "Lots", path: "/warehouse/inventory/lots", icon: "Layers" }
+        { label: "Inventory Lots", path: "/warehouse/inventory/lots", icon: "Layers" }
       ]
     },
     {
@@ -403,7 +403,7 @@ export const NAVIGATION_CONFIG = {
         { label: "Release Queue", path: "/quality/release/queue", icon: "Clock" },
         { label: "Release Review", path: "/quality/release/review", icon: "FileCheck" },
         { label: "Approved Releases", path: "/quality/release/approved", icon: "ShieldCheck" },
-        { label: "Blocked / HOLD Batches", path: "/quality/release/blocked", icon: "ShieldAlert" }
+        { label: "Blocked Batches", path: "/quality/release/blocked", icon: "ShieldAlert" }
       ]
     },
     {
@@ -466,7 +466,9 @@ export const NAVIGATION_CONFIG = {
       items: [
         { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" }
       ]
-    }
+    },
+    { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
+    { label: "Profile", path: "/ci/profile", icon: "User" }
   ],
   plant_manager: [
     {
@@ -564,18 +566,90 @@ export const NAVIGATION_CONFIG = {
     { label: "Platform Settings", path: "/master/settings", icon: "Settings" }
   ],
   admin: [
+    { label: "Dashboard", path: "/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Settings",
+      group: "Administration",
       items: [
-        { label: "Admin Console", path: "/admin/console", icon: "Cpu", isPlaceholder: true },
-        { label: "Users", path: "/admin/users", icon: "Users", isPlaceholder: true },
-        { label: "Roles & Permissions", path: "/admin/roles", icon: "ShieldCheck", isPlaceholder: true },
-        { label: "System Configuration", path: "/admin/config", icon: "Cpu", isPlaceholder: true },
-        { label: "Devices / Integrations", path: "/admin/devices", icon: "Cpu", isPlaceholder: true }
+        { label: "User Management", path: "/users", icon: "Users" },
+        { label: "User Invitations", path: "/users/invitations", icon: "Users" },
+        { label: "User Status", path: "/users/status", icon: "Activity" },
+        { label: "User Activity", path: "/users/activity", icon: "Clock" },
+        { label: "Roles & Permissions", path: "/roles", icon: "ShieldCheck" },
+        { label: "Permission Matrix", path: "/roles/permissions", icon: "KeyRound" },
+        { label: "Role Mapping", path: "/roles/mapping", icon: "Users" },
+        { label: "Approval Permissions", path: "/roles/approval-permissions", icon: "FileCheck" },
+        { label: "Security", path: "/security", icon: "Lock" },
+        { label: "System Configuration", path: "/configuration", icon: "Sliders" },
+        { label: "Activity History", path: "/audit-logs", icon: "FileText" },
+        { label: "Reports", path: "/system-reports", icon: "FileSpreadsheet" },
+        { label: "Support & Helpdesk", path: "/support", icon: "Headset" }
+      ]
+    },
+    {
+      group: "Organization",
+      items: [
+        { label: "Companies", path: "/organization/companies", icon: "Building2" },
+        { label: "Plants", path: "/organization/plants", icon: "Factory" },
+        { label: "Departments", path: "/organization/departments", icon: "Users" },
+        { label: "Production Lines", path: "/organization/lines", icon: "Layers" },
+        { label: "Work Centers", path: "/organization/work-centers", icon: "Factory" }
+      ]
+    },
+    {
+      group: "Master Data",
+      items: [
+        { label: "Products & Materials", path: "/master-data/items", icon: "Package" },
+        { label: "Product Families", path: "/master-data/product-families", icon: "Boxes" },
+        { label: "Units of Measure", path: "/master-data/uom", icon: "Sliders" },
+        { label: "Packaging", path: "/master-data/packaging", icon: "Package" },
+        { label: "BOMs & Routings", path: "/master-data/bom", icon: "FileText" },
+        { label: "Routings", path: "/master-data/routings", icon: "Layers" },
+        { label: "Operations", path: "/master-data/operations", icon: "Settings" },
+        { label: "Line Targets", path: "/master-data/line-targets", icon: "Gauge" },
+        { label: "Changeover Matrix", path: "/master-data/changeover-matrix", icon: "Shuffle" },
+        { label: "Sanitation & Allergens", path: "/master-data/sanitation-allergens", icon: "ShieldCheck" },
+        { label: "Skills", path: "/master-data/skills", icon: "Award" },
+        { label: "Quality Specifications", path: "/master-data/quality-specs", icon: "ShieldCheck" },
+        { label: "CCP Limits", path: "/master-data/ccp-limits", icon: "AlertTriangle" },
+        { label: "Machine Capability", path: "/master-data/machine-capability", icon: "Wrench" }
+      ]
+    },
+    {
+      group: "Integrations & Data Health",
+      items: [
+        { label: "ERP Integration", path: "/integrations/erp", icon: "Server" },
+        { label: "Barcode Integration", path: "/integrations/barcode", icon: "Smartphone" },
+        { label: "Missing Data", path: "/data-health/missing-data", icon: "AlertTriangle" },
+        { label: "Duplicate Data", path: "/data-health/duplicates", icon: "FileText" }
       ]
     }
   ]
 };
+
+export const NAVIGATION_SECTIONS = [
+  "Dashboard",
+  "Planning",
+  "Production",
+  "Warehouse",
+  "Quality",
+  "Maintenance",
+  "CI & Improvement",
+  "Reports & Administration"
+];
+
+export function getNavigationSection(item) {
+  if (!item) return "Reports & Administration";
+  const target = `${item.group || ""} ${item.label || ""} ${item.path || ""}`.toLowerCase();
+
+  if (target.includes("dashboard") || target.includes("command-center") || target.includes("/dashboard")) return "Dashboard";
+  if (target.includes("planner") || target.includes("demand") || target.includes("forecast") || target.includes("mrp") || target.includes("aps") || target.includes("schedule") || target.includes("reservation")) return "Planning";
+  if (target.includes("production") || target.includes("operator") || target.includes("linelead") || target.includes("shift") || target.includes("recovery") || target.includes("my-jobs") || target.includes("work-instructions") || target.includes("downtime") || target.includes("line output") || target.includes("hourly output") || target.includes("setup") || target.includes("operators") || target.includes("alerts & help")) return "Production";
+  if (target.includes("warehouse") || target.includes("inventory") || target.includes("receiving") || target.includes("picking") || target.includes("shipping") || target.includes("supplier") || target.includes("purchas") || target.includes("stock") || target.includes("traceability")) return "Warehouse";
+  if (target.includes("quality") || target.includes("sanitation") || target.includes("pre-op") || target.includes("ccp") || target.includes("qa") || target.includes("hold") || target.includes("disposition") || target.includes("allergen")) return "Quality";
+  if (target.includes("maintain") || target.includes("cmms") || target.includes("work order") || target.includes("breakdown") || target.includes("asset") || target.includes("calibration") || target.includes("troubleshoot")) return "Maintenance";
+  if (target.includes("ci") || target.includes("improve") || target.includes("kaizen") || target.includes("rca") || target.includes("capa") || target.includes("loss") || target.includes("reliability")) return "CI & Improvement";
+  return "Reports & Administration";
+}
 
 const RoleContext = createContext();
 
@@ -600,9 +674,9 @@ export function RoleProvider({ children }) {
     return ROLES.find((r) => r.id === "admin") || ROLES[1]; // Default: admin
   });
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem("flowstate_auth") === "true" || localStorage.getItem("flowstate_auth") === "true";
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [authenticatedRoleId, setAuthenticatedRoleId] = useState(null);
 
   useEffect(() => {
     if (currentRole) {
@@ -613,17 +687,57 @@ export function RoleProvider({ children }) {
     }
   }, [currentRole]);
 
-  // Background synchronization on mount to fetch live tenant & subscription status from PostgreSQL
+  // Treat persisted UI flags as hints only. A protected route is available only
+  // after the server confirms the bearer token and returns its current identity.
   useEffect(() => {
     let isMounted = true;
     const syncSession = async () => {
-      const token = localStorage.getItem("maintenx_auth_token") || localStorage.getItem("flowstate_token");
-      if (!token) return;
+      const token = apiClient.getToken();
+      if (!token) {
+        sessionStorage.removeItem("flowstate_auth");
+        localStorage.removeItem("flowstate_auth");
+        if (isMounted) {
+          setIsAuthenticated(false);
+          setAuthenticatedRoleId(null);
+          setAuthReady(true);
+        }
+        return;
+      }
       try {
         const res = await apiClient.get("/auth/me");
         const data = res?.data || res;
-        if (isMounted && data?.tenant) {
+        if (!data?.user?.id || !data?.user?.role) throw new Error("The server returned no authenticated identity");
+        if (isMounted) {
           const t = data.tenant;
+          const roleCode = String(data.user.role).toLowerCase();
+          const roleId = roleCode === "master_admin" ? "master_admin" :
+            ["admin", "company_admin", "system_admin", "super_admin"].includes(roleCode) ? "admin" : roleCode;
+          const baseRole = ROLES.find((r) => r.id === roleId);
+          const role = baseRole || {
+            id: roleId,
+            label: data.user.roleName || roleCode,
+            defaultRoute: "/dashboard",
+            module: "",
+            user: {},
+          };
+          setCurrentRole({
+            ...role,
+            user: {
+              ...role.user,
+              id: data.user.id,
+              email: data.user.email,
+              name: data.user.name || `${data.user.firstName || ""} ${data.user.lastName || ""}`.trim(),
+              role: data.user.roleName || role.label,
+              tenant: t || null,
+              company: t?.name || "",
+              companyName: t?.name || "",
+            },
+          });
+          setAuthenticatedRoleId(roleId);
+          setIsAuthenticated(true);
+          sessionStorage.setItem("flowstate_auth", "true");
+          localStorage.setItem("flowstate_auth", "true");
+          if (t) {
           if (t.name) localStorage.setItem("maintenx_tenant_name", t.name);
           if (t.id) localStorage.setItem("maintenx_tenant_id", t.id);
           if (t.createdAt) localStorage.setItem("maintenx_tenant_created", t.createdAt);
@@ -632,24 +746,18 @@ export function RoleProvider({ children }) {
           if (t.subscriptionExpiryDate) localStorage.setItem("maintenx_trial_end", t.subscriptionExpiryDate);
           if (t.subscriptionStatus) localStorage.setItem("maintenx_subscription_status", t.subscriptionStatus);
 
-          setCurrentRole(prev => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              user: {
-                ...prev.user,
-                tenant: {
-                  ...prev.user?.tenant,
-                  ...t,
-                },
-                company: t.name || prev.user?.company,
-                companyName: t.name || prev.user?.companyName,
-              }
-            };
-          });
+          }
         }
-      } catch (err) {
-        // ignore
+      } catch {
+        apiClient.setToken(null);
+        sessionStorage.removeItem("flowstate_auth");
+        localStorage.removeItem("flowstate_auth");
+        localStorage.removeItem("flowstate_current_role");
+        localStorage.removeItem("flowstate_user_profile");
+        if (isMounted) setIsAuthenticated(false);
+        if (isMounted) setAuthenticatedRoleId(null);
+      } finally {
+        if (isMounted) setAuthReady(true);
       }
     };
     syncSession();
@@ -692,33 +800,20 @@ export function RoleProvider({ children }) {
   const login = (roleId) => {
     const found = ROLES.find((r) => r.id === roleId) || ROLES.find((r) => r.id === "admin") || ROLES[1];
     setCurrentRole(found);
-    setIsAuthenticated(true);
-    sessionStorage.setItem("flowstate_auth", "true");
-    localStorage.setItem("flowstate_auth", "true");
-    localStorage.setItem("flowstate_current_role", JSON.stringify(found));
-    if (found.user) {
-      localStorage.setItem("flowstate_user_profile", JSON.stringify(found.user));
-    }
     return found;
   };
 
-  const loginWithCredentials = async (email, password, requestedRoleId) => {
+  const loginWithCredentials = async (email, password, _requestedRoleId) => {
     try {
       const response = await authService.login(email, password);
-      setIsAuthenticated(true);
-      sessionStorage.setItem("flowstate_auth", "true");
-      localStorage.setItem("flowstate_auth", "true");
 
       const authData = (response?.data && response?.data?.user) ? response.data : response;
       const userObj = authData?.user;
       const tenantObj = authData?.tenant;
       const tokenVal = authData?.token || response?.token;
 
-      if (tokenVal) {
-        apiClient.setToken(tokenVal);
-        localStorage.setItem("maintenx_auth_token", tokenVal);
-        localStorage.setItem("flowstate_token", tokenVal);
-      }
+      if (!tokenVal || !userObj?.id || !userObj?.role) throw new Error("Login did not return a valid authenticated session");
+      apiClient.setToken(tokenVal);
 
       // Wipe stale demo/tenant cache keys from localStorage
       const staleKeys = [
@@ -782,9 +877,16 @@ export function RoleProvider({ children }) {
       window.dispatchEvent(new CustomEvent("maintenx:tenant_changed", { detail: tenantObj }));
 
       // Prioritize the role assigned in PostgreSQL
-      const backendRoleCode = userObj?.role;
-      const targetRoleId = backendRoleCode || (requestedRoleId !== "plant_manager" ? requestedRoleId : null) || "admin";
-      const found = ROLES.find((r) => r.id === targetRoleId) || ROLES.find((r) => r.id === backendRoleCode) || ROLES.find((r) => r.id === "admin") || ROLES[1];
+      const backendRoleCode = String(userObj.role).toLowerCase();
+      const targetRoleId = backendRoleCode === "master_admin" ? "master_admin" :
+        ["admin", "company_admin", "system_admin", "super_admin"].includes(backendRoleCode) ? "admin" : backendRoleCode;
+      const found = ROLES.find((r) => r.id === targetRoleId) || {
+        id: targetRoleId,
+        label: userObj.roleName || backendRoleCode,
+        defaultRoute: "/dashboard",
+        module: "",
+        user: {},
+      };
 
       const tenantName = tenantObj?.name || localStorage.getItem("maintenx_tenant_name") || found.user?.company || "";
 
@@ -794,7 +896,7 @@ export function RoleProvider({ children }) {
           id: userObj.id,
           name: `${userObj.firstName || ""} ${userObj.lastName || ""}`.trim() || userObj.name || found.user?.name,
           email: userObj.email || found.user?.email,
-          role: found.label || userObj.roleName || "Company Administrator",
+          role: userObj.roleName || found.label || backendRoleCode,
           avatar: `${userObj.firstName?.charAt(0) || ""}${userObj.lastName?.charAt(0) || ""}`.toUpperCase() || found.user?.avatar || "GA",
           plant: found.user?.plant || (tenantName ? `${tenantName} Facility` : "Main Facility"),
           company: tenantName || found.user?.company || "MaintenX OS",
@@ -805,12 +907,23 @@ export function RoleProvider({ children }) {
       };
 
       setCurrentRole(mergedRole);
+      setIsAuthenticated(true);
+      setAuthReady(true);
+      setAuthenticatedRoleId(targetRoleId);
+      sessionStorage.setItem("flowstate_auth", "true");
+      localStorage.setItem("flowstate_auth", "true");
       localStorage.setItem("flowstate_current_role", JSON.stringify(mergedRole));
       if (mergedRole.user) {
         localStorage.setItem("flowstate_user_profile", JSON.stringify(mergedRole.user));
       }
       return { success: true, user: mergedRole.user, role: mergedRole };
     } catch (err) {
+      apiClient.setToken(null);
+      setIsAuthenticated(false);
+      setAuthReady(true);
+      setAuthenticatedRoleId(null);
+      sessionStorage.removeItem("flowstate_auth");
+      localStorage.removeItem("flowstate_auth");
       console.warn("Backend authentication failed:", err.message);
       // Re-throw with preserved code and data so Login page can catch and show explicit error without granting dashboard access
       const customErr = new Error(err?.data?.error?.message || err?.message || "Invalid email or password");
@@ -821,12 +934,7 @@ export function RoleProvider({ children }) {
   };
 
   const digitalSignOff = async (pin, meaning, comments = "") => {
-    try {
-      return await authService.digitalSignOff(pin, meaning, comments);
-    } catch (err) {
-      console.warn("Digital signoff fallback:", err.message);
-      return { success: true, simulated: true, signedAt: new Date().toISOString() };
-    }
+    return await authService.digitalSignOff(pin, meaning, comments);
   };
 
   const logout = async () => {
@@ -836,6 +944,8 @@ export function RoleProvider({ children }) {
       // ignore
     } finally {
       setIsAuthenticated(false);
+      setAuthenticatedRoleId(null);
+      setAuthReady(true);
       sessionStorage.removeItem("flowstate_auth");
       localStorage.removeItem("flowstate_auth");
       localStorage.removeItem("flowstate_current_role");
@@ -1149,6 +1259,8 @@ export function RoleProvider({ children }) {
         canAccessPath,
         isModuleEnabled,
         isAuthenticated,
+        authReady,
+        authenticatedRoleId,
         login,
         loginWithCredentials,
         digitalSignOff,

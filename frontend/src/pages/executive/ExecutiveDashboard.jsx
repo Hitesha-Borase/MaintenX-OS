@@ -36,6 +36,16 @@ import { useInventory } from "../../context/InventoryContext";
 
 import { executiveService } from "../../services/executiveService";
 
+function SectionHeading({ eyebrow, title, description }) {
+  return (
+    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
+      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
+      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
+    </div>
+  );
+}
+
 export function ExecutiveDashboard() {
   const { addToast } = useApp();
   const navigate = useNavigate();
@@ -60,6 +70,7 @@ export function ExecutiveDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // Modals state
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -74,9 +85,11 @@ export function ExecutiveDashboard() {
       });
       if (res && res.data) {
         setDashboardData(res.data);
+        setLoadError("");
       }
     } catch (err) {
       console.warn("Executive dashboard fetch error:", err);
+      setLoadError("Live executive summary could not be loaded. Showing available operational data.");
     } finally {
       setLoading(false);
     }
@@ -276,17 +289,38 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
     return sorted.slice(0, 3);
   }, [lossRecords, selectedPlantId]);
 
+  const activeQualityHolds = useMemo(() => (
+    holds?.filter((hold) => hold.status === "Open" || hold.status === "Active").length || 0
+  ), [holds]);
+
+  const activeMaintenanceIssues = useMemo(() => (
+    workOrders?.filter((workOrder) => workOrder.status !== "Closed" && workOrder.status !== "Completed").length || 0
+  ), [workOrders]);
+
+  const machineAvailability = useMemo(() => {
+    if (!assets?.length) return null;
+    const operational = assets.filter((asset) => ["Operational", "Running"].includes(asset.status)).length;
+    return `${((operational / assets.length) * 100).toFixed(1)}%`;
+  }, [assets]);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px", width: "100%" }}>
+    <div className="executive-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* Top Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
-        <div>
-          <h1 style={{ fontSize: "24px", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.5px" }}>
-            Executive Dashboard
+        <div style={{ minWidth: "240px", flex: 1 }}>
+          <div style={{ color: "#B27E33", fontSize: "11px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: "5px" }}>Enterprise management</div>
+          <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
+            Executive Overview
           </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
+            <span>{selectedPlantId === "ALL" ? "Enterprise portfolio" : plants.find((plant) => plant.id === selectedPlantId)?.name || selectedPlantId}</span>
+            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span>Current reporting period</span>
+          </div>
         </div>
 
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+          {loading && <Badge variant="cyan">LOADING</Badge>}
           {/* Plant Selector */}
           <select
             value={selectedPlantId}
@@ -313,14 +347,20 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
           <Button variant="success" icon={Download} onClick={handleExportBoardReport}>
             Export Board Report (PDF)
           </Button>
+          <Button variant="secondary" icon={RefreshCw} onClick={handleRefresh} disabled={refreshing}>
+            {refreshing ? "Refreshing..." : "Refresh"}
+          </Button>
         </div>
       </div>
 
+      {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
+
+      <SectionHeading eyebrow="Decision view" title="Executive summary" description="High-level production, quality, maintenance and operational risk signals." />
       {/* Top Executive Stats Row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
+      <div className="kpi-grid-responsive" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
         <div onClick={() => navigate("/executive/enterprise/kpis")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Production Attainment"
+            title="Production target vs actual"
             value={dashboardData?.productionAttainment || `${productionStats.achievement}%`}
             icon={TrendingUp}
             color="#0284C7"
@@ -329,7 +369,7 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 
         <div onClick={() => navigate("/executive/finance/machine")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Enterprise Fleet MTBF"
+            title="Machine health (MTBF)"
             value={dashboardData?.fleetMTBF || `${fleetMTBF}h`}
             icon={Zap}
             color="#D97706"
@@ -338,7 +378,7 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 
         <div onClick={() => navigate("/executive/finance/ci-savings")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Cost Savings"
+            title="Improvement performance"
             value={dashboardData?.realizedSavingsTotal || `$${(realizedSavingsTotal / 1000).toFixed(1)}K`}
             icon={DollarSign}
             color="#059669"
@@ -347,11 +387,23 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
 
         <div onClick={() => navigate("/executive/finance/manufacturing")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
           <StatCard
-            title="Production Cost (MTD)"
+            title="Manufacturing cost (MTD)"
             value={dashboardData?.manufacturingCostMTD || "$0.0K"}
             icon={DollarSign}
             color="#0284C7"
           />
+        </div>
+
+        <div onClick={() => navigate("/quality/events/holds")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+          <StatCard title="Quality holds" value={activeQualityHolds} icon={AlertTriangle} color={activeQualityHolds > 0 ? "#DC2626" : "#059669"} />
+        </div>
+
+        <div onClick={() => navigate("/maintenance/work-orders")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+          <StatCard title="Active maintenance issues" value={activeMaintenanceIssues} icon={Wrench} color={activeMaintenanceIssues > 0 ? "#D97706" : "#059669"} />
+        </div>
+
+        <div onClick={() => navigate("/maintenance/assets")} style={{ cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-2px)"} onMouseLeave={(e) => e.currentTarget.style.transform = "none"}>
+          <StatCard title="Machine availability" value={machineAvailability || "—"} icon={Gauge} color="#0284C7" />
         </div>
       </div>
 
@@ -361,11 +413,11 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
         {/* Left Side: Plant Performance & Loss Analysis */}
         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
           
-          {/* Plant Performance Table */}
+          <SectionHeading eyebrow="Production performance" title="Plant performance portfolio" description="Compare production attainment across the selected executive scope." />
           <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "8px" }}>
               <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>
-                Plant Performance Portfolio
+                Production Performance
               </h3>
               <Badge variant="cyan">{activePlants.length} Facilities Active</Badge>
             </div>
@@ -425,7 +477,23 @@ Author: Victoria Sterling (President) & Alex Morgan (Plant Manager)
             </div>
           </Card>
 
-          {/* Top Loss Analysis */}
+          <SectionHeading eyebrow="Operational risks" title="Losses and alerts" description="Prioritize the exceptions requiring management attention." />
+          <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {executiveAlerts.map((alert, idx) => (
+                <div key={`${alert.title}-${idx}`} onClick={() => navigate(alert.link)} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "10px 12px", borderRadius: "8px", backgroundColor: alert.bg, border: `1px solid ${alert.border}`, cursor: "pointer" }}>
+                  <alert.icon size={17} color={alert.color} />
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <strong style={{ display: "block", color: "var(--text-primary)", fontSize: "13px" }}>{alert.title}</strong>
+                    <span style={{ color: "var(--text-secondary)", fontSize: "11px" }}>{alert.desc}</span>
+                  </div>
+                  <ChevronRight size={15} color="var(--text-muted)" />
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <SectionHeading eyebrow="Operational risk" title="Loss exposure and recent activity" description="YTD loss exposure from existing CI records." />
           <Card style={{ backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>

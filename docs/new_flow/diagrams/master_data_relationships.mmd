@@ -1,0 +1,49 @@
+erDiagram
+    TENANTS ||--o{ PLANTS : owns
+    TENANTS ||--o{ USERS : scopes
+    TENANTS ||--o{ ROLES : scopes
+    PLANTS ||--o{ USERS : assigns
+    PLANTS ||--o{ SKUS : assigns
+    PLANTS ||--o{ PRODUCTION_LINES : contains
+    PRODUCT_FAMILIES ||--o{ SKUS : groups
+    SKUS ||--o{ BOMS : finished_item
+    BOMS ||--o{ BOM_ITEMS : contains
+    SKUS ||--o{ BOM_ITEMS : component
+    SKUS ||--o{ ROUTINGS : produced_by
+    ROUTINGS ||--o{ ROUTING_STEPS : sequences
+    PRODUCTION_LINES ||--o{ ROUTINGS : runs
+    PRODUCTION_LINES ||--o{ ASSETS : supports
+    SKUS ||--o{ QUALITY_SPECS : checks
+    WORK_CENTERS ||--o{ ROUTING_STEPS : may_support
+    USERS ||--o{ USER_ROLES : assigned
+    ROLES ||--o{ USER_ROLES : grants
+    TENANTS {
+      uuid id PK
+    }
+    PLANTS {
+      uuid id PK
+      uuid tenant_id FK
+    }
+    SKUS {
+      uuid id PK
+      uuid plant_id FK
+      uuid family_id FK
+      string uom
+    }
+    BOMS {
+      uuid id PK
+      uuid sku_id FK
+    }
+    ROUTINGS {
+      uuid id PK
+      uuid sku_id FK
+      uuid line_id FK
+    }
+    USERS {
+      uuid id PK
+      uuid tenant_id FK
+    }
+    ROLES {
+      uuid id PK
+      uuid tenant_id FK
+    }

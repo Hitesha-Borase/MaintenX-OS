@@ -1,0 +1,18 @@
+flowchart TD
+    Admin[System Administrator] --> Setup[Configure organization and master data]
+    Setup --> SKU[Items / SKUs]
+    Setup --> BOM[Recipes / BOMs]
+    Setup --> RTG[Production routings]
+    Setup --> Q[Quality and food-safety configuration]
+    SKU --> MRP[MRP / APS planning]
+    BOM --> MRP
+    RTG --> MRP
+    MRP --> Orders[Production orders]
+    Orders --> Consume[Material consumption]
+    Consume --> Output[Batch and finished-goods output]
+    Output --> Release[Quality review and release]
+    Release --> Dispatch[Warehouse dispatch]
+    Admin --> Governance[Users, RBAC, security, audit]
+    Governance -. governs .-> MRP
+    Governance -. governs .-> Orders
+    Governance -. records .-> Release

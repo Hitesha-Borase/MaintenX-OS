@@ -1,0 +1,19 @@
+flowchart TD
+    Start([Admin opens portal]) --> Login[Login and establish session]
+    Login --> Guard{Authenticated and Admin-authorized?}
+    Guard -->|No| Denied[Access denied / unresolved security finding]
+    Guard -->|Yes| Dashboard[Admin Dashboard]
+    Dashboard --> Domain{Choose administration domain}
+    Domain --> Users[Users, invitations, roles, approvals]
+    Domain --> Org[Companies, plants, departments, lines, work centers]
+    Domain --> Master[Items, UOM, BOMs, routings, quality, assets]
+    Domain --> Integrations[ERP, IoT, barcode, API keys]
+    Domain --> Health[Data health and remediation]
+    Domain --> Gov[Security, configuration, audit, reports]
+    Users --> Persist[(Tenant data and governance tables)]
+    Org --> Persist
+    Master --> Persist
+    Integrations --> External[External systems / adapters]
+    Health --> Persist
+    Gov --> Persist
+    Persist --> Downstream[Planning, warehouse, production, quality, maintenance, executive]

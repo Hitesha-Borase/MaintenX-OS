@@ -7,7 +7,9 @@ const requireAdmin = authorizeRoles(["admin", "company_admin", "system_admin", "
 
 export async function adminRoutes(fastify: FastifyInstance) {
   fastify.addHook("preHandler", authenticate);
-  // Allow optional authentication so dashboard & management work seamlessly in both demo & live modes
+  // Every endpoint in this module exposes organization administration data or
+  // changes. Authentication and the Admin role are required for all routes.
+  fastify.addHook("preHandler", requireAdmin);
   fastify.get(
     "/dashboard",
     {

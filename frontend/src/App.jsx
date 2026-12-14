@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppProvider } from "./context/AppContext";
 import { RoleProvider, useRole } from "./context/RoleContext";
 import { CMMSProvider } from "./context/CMMSContext";
@@ -405,7 +405,10 @@ function RoleProtectedRoute({ children }) {
   const { currentRole, canAccessPath } = useRole();
   const location = useLocation();
 
-  if (!currentRole || currentRole?.id === "admin" || currentRole?.id === "master_admin") {
+  if (!currentRole) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (currentRole.id === "admin" || currentRole.id === "master_admin") {
     return children;
   }
 
@@ -435,6 +438,30 @@ function RoleProtectedRoute({ children }) {
   return children;
 }
 
+function AdminOnlyRoutes({ children }) {
+  const { authReady, isAuthenticated, authenticatedRoleId } = useRole();
+  if (!authReady) return <div role="status" aria-live="polite">Checking your session…</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!["admin", "master_admin"].includes(authenticatedRoleId)) {
+    return <div role="alert" aria-live="assertive">Access denied. An administrator role is required.</div>;
+  }
+  return children || <Outlet />;
+}
+
+function MasterAdminOnlyRoutes() {
+  const { authReady, isAuthenticated, authenticatedRoleId } = useRole();
+  if (!authReady) return <div role="status" aria-live="polite">Checking your session…</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (authenticatedRoleId !== "master_admin") {
+    return <div role="alert" aria-live="assertive">Access denied. A Master Admin role is required.</div>;
+  }
+  return <Outlet />;
+}
+
+function SessionPending() {
+  return <div role="status" aria-live="polite">Checking your session…</div>;
+}
+
 function DashboardDispatcher() {
   const { currentRole } = useRole();
   if (currentRole?.id === "admin") return <AdminDashboard />;
@@ -453,7 +480,7 @@ function DashboardDispatcher() {
 }
 
 export function AppContent() {
-  const { currentRole, isAuthenticated } = useRole();
+  const { currentRole, isAuthenticated, authReady } = useRole();
 
   return (
     <BrowserRouter>
@@ -470,13 +497,14 @@ export function AppContent() {
         {/* Authentication Route */}
         <Route path="/login" element={<Login />} />
 
-        <Route element={isAuthenticated ? <AppLayout /> : <Navigate to="/login" replace />}>
+        <Route element={!authReady ? <SessionPending /> : isAuthenticated ? <AppLayout /> : <Navigate to="/login" replace />}>
           {/* Default Route alias redirects to current role default or /dashboard */}
           <Route path="/app" element={<Navigate to={currentRole?.defaultRoute || "/dashboard"} replace />} />
 
           {/* ========================================================= */}
           {/* MASTER ADMIN ROUTES                                       */}
           {/* ========================================================= */}
+          <Route element={<MasterAdminOnlyRoutes />}>
           <Route path="/master/dashboard" element={<MasterDashboard />} />
           <Route path="/master/companies" element={<CompaniesList />} />
           <Route path="/master/companies/add" element={<Navigate to="/master/companies" replace />} />
@@ -490,11 +518,13 @@ export function AppContent() {
           <Route path="/master/audit-logs" element={<MasterAuditLogs />} />
           <Route path="/master/support-tickets" element={<SupportTickets />} />
           <Route path="/master/settings" element={<PlatformSettings />} />
+          </Route>
 
           {/* ========================================================= */}
           {/* 1. SYSTEM ADMINISTRATOR ROUTES                            */}
           {/* ========================================================= */}
           <Route path="/dashboard" element={<DashboardDispatcher />} />
+          <Route element={<AdminOnlyRoutes />}>
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/console" element={<AdminDashboard />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
@@ -568,6 +598,7 @@ export function AppContent() {
           <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="/migration" element={<MigrationPage />} />
           <Route path="/system-reports" element={<SystemReportsPage />} />
+          </Route>
 
 
 
@@ -978,16 +1009,15 @@ export function AppContent() {
           <Route path="/executive/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/command/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/command/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
-          <Route path="/admin/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
-          <Route path="/admin/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
+          <Route path="/admin/notifications" element={<AdminOnlyRoutes><NotificationsPage /></AdminOnlyRoutes>} />
+          <Route path="/admin/profile" element={<AdminOnlyRoutes><ProfilePage /></AdminOnlyRoutes>} />
 
           {/* ========================================================= */}
           {/* GOVERNANCE & MIGRATION DIRECT ROUTES                      */}
           {/* ========================================================= */}
-          <Route path="/governance/permissions" element={<RoleProtectedRoute><PermissionsMatrixPage /></RoleProtectedRoute>} />
-          <Route path="/governance/audit" element={<RoleProtectedRoute><AuditLogsPage /></RoleProtectedRoute>} />
-          <Route path="/migration" element={<RoleProtectedRoute><MigrationPage /></RoleProtectedRoute>} />
-          <Route path="/audit" element={<RoleProtectedRoute><AuditLogsPage /></RoleProtectedRoute>} />
+          <Route path="/governance/permissions" element={<AdminOnlyRoutes><PermissionsMatrixPage /></AdminOnlyRoutes>} />
+          <Route path="/governance/audit" element={<AdminOnlyRoutes><AuditLogsPage /></AdminOnlyRoutes>} />
+          <Route path="/audit" element={<AdminOnlyRoutes><AuditLogsPage /></AdminOnlyRoutes>} />
 
           {/* Catch-all for authenticated users: stay inside active session */}
           <Route path="*" element={<Navigate to={currentRole?.defaultRoute || "/dashboard"} replace />} />
