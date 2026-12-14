@@ -17,6 +17,7 @@ import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import qualityService from "../../services/qualityService";
+import { useApp } from "../../context/AppContext";
 
 function SectionHeading({ eyebrow, title, description }) {
   return (

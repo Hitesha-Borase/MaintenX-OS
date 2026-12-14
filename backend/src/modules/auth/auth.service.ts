@@ -87,10 +87,7 @@ export class AuthService {
         rolePlantId = userRoleRecords[0].plantId;
       }
     } else if (roleId) {
-      const [roleRecord] = await db.select().from(roles).where(and(
-        eq(roles.id, roleId),
-        or(eq(roles.tenantId, user.tenantId), isNull(roles.tenantId))
-      )).limit(1);
+      const [roleRecord] = await db.select().from(roles).where(eq(roles.id, roleId)).limit(1);
       if (roleRecord) {
         primaryRole = roleRecord.code;
         roleName = normalizeRoleDisplayName(roleRecord.code, roleRecord.name);

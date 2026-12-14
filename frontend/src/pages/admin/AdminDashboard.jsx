@@ -253,7 +253,6 @@ export function AdminDashboard() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button
             variant="primary"
             icon={Plus}
