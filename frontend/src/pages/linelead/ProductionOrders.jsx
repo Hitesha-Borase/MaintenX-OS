@@ -135,7 +135,7 @@ export function ProductionOrders() {
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block", fontSize: "11px" }}>Target Speed:</span>
-                  <span style={{ fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)", wordBreak: "break-word" }}>{order.targetSpeedBPM || 600} BPM</span>
+                  <span style={{ fontWeight: 800, color: "#0284C7", fontFamily: "var(--font-mono)", wordBreak: "break-word" }}>{order.targetSpeedBPM ?? 0} BPM</span>
                 </div>
                 <div>
                   <span style={{ color: "var(--text-muted)", display: "block", fontSize: "11px" }}>Shift Lead:</span>

@@ -57,7 +57,7 @@ export function ApprovedReleases() {
     }
 
     const headers = "Release ID,Batch,Recipe / SKU,Approved By,Date,Status,Pallets\n";
-    const rows = releases.map(r => `"${r.id}","${r.batch}","${r.recipe}","${r.approvedBy}","${r.date}","${r.status}","${r.pallets || 'Standard'}"`).join("\n");
+    const rows = releases.map(r => `"${r.id}","${r.batch}","${r.recipe}","${r.approvedBy}","${r.date}","${r.status}","${r.pallets || '—'}"`).join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -78,10 +78,10 @@ Release ID: ${release.id}
 Authorized Approver: ${release.approvedBy}
 Release Date: ${release.date}
 Status: ${release.status}
-Quantity / Pallets: ${release.pallets || '24 Pallets (28,800 Units)'}
+Quantity / Pallets: ${release.pallets || '—'}
 Compliance: FDA / SQF Level 3 Certified
 Digital Signature PIN: VERIFIED (21 CFR Part 11)
-Verification Hash: SHA256:${Math.random().toString(36).substring(2)}${Date.now().toString(36)}
+Verification Hash: ${release.verificationHash || release.hash || '—'}
 =====================================================`;
     const blob = new Blob([coaContent], { type: "text/plain" });
     const url = window.URL.createObjectURL(blob);
@@ -168,10 +168,10 @@ Verification Hash: SHA256:${Math.random().toString(36).substring(2)}${Date.now()
             </div>
           </div>
           <div style={{ fontSize: "28px", fontWeight: 800, color: "#2B1D11", marginTop: "10px" }}>
-            {releases.length > 0 ? "100%" : "0%"}
+            {releases.length}
           </div>
           <div style={{ fontSize: "12px", color: "#8B6914", marginTop: "4px" }}>
-            Cryptographically sealed
+            Signed releases
           </div>
         </Card>
       </div>

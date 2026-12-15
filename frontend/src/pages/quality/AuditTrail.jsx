@@ -7,7 +7,6 @@ import {
   Download, 
   RefreshCw, 
   CheckCircle2, 
-  Lock, 
   FileText, 
   UserCheck, 
   Eye, 
@@ -70,10 +69,6 @@ export function AuditTrail() {
     addToast("QA Audit Trail log exported successfully (CSV)", "success");
   };
 
-  const handleVerifyChain = () => {
-    addToast("21 CFR Part 11 cryptographic hash chain integrity: 100% VALID & IMMUTABLE", "success");
-  };
-
   const filteredEvents = auditEvents.filter(item => {
     const matchesSearch = 
       item.id?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -105,9 +100,6 @@ export function AuditTrail() {
           </p>
         </div>
         <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          <Button variant="outline" icon={Lock} onClick={handleVerifyChain}>
-            Verify Integrity
-          </Button>
           <Button variant="outline" icon={Download} onClick={handleExportCSV}>
             Export CSV
           </Button>
@@ -156,9 +148,9 @@ export function AuditTrail() {
             <CheckCircle2 size={22} color="#8B6914" />
           </div>
           <div>
-            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Audit Compliance Rate</div>
+            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Audit Events</div>
             <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
-              {auditEvents.length > 0 ? "100% PASS" : "0 Events"}
+              {auditEvents.length > 0 ? "Events Logged" : "0 Events"}
             </div>
           </div>
         </Card>

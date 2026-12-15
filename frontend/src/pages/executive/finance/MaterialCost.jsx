@@ -201,7 +201,7 @@ export function MaterialCost() {
               fontSize: "12px"
             }}
           >
-            <div>Tracked Materials: <strong>{rates.length || 5} SKUs</strong></div>
+            <div>Tracked Materials: <strong>{rates.length} SKUs</strong></div>
             <div>Current Spend MTD: <strong style={{ fontFamily: "var(--font-mono)" }}>{materialCostMtd}</strong></div>
             <div>Budget: <strong style={{ fontFamily: "var(--font-mono)" }}>{stdTarget}</strong></div>
           </div>

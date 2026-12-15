@@ -61,7 +61,7 @@ export function Reports() {
       const res = await qualityService.generateReport({ reportId: report.id, name: report.name });
       addToast(res?.data?.message || `Report ${report.name} compiled and ready for download!`, "success");
     } catch (err) {
-      addToast(`Compiling ${report.name}... Download initiated`, "info");
+      addToast(`Failed to compile ${report.name}.`, "error");
     } finally {
       setGeneratingReportId(null);
     }
@@ -153,7 +153,7 @@ export function Reports() {
           <div>
             <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Automated Schedules</div>
             <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
-              {reports.length > 0 ? "Daily & Monthly" : "None"}
+              {reports.length > 0 ? "Configured" : "None"}
             </div>
           </div>
         </Card>
@@ -163,9 +163,9 @@ export function Reports() {
             <CheckCircle2 size={22} color="#8B6914" />
           </div>
           <div>
-            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Compliance Status</div>
+            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Report Status</div>
             <div style={{ fontSize: "22px", fontWeight: 800, color: "#2B1D11" }}>
-              {reports.length > 0 ? "100% READY" : "No Reports"}
+              {reports.length > 0 ? "Available" : "No Reports"}
             </div>
           </div>
         </Card>

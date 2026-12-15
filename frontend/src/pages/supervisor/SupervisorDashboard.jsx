@@ -156,7 +156,6 @@ export function SupervisorDashboard() {
       {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* KPI Stats Grid */}
-      <SectionHeading eyebrow="Decision view" title="Shop-floor health" description="The signals that need attention during the current shift." />
       <div className="grid-4">
         <StatCard
           title="Machine / line status"

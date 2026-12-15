@@ -70,11 +70,11 @@ export function CCPChecks() {
           const { time, date } = formatCheckTimeAndDate(c.checkedAt);
           return {
             id: c.id || idx + 1,
-            name: c.ccpName || "Thermal Lethality Core Temp (CCP-1)",
-            ccpCode: c.ccpCode || `CCP-0${idx + 1}`,
-            target: c.targetValue ? `Target: ${c.targetValue} ${c.uom || '°C'}` : "≥ 57.8°C",
+            name: c.ccpName || "CCP Check",
+            ccpCode: c.ccpCode || `CCP-${idx + 1}`,
+            target: c.targetValue ? `Target: ${c.targetValue} ${c.uom || '°C'}` : "—",
             actual: `${c.actualValue || ''} ${c.uom || ''}`.trim(),
-            status: c.status || "PASS",
+            status: c.status || "—",
             time,
             date,
             operator: c.operator || "QA Inspector",
@@ -127,7 +127,6 @@ export function CCPChecks() {
     const numericVal = parseFloat(newVal);
     const isCoreTemp = selectedCcpType.includes("Temp");
     const isPass = isNaN(numericVal) ? true : (isCoreTemp ? numericVal >= 57.8 : true);
-    const now = new Date();
     
     try {
       await qualityService.submitCCPCheck({
@@ -140,26 +139,9 @@ export function CCPChecks() {
       });
       await fetchCcps();
     } catch (err) {
-      console.warn("CCP save fallback:", err);
-      const newRecord = { 
-        id: Date.now(), 
-        name: selectedCcpType, 
-        ccpCode: isCoreTemp ? "CCP-01" : "CCP-02",
-        target: isCoreTemp ? "≥ 57.8°C" : "Zero Detect", 
-        actual: isCoreTemp ? `${newVal}°C` : newVal, 
-        status: isPass ? "PASS" : "FAIL",
-        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        date: now.toISOString().split('T')[0],
-        operator: operator,
-        equipment: "Production Line",
-        location: "Processing Floor",
-        method: "Manual Calibrated QA Verification",
-        criticalLimit: isCoreTemp ? "≥ 57.8°C Core Temp" : "Zero metal contamination",
-        corrective: isPass ? "N/A — Within limits" : "Production halted. Batch quarantined for QA review.",
-        notes: isPass ? "Manual CCP verification recorded and compliant." : "CRITICAL CCP LIMIT BREACH. Deviation ticket initiated.",
-        batchId: batchNo
-      };
-      setCcps(prev => [newRecord, ...prev]);
+      console.warn("CCP save failed:", err);
+      addToast("Failed to record CCP check. Please try again.", "error");
+      return;
     }
     
     setShowModal(false);

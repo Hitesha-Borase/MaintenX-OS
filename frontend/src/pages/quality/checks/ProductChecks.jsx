@@ -107,9 +107,8 @@ export function ProductChecks() {
       }
     } catch (err) {
       console.warn("Product check sync error:", err.message);
-      setChecks(prev =>
-        prev.map(c => c.id === id ? { ...c, status: nextStatus } : c)
-      );
+      addToast(`Failed to update quality check ${id}.`, "error");
+      return;
     }
 
     if (nextStatus === "PASS") {
@@ -179,7 +178,7 @@ export function ProductChecks() {
       line: check.line || "",
       target: check.target || "",
       actual: check.actual || "",
-      status: check.status || "PASS",
+      status: check.status || "—",
       notes: check.notes || ""
     });
   };

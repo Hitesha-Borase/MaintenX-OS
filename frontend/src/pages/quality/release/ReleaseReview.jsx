@@ -72,7 +72,7 @@ export function ReleaseReview() {
       await qualityService.authorizeRelease({
         batchId: releaseBatch,
         disposition: "RELEASED",
-        signaturePin: signaturePin || "1234",
+        signaturePin: signaturePin,
         comments: comments
       });
 
@@ -81,9 +81,7 @@ export function ReleaseReview() {
       addToast(`Batch ${batchInfo.id} digitally signed & APPROVED for release (21 CFR Part 11).`, "success");
     } catch (err) {
       console.error(err);
-      setStatus("APPROVED");
-      setShowSignModal(false);
-      addToast(`Batch ${batchInfo.id} digitally signed & APPROVED for release.`, "success");
+      addToast(`Failed to approve batch ${batchInfo.id} for release.`, "error");
     } finally {
       setSubmitting(false);
     }
@@ -93,7 +91,7 @@ export function ReleaseReview() {
     try {
       await qualityService.placeHold({
         batchId: releaseBatch,
-        lotNumber: "LOT-ORG-442",
+        lotNumber: itemData.lotNumber || batchInfo.lotNumber || "",
         reason: "Blocked by QA during Release Review",
         severity: "HIGH"
       });
@@ -102,8 +100,7 @@ export function ReleaseReview() {
       addToast(`Batch ${batchInfo.id} BLOCKED. Placed on Quarantine Hold.`, "warning");
     } catch (err) {
       console.error(err);
-      setStatus("BLOCKED");
-      addToast(`Batch ${batchInfo.id} BLOCKED and quarantined.`, "warning");
+      addToast(`Failed to place batch ${batchInfo.id} on hold.`, "error");
     }
   };
 
@@ -299,12 +296,10 @@ export function ReleaseReview() {
 </head>
 <body>
   <div class="cert-container">
-<body>
-  <div class="cert-container">
     <div class="header">
       <div>
-        <div class="company-title">Demo Manufacturing Corp.</div>
-        <div class="doc-subtitle">Quality Assurance & HACCP Regulatory Directorate — Plant 1 Meat Processing</div>
+        <div class="company-title">Quality Assurance</div>
+        <div class="doc-subtitle">QA Release — ${batchInfo.line || '—'}</div>
       </div>
       <div class="doc-badge">
         21 CFR PART 11 VALIDATED
@@ -318,9 +313,9 @@ export function ReleaseReview() {
 
     <div class="grid-info">
       <div>
-        <div class="info-row"><span class="info-label">Batch Number:</span> <span class="info-val">${batchInfo.id || 'BAT-MEAT-2026-01'}</span></div>
-        <div class="info-row"><span class="info-label">Product / Recipe:</span> <span class="info-val">${batchInfo.recipe || 'Hickory Smoked Bacon (Formula #82B)'}</span></div>
-        <div class="info-row"><span class="info-label">Production Line:</span> <span class="info-val">${batchInfo.line || 'Line 2: Thermal Smokehouses & Line 4 Packaging'}</span></div>
+        <div class="info-row"><span class="info-label">Batch Number:</span> <span class="info-val">${batchInfo.id || '—'}</span></div>
+        <div class="info-row"><span class="info-label">Product / Recipe:</span> <span class="info-val">${batchInfo.recipe || '—'}</span></div>
+        <div class="info-row"><span class="info-label">Production Line:</span> <span class="info-val">${batchInfo.line || '—'}</span></div>
       </div>
       <div>
         <div class="info-row"><span class="info-label">Release Date:</span> <span class="info-val">${formattedDate}</span></div>
@@ -344,59 +339,59 @@ export function ReleaseReview() {
         <tr>
           <td><strong>CCP-1 Smokehouse Thermal Lethality</strong></td>
           <td>Continuous &ge; 57.8 &deg;C Hold (33 min)</td>
-          <td>58.2 &deg;C Hold (34 min verified)</td>
+          <td>${batchInfo.ccpTemp || '—'}</td>
           <td>Calibrated Smokehouse Probe (RC-16C)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>CCP-4 Foreign Metal Detection</strong></td>
           <td>Fe 1.5mm / Non-Fe 2.0mm / SS 2.5mm</td>
-          <td>0.0 mm Contaminants (Zero Detection)</td>
+          <td>—</td>
           <td>Fortress Stealth In-Line Detector (RC-40B)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>Dehydration Water Activity (Aw)</strong></td>
           <td>Aw &lt; 0.850 (Shelf-Stable)</td>
-          <td>0.824 Aw (In-Spec)</td>
+          <td>—</td>
           <td>Calibrated Water Activity Meter (RC-58)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>Fermentation / Meat pH</strong></td>
           <td>pH &lt; 5.30 prior to thermal cook</td>
-          <td>5.08 pH (Optimal Curing)</td>
+          <td>—</td>
           <td>Direct Insertion pH Probe (RC-17 / RC-93)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>Pre-Op Sanitation & Line ATP</strong></td>
           <td>ATP Bioluminescence &lt; 10 RLU</td>
-          <td>Clear (0 RLU - Pass)</td>
+          <td>${batchInfo.preOp || '—'}</td>
           <td>ATP Surface Swab Luminometer (RC-2/3)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>Hermetic Vacuum Seal Integrity</strong></td>
           <td>Continuous Vacuum Barrier Integrity</td>
-          <td>Leak-Free (Submersion Passed)</td>
+          <td>—</td>
           <td>Waterbath Vacuum Chamber Test (RC-92)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
         <tr>
           <td><strong>Finished Pack Net Weight</strong></td>
           <td>Label Catch Weight &plusmn; 0.5%</td>
-          <td>100% In Tolerance</td>
+          <td>—</td>
           <td>Calibrated Dynamic Checkweigher (RC-102)</td>
-          <td><span class="pass-tag">PASSED</span></td>
+          <td>—</td>
         </tr>
       </tbody>
     </table>
 
     <div class="sig-section">
       <div class="sig-details">
-        <div><strong>Digitally Authorized by:</strong> Alex Morgan</div>
-        <div><strong>Designation:</strong> Director of Quality Assurance & Food Safety (HACCP Coordinator)</div>
+        <div><strong>Digitally Authorized by:</strong> QA Authorizer</div>
+        <div><strong>Designation:</strong> Quality Assurance</div>
         <div><strong>Electronic Verification:</strong> PIN-Validated (21 CFR Part 11 Compliant)</div>
         <div><strong>Timestamp:</strong> ${formattedDate} at ${formattedTime} UTC</div>
       </div>
@@ -408,7 +403,7 @@ export function ReleaseReview() {
     </div>
 
     <div class="footer-note">
-      This document is an electronically signed and validated Certificate of Analysis generated by MaintenX OS for Demo Manufacturing Corp.. In accordance with 21 CFR Part 11 and CFIA/FDA regulatory frameworks, this electronic record is legally binding.
+      This document is an electronically signed and validated Certificate of Analysis generated by MaintenX OS. In accordance with 21 CFR Part 11 and CFIA/FDA regulatory frameworks, this electronic record is legally binding.
     </div>
   </div>
   </div>
@@ -465,7 +460,7 @@ export function ReleaseReview() {
       <Card style={{ padding: "28px", borderRadius: "16px", border: "1px solid #E8DDCF", backgroundColor: "#FFFFFF", display: "flex", flexDirection: "column", gap: "24px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #E8DDCF", paddingBottom: "18px" }}>
           <div>
-            <div style={{ fontSize: "11px", fontWeight: 700, color: "#8B6914", textTransform: "uppercase" }}>Batch Quality Review Dossier</div>
+            <div style={{ fontSize: "11px", fontWeight: 700, color: "#8B6914", textTransform: "uppercase" }}>Batch Quality Review</div>
             <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#2B1D11", margin: "4px 0 0 0" }}>
               Batch: {batchInfo.id}
             </h2>

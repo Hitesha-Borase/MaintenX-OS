@@ -329,7 +329,7 @@ export function WorkOrderDetail() {
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0" }}>
                 <span style={{ color: "var(--text-muted)" }}>Labour Hours:</span>
                 <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                  {wo.actualHours != null && wo.actualHours !== "" ? `${wo.actualHours}h actual` : "0.0h actual"} / {wo.estimatedHours || 2.0}h est.
+                  {wo.actualHours != null && wo.actualHours !== "" ? `${wo.actualHours}h actual` : "0.0h actual"} / {wo.estimatedHours ?? 0}h est.
                 </span>
               </div>
             </div>

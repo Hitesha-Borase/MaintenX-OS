@@ -122,7 +122,7 @@ export function QualityHolds() {
     }
 
     const headers = "Hold ID,Batch,Lot Number,Quarantine Reason,Severity,Status,Date\n";
-    const rows = holds.map(h => `"${h.id}","${h.batch || 'N/A'}","${h.lotNumber || 'N/A'}","${h.reason}","${h.severity || 'HIGH'}","${h.status}","${h.date || 'Recent'}"`).join("\n");
+    const rows = holds.map(h => `"${h.id}","${h.batch || '—'}","${h.lotNumber || '—'}","${h.reason}","${h.severity || '—'}","${h.status}","${h.date || '—'}"`).join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -346,7 +346,7 @@ export function QualityHolds() {
                         backgroundColor: h.severity === "CRITICAL" ? "rgba(239, 68, 68, 0.12)" : "rgba(200, 149, 71, 0.15)",
                         color: h.severity === "CRITICAL" ? "#B91C1C" : "#8B6914"
                       }}>
-                        {h.severity || "HIGH"}
+                        {h.severity || "—"}
                       </span>
                     </td>
                     <td style={{ padding: "16px 20px", color: "#6B5B4E", fontSize: "12px" }}>
@@ -681,15 +681,15 @@ export function QualityHolds() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Batch Reference</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#2B1D11" }}>{selectedHold.batch || "BAT-2026-0890"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#2B1D11" }}>{selectedHold.batch || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Lot Number</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#8B6914" }}>{selectedHold.lotNumber || "LOT-ORG-442"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#8B6914" }}>{selectedHold.lotNumber || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Lockout Date</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#2B1D11" }}>{selectedHold.date || "2026-09-02"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#2B1D11" }}>{selectedHold.date || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Current Status</span>

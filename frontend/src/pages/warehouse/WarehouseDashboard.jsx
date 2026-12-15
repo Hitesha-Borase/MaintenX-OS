@@ -1,21 +1,18 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Package,
   Boxes,
   Truck,
-  Layers,
   MapPin,
   Clipboard,
   Send,
-  Smartphone,
   ChevronRight,
   Plus,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
   ShieldCheck,
-  Droplet,
   Search,
   FileText,
   Check,
@@ -42,7 +39,6 @@ function SectionHeading({ eyebrow, title, description }) {
 
 export function WarehouseDashboard() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { addToast, selectedPlant } = useApp();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -73,20 +69,8 @@ export function WarehouseDashboard() {
     finishedGoods: []
   });
 
-  const [activeFlowTab, setActiveFlowTab] = useState(() => searchParams.get("tab") || "rm-issue"); // "rm-issue" | "wip-tanks" | "pkg-stage" | "movements" | "pkg-run" | "stock"
-  const [movementCategoryFilter, setMovementCategoryFilter] = useState("all");
-  const [activeProductionOrders, setActiveProductionOrders] = useState([]);
 
-  useEffect(() => {
-    const tabParam = searchParams.get("tab");
-    if (tabParam) {
-      setActiveFlowTab(tabParam);
-      setTimeout(() => {
-        const el = document.getElementById("material-flow-hub");
-        if (el) el.scrollIntoView({ behavior: "smooth" });
-      }, 150);
-    }
-  }, [searchParams]);
+  const [activeProductionOrders, setActiveProductionOrders] = useState([]);
 
   // Modals State
   const [isIssueRmModalOpen, setIsIssueRmModalOpen] = useState(false);
@@ -255,10 +239,6 @@ export function WarehouseDashboard() {
     navigate("/warehouse/receiving/receive");
   };
 
-  const handleScanBarcode = async () => {
-    navigate("/warehouse/receiving/scan");
-  };
-
   const handleCheckInventoryStatus = async () => {
     try {
       await warehouseService.getInventoryStatus();
@@ -363,7 +343,7 @@ export function WarehouseDashboard() {
     }
   };
 
-  // 5. Packaging Run → Create Finished Goods Lot & Pallet
+  // 5. Packaging Run â†’ Create Finished Goods Lot & Pallet
   const handleExecuteCreateFg = async (e) => {
     e.preventDefault();
     if (!createFgForm.finishedLot || !createFgForm.palletSerial) {
@@ -395,35 +375,6 @@ export function WarehouseDashboard() {
     }
   };
 
-  const openIssueModalForLot = (lot) => {
-    setIssueRmForm({
-      lotNumber: lot.lotNumber,
-      batchNumber: (flowSummary.processingBatches || [])[0]?.batchNumber || "",
-      quantity: "",
-      uom: lot.uom || "Units",
-      notes: ""
-    });
-    setIsIssueRmModalOpen(true);
-  };
-
-  const openStageModalForLot = (lot) => {
-    setStagePkgForm({
-      lotNumber: lot.lotNumber,
-      packagingLine: activeProductionOrders[0]?.line?.name || "",
-      quantity: "",
-      uom: lot.uom || "Units",
-      runNumber: activeProductionOrders[0]?.orderNumber || "",
-      notes: ""
-    });
-    setIsStagePkgModalOpen(true);
-  };
-
-  // Filtered movements
-  const displayedMovements = [
-    ...(movementCategoryFilter === "packaging" ? [] : (flowSummary.recentMovements?.processing || []).map(m => ({ ...m, category: "PROCESSING" }))),
-    ...(movementCategoryFilter === "processing" ? [] : (flowSummary.recentMovements?.packaging || []).map(m => ({ ...m, category: "PACKAGING" })))
-  ];
-
   return (
     <div className="warehouse-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0 }}>
       {/* 1. Header (PRESERVED) */}
@@ -435,9 +386,9 @@ export function WarehouseDashboard() {
           </h1>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
             <span>{selectedPlant?.name || "Selected plant"}</span>
-            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span style={{ color: "var(--text-muted)" }}>â€¢</span>
             <span>Active stage: {stats.activeStage}</span>
-            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span style={{ color: "var(--text-muted)" }}>â€¢</span>
             <span>{stats.freightStatus}</span>
           </div>
         </div>
@@ -452,7 +403,6 @@ export function WarehouseDashboard() {
       {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
       {/* 2. KPI Stats (PRESERVED) */}
-      <SectionHeading eyebrow="Decision view" title="Warehouse summary" description="Prioritize incoming work, material readiness and outbound activity." />
       <div
         style={{
           display: "grid",
@@ -552,7 +502,7 @@ export function WarehouseDashboard() {
                       {order.orderNumber}
                     </strong>
                     <span style={{ fontSize: "14px", color: order.status === "RUNNING" ? "#10B981" : "#38BDF8", fontWeight: 600 }}>
-                      — {order.sku?.name || "Unassigned SKU"}{order.sku?.skuCode ? ` (${order.sku.skuCode})` : ""}
+                      â€” {order.sku?.name || "Unassigned SKU"}{order.sku?.skuCode ? ` (${order.sku.skuCode})` : ""}
                     </span>
                   </div>
                   <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
@@ -571,7 +521,6 @@ export function WarehouseDashboard() {
                   size="sm"
                   icon={Boxes}
                   onClick={() => {
-                    setActiveFlowTab("pkg-stage");
                     setStagePkgForm(prev => ({
                       ...prev,
                       packagingLine: order.line?.name || "",
@@ -589,7 +538,6 @@ export function WarehouseDashboard() {
                   icon={ShieldCheck}
                   style={{ backgroundColor: "#10B981", borderColor: "#10B981" }}
                   onClick={() => {
-                    setActiveFlowTab("pkg-run");
                     setCreateFgForm(prev => ({
                       ...prev,
                       sku: order.sku?.skuCode || "",
@@ -626,9 +574,6 @@ export function WarehouseDashboard() {
             <Button variant="secondary" size="sm" style={{ flex: 1 }} onClick={handleReceive}>
               Receive
             </Button>
-            <Button variant="secondary" size="sm" style={{ flex: 1 }} onClick={handleScanBarcode}>
-              Scan Barcode
-            </Button>
           </div>
         </Card>
 
@@ -661,561 +606,6 @@ export function WarehouseDashboard() {
         </Card>
       </div>
 
-      <SectionHeading eyebrow="Material availability" title="Production material flow" description="Track raw materials through WIP, packaging and finished goods." />
-      {/* ========================================================================= */}
-      {/* 4. END-TO-END MATERIAL PROCESSING & PACKAGING EXECUTION HUB               */}
-      {/* Flow: Raw Material → Processing Batch → WIP Lot → Packaging Run → FG Pallet */}
-      {/* ========================================================================= */}
-      <Card id="material-flow-hub" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "16px" }}>
-        {/* Flow Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", borderBottom: "1px solid var(--border-subtle)", paddingBottom: "14px" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Layers size={18} style={{ color: "#38BDF8" }} />
-              <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0, color: "var(--text-primary)" }}>
-                End-to-End Processing & Packaging Flow
-              </h2>
-              <Badge variant="emerald" size="sm">LIVE POSTGRESQL</Badge>
-            </div>
-            <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--text-secondary)" }}>
-              Raw Material Issue → Processing Batch → WIP Tank Inventory → Packaging Run → Finished Goods Pallet Creation & 360° Traceability
-            </p>
-          </div>
-
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={Plus}
-              onClick={() => setIsIssueRmModalOpen(true)}
-            >
-              Issue Raw Material
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Droplet}
-              onClick={() => setIsCreateWipModalOpen(true)}
-            >
-              Register WIP Lot
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={Boxes}
-              onClick={() => setIsStagePkgModalOpen(true)}
-            >
-              Stage Packaging
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              icon={ShieldCheck}
-              onClick={() => setIsCreateFgModalOpen(true)}
-              style={{ backgroundColor: "#10B981", borderColor: "#10B981" }}
-            >
-              Packaging Run → FG Pallet
-            </Button>
-          </div>
-        </div>
-
-        {/* Flow Navigation Tabs */}
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", borderBottom: "1px solid var(--border-subtle)", paddingBottom: "10px" }}>
-          <Button
-            variant={activeFlowTab === "rm-issue" ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setActiveFlowTab("rm-issue")}
-          >
-            1. Raw Materials ({(flowSummary.rawMaterials || []).length})
-          </Button>
-          <Button
-            variant={activeFlowTab === "wip-tanks" ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setActiveFlowTab("wip-tanks")}
-          >
-            2. WIP Lots & Tanks ({(flowSummary.wipLots || []).length})
-          </Button>
-          <Button
-            variant={activeFlowTab === "pkg-stage" ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setActiveFlowTab("pkg-stage")}
-          >
-            3. Packaging Staging ({(flowSummary.packagingMaterials || []).length})
-          </Button>
-          <Button
-            variant={activeFlowTab === "movements" ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setActiveFlowTab("movements")}
-          >
-            4. Separated Movements
-          </Button>
-          <Button
-            variant={activeFlowTab === "pkg-run" ? "primary" : "ghost"}
-            size="sm"
-            onClick={() => setActiveFlowTab("pkg-run")}
-          >
-            5. Finished Goods Pallets ({(flowSummary.finishedGoods || []).length})
-          </Button>
-        </div>
-
-        {/* TAB 1: RAW MATERIALS ISSUE FOR PROCESSING */}
-        {activeFlowTab === "rm-issue" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-              <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                Active raw material inventory available for processing batch formulation. Real-time balance deductions prevent negative stock.
-              </div>
-              <Button variant="outline" size="sm" icon={Plus} onClick={() => setIsIssueRmModalOpen(true)}>
-                Issue to Processing Batch
-              </Button>
-            </div>
-
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "11px", letterSpacing: "0.5px" }}>
-                    <th style={{ padding: "10px 12px" }}>Lot Number</th>
-                    <th style={{ padding: "10px 12px" }}>Available Balance</th>
-                    <th style={{ padding: "10px 12px" }}>Initial Receipt</th>
-                    <th style={{ padding: "10px 12px" }}>Supplier</th>
-                    <th style={{ padding: "10px 12px" }}>Status</th>
-                    <th style={{ padding: "10px 12px", textAlign: "right" }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(flowSummary.rawMaterials || []).length === 0 ? (
-                    <tr>
-                      <td colSpan="6" style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)" }}>
-                        No raw material lots found in inventory. Receive material via Inbound Receiving or click "Issue Raw Material" to record stock.
-                      </td>
-                    </tr>
-                  ) : (
-                    (flowSummary.rawMaterials || []).map((lot) => (
-                      <tr key={lot.id} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                        <td style={{ padding: "12px", fontWeight: 700, color: "#FFFFFF" }}>
-                          {lot.lotNumber}
-                        </td>
-                        <td style={{ padding: "12px", color: Number(lot.quantity) < 200 ? "#F59E0B" : "#10B981", fontWeight: 600 }}>
-                          {Number(lot.quantity).toLocaleString()} {lot.uom}
-                        </td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>
-                          {Number(lot.initialQuantity).toLocaleString()} {lot.uom}
-                        </td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>
-                          {lot.supplier || "—"}
-                        </td>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant={lot.status === "RELEASED" ? "emerald" : "warning"} size="sm">
-                            {lot.status}
-                          </Badge>
-                        </td>
-                        <td style={{ padding: "12px", textAlign: "right" }}>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => openIssueModalForLot(lot)}
-                          >
-                            Issue to Batch
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: WIP / SEMI-FINISHED LOT INVENTORY & TANK/SILO LOCATIONS */}
-        {activeFlowTab === "wip-tanks" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-              <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                Intermediate liquid lots formulated from processing batches stored in aseptic tanks and bulk silos.
-              </div>
-              <Button variant="outline" size="sm" icon={Plus} onClick={() => setIsCreateWipModalOpen(true)}>
-                Register WIP Lot
-              </Button>
-            </div>
-
-            {/* Tanks / Silos Visual Grid */}
-            <div className="grid-3">
-              {(flowSummary.tankLocations || []).map((tank) => (
-                <div
-                  key={tank.id}
-                  style={{
-                    backgroundColor: "rgba(255, 255, 255, 0.03)",
-                    border: "1px solid var(--border-subtle)",
-                    borderRadius: "8px",
-                    padding: "14px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "8px"
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontWeight: 700, color: "#FFFFFF", fontSize: "14px" }}>{tank.location}</span>
-                    <Badge variant={tank.status === "Occupied" ? "primary" : "emerald"} size="sm">
-                      {tank.status}
-                    </Badge>
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>{tank.zone}</div>
-                  <div style={{ marginTop: "4px", fontSize: "13px", color: "#E2E8F0" }}>
-                    <strong>Material:</strong> {tank.material}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                    Lot: <strong style={{ color: "#38BDF8" }}>{tank.batchLot || "N/A"}</strong>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", marginTop: "auto", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.05)", fontSize: "12px" }}>
-                    <span>Volume: <strong style={{ color: "#FFFFFF" }}>{tank.quantity}</strong></span>
-                    <span style={{ color: "#38BDF8" }}>{tank.temp || "4.0°C"}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* WIP Lots Table */}
-            <div style={{ marginTop: "8px" }}>
-              <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "10px" }}>
-                Active Semi-Finished / WIP Lots
-              </h4>
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
-                  <thead>
-                    <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "11px" }}>
-                      <th style={{ padding: "10px 12px" }}>WIP Lot Number</th>
-                      <th style={{ padding: "10px 12px" }}>Associated Batch</th>
-                      <th style={{ padding: "10px 12px" }}>Current Volume</th>
-                      <th style={{ padding: "10px 12px" }}>QA Status</th>
-                      <th style={{ padding: "10px 12px" }}>Timestamp</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(flowSummary.wipLots || []).length === 0 ? (
-                      <tr>
-                        <td colSpan="5" style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>
-                          No WIP lots currently stored in tanks.
-                        </td>
-                      </tr>
-                    ) : (
-                      (flowSummary.wipLots || []).map((wip) => (
-                        <tr key={wip.id} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                          <td style={{ padding: "12px", fontWeight: 700, color: "#38BDF8" }}>{wip.lotNumber}</td>
-                          <td style={{ padding: "12px", color: "#FFFFFF" }}>{wip.batchNumber}</td>
-                          <td style={{ padding: "12px", color: "#10B981", fontWeight: 600 }}>{Number(wip.quantity).toLocaleString()} {wip.uom}</td>
-                          <td style={{ padding: "12px" }}>
-                            <Badge variant="emerald" size="sm">{wip.status || "RELEASED"}</Badge>
-                          </td>
-                          <td style={{ padding: "12px", color: "var(--text-muted)", fontSize: "12px" }}>
-                            {wip.createdAt ? new Date(wip.createdAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "Active"}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 3: PACKAGING MATERIAL STAGING / ISSUE */}
-        {activeFlowTab === "pkg-stage" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            {/* Live Planned Production Orders from Planner requiring Packaging Staging */}
-            {activeProductionOrders.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {activeProductionOrders.map((order) => (
-                  <div key={order.id} style={{ backgroundColor: "rgba(56, 189, 248, 0.08)", border: "1px solid rgba(56, 189, 248, 0.25)", borderRadius: "10px", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <Badge variant="primary" size="sm">PLANNER WORK ORDER</Badge>
-                        <strong style={{ color: "#FFFFFF", fontSize: "14px" }}>{order.orderNumber}</strong>
-                        <span style={{ color: "#38BDF8", fontSize: "13px" }}>— {order.sku?.name || "Unassigned SKU"}{order.sku?.skuCode ? ` (${order.sku.skuCode})` : ""}</span>
-                      </div>
-                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                        Assigned Line: <strong style={{ color: "#FFFFFF" }}>{order.line?.name || "Unassigned Line"}</strong> | Target Volume: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong> | Status: <strong style={{ color: order.status === "RUNNING" ? "#10B981" : "#F59E0B" }}>{order.status}</strong>
-                      </div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon={Boxes}
-                      onClick={() => {
-                        setStagePkgForm(prev => ({
-                          ...prev,
-                          packagingLine: order.line?.name || "",
-                          runNumber: order.orderNumber,
-                          notes: `Staging packaging for Planner Order ${order.orderNumber}`
-                        }));
-                        setIsStagePkgModalOpen(true);
-                      }}
-                    >
-                      Stage Packaging{order.line?.name ? ` for ${order.line.name}` : ""}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-              <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                Packaging components (cans, bottles, corrugated boxes, closures) available for staging directly to canning & bottling lines.
-              </div>
-              <Button variant="outline" size="sm" icon={Plus} onClick={() => setIsStagePkgModalOpen(true)}>
-                Stage Packaging Material
-              </Button>
-            </div>
-
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "11px" }}>
-                    <th style={{ padding: "10px 12px" }}>Packaging Lot</th>
-                    <th style={{ padding: "10px 12px" }}>Available Stock</th>
-                    <th style={{ padding: "10px 12px" }}>Initial Units</th>
-                    <th style={{ padding: "10px 12px" }}>Supplier</th>
-                    <th style={{ padding: "10px 12px" }}>Status</th>
-                    <th style={{ padding: "10px 12px", textAlign: "right" }}>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(flowSummary.packagingMaterials || []).length === 0 ? (
-                    <tr>
-                      <td colSpan="6" style={{ padding: "20px", textAlign: "center", color: "var(--text-muted)" }}>
-                        No packaging materials found in database.
-                      </td>
-                    </tr>
-                  ) : (
-                    (flowSummary.packagingMaterials || []).map((lot) => (
-                      <tr key={lot.id} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                        <td style={{ padding: "12px", fontWeight: 700, color: "#FFFFFF" }}>{lot.lotNumber}</td>
-                        <td style={{ padding: "12px", color: "#10B981", fontWeight: 600 }}>
-                          {Number(lot.quantity).toLocaleString()} {lot.uom}
-                        </td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>
-                          {Number(lot.initialQuantity).toLocaleString()} {lot.uom}
-                        </td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>{lot.supplier}</td>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant="emerald" size="sm">{lot.status}</Badge>
-                        </td>
-                        <td style={{ padding: "12px", textAlign: "right" }}>
-                          <Button variant="secondary" size="sm" onClick={() => openStageModalForLot(lot)}>
-                            Stage to Line
-                          </Button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: SEPARATE PROCESSING AND PACKAGING MATERIAL MOVEMENTS */}
-        {activeFlowTab === "movements" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-              <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                Segregated audit log separating Processing Movements (raw material additions to batches) from Packaging Movements (materials issued to packing lines).
-              </div>
-
-              {/* Filter Pills */}
-              <div style={{ display: "flex", gap: "6px" }}>
-                <Button
-                  variant={movementCategoryFilter === "all" ? "primary" : "secondary"}
-                  size="sm"
-                  onClick={() => setMovementCategoryFilter("all")}
-                >
-                  All Movements
-                </Button>
-                <Button
-                  variant={movementCategoryFilter === "processing" ? "primary" : "secondary"}
-                  size="sm"
-                  onClick={() => setMovementCategoryFilter("processing")}
-                >
-                  Processing Only
-                </Button>
-                <Button
-                  variant={movementCategoryFilter === "packaging" ? "primary" : "secondary"}
-                  size="sm"
-                  onClick={() => setMovementCategoryFilter("packaging")}
-                >
-                  Packaging Only
-                </Button>
-              </div>
-            </div>
-
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "11px" }}>
-                    <th style={{ padding: "10px 12px" }}>Movement Type</th>
-                    <th style={{ padding: "10px 12px" }}>Classification</th>
-                    <th style={{ padding: "10px 12px" }}>Lot Number</th>
-                    <th style={{ padding: "10px 12px" }}>Quantity</th>
-                    <th style={{ padding: "10px 12px" }}>Destination / Target</th>
-                    <th style={{ padding: "10px 12px" }}>Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {displayedMovements.length === 0 ? (
-                    <tr>
-                      <td colSpan="6" style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)" }}>
-                        No transactions recorded in this category yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    displayedMovements.map((m, idx) => (
-                      <tr key={m.id || idx} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant={m.type === "CONSUMPTION" ? "danger" : m.type === "ISSUE" ? "warning" : "emerald"} size="sm">
-                            {m.type}
-                          </Badge>
-                        </td>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant={m.category === "PROCESSING" ? "primary" : "secondary"} size="sm">
-                            {m.category}
-                          </Badge>
-                        </td>
-                        <td style={{ padding: "12px", fontWeight: 700, color: "#FFFFFF" }}>{m.lotNumber}</td>
-                        <td style={{ padding: "12px", color: m.type === "CONSUMPTION" || m.type === "ISSUE" ? "#EF4444" : "#10B981", fontWeight: 600 }}>
-                          {m.type === "CONSUMPTION" || m.type === "ISSUE" ? "-" : "+"}{Number(m.quantity).toLocaleString()} {m.uom}
-                        </td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>{m.reference}</td>
-                        <td style={{ padding: "12px", color: "var(--text-muted)", fontSize: "12px" }}>
-                          {m.timestamp || (m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Just now")}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: PACKAGING RUN → FINISHED GOODS & PALLET CREATION */}
-        {activeFlowTab === "pkg-run" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-            {/* Live Planned Output from Planner ready for FG Pallet Creation */}
-            {activeProductionOrders.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {activeProductionOrders.map((order) => (
-                  <div key={order.id} style={{ backgroundColor: "rgba(16, 185, 129, 0.08)", border: "1px solid rgba(16, 185, 129, 0.25)", borderRadius: "10px", padding: "14px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <Badge variant="emerald" size="sm">
-                          {order.status === "RUNNING" ? "PRODUCTION OUTPUT ACTIVE" : "PLANNER OUTPUT SCHEDULED"}
-                        </Badge>
-                        <strong style={{ color: "#FFFFFF", fontSize: "14px" }}>{order.orderNumber}</strong>
-                        <span style={{ color: "#10B981", fontSize: "13px" }}>— {order.sku?.name || "Unassigned SKU"}</span>
-                      </div>
-                      <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                        Target Output: <strong style={{ color: "#FFFFFF" }}>{Number(order.targetQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong>{order.line?.name ? ` on ${order.line.name}` : ""}
-                        {Number(order.producedQuantity) > 0 && (
-                          <> &nbsp;|&nbsp; Produced so far: <strong style={{ color: "#10B981" }}>{Number(order.producedQuantity).toLocaleString()} {order.sku?.uom || "Units"}</strong></>
-                        )}
-                      </div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      icon={ShieldCheck}
-                      style={{ backgroundColor: "#10B981", borderColor: "#10B981" }}
-                      onClick={() => {
-                        setCreateFgForm(prev => ({
-                          ...prev,
-                          sku: order.sku?.skuCode || "",
-                          productName: order.sku?.name || "",
-                          batchNumber: order.orderNumber,
-                          wipLotNumber: `WIP-${order.orderNumber}`,
-                          quantity: `${Number(order.targetQuantity).toLocaleString()} ${order.sku?.uom || "Units"}`,
-                          notes: `Packaging output for ${order.orderNumber}`
-                        }));
-                        setIsCreateFgModalOpen(true);
-                      }}
-                    >
-                      Create Finished Pallet{order.sku?.name ? ` for ${order.sku.name}` : ""}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-              <div>
-                <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-                  Packaging Run Output & High-Bay Pallet Registry
-                </div>
-                <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                  Registers completed packaging runs into Warehouse Finished Goods inventory with 360° parent-lot genealogy links and QA status.
-                </div>
-              </div>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={Plus}
-                onClick={() => setIsCreateFgModalOpen(true)}
-                style={{ backgroundColor: "#10B981", borderColor: "#10B981" }}
-              >
-                Create FG Pallet
-              </Button>
-            </div>
-
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px", textAlign: "left" }}>
-                <thead>
-                  <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-muted)", textTransform: "uppercase", fontSize: "11px" }}>
-                    <th style={{ padding: "10px 12px" }}>Pallet Serial</th>
-                    <th style={{ padding: "10px 12px" }}>Finished Lot</th>
-                    <th style={{ padding: "10px 12px" }}>SKU & Product</th>
-                    <th style={{ padding: "10px 12px" }}>Quantity</th>
-                    <th style={{ padding: "10px 12px" }}>Location</th>
-                    <th style={{ padding: "10px 12px" }}>QA Status</th>
-                    <th style={{ padding: "10px 12px" }}>Shipment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(flowSummary.finishedGoods || []).length === 0 ? (
-                    <tr>
-                      <td colSpan="7" style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)" }}>
-                        No finished goods pallets recorded. Click "Create FG Pallet" to generate a pallet from a packaging run.
-                      </td>
-                    </tr>
-                  ) : (
-                    (flowSummary.finishedGoods || []).map((fg) => (
-                      <tr key={fg.id} style={{ borderBottom: "1px solid rgba(255, 255, 255, 0.05)" }}>
-                        <td style={{ padding: "12px", fontWeight: 700, color: "#10B981" }}>{fg.palletSerial}</td>
-                        <td style={{ padding: "12px", fontWeight: 600, color: "#FFFFFF" }}>{fg.finishedLot}</td>
-                        <td style={{ padding: "12px" }}>
-                          <div><strong style={{ color: "#FFFFFF" }}>{fg.sku}</strong></div>
-                          <div style={{ fontSize: "11px", color: "var(--text-secondary)" }}>{fg.productName}</div>
-                        </td>
-                        <td style={{ padding: "12px", color: "#FFFFFF" }}>{fg.quantity}</td>
-                        <td style={{ padding: "12px", color: "var(--text-secondary)" }}>{fg.location}</td>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant={fg.qaStatus === "QA Released" ? "emerald" : "warning"} size="sm">
-                            {fg.qaStatus}
-                          </Badge>
-                        </td>
-                        <td style={{ padding: "12px" }}>
-                          <Badge variant="primary" size="sm">
-                            {fg.shipmentStatus || "Ready to Ship"}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </Card>
 
       {/* ========================================================================= */}
       {/* MODAL 1: ISSUE RAW MATERIAL TO PROCESSING BATCH                           */}
@@ -1560,13 +950,13 @@ export function WarehouseDashboard() {
       </Modal>
 
       {/* ========================================================================= */}
-      {/* MODAL 4: PACKAGING RUN → FINISHED GOODS & PALLET CREATION                 */}
+      {/* MODAL 4: PACKAGING RUN â†’ FINISHED GOODS & PALLET CREATION                 */}
       {/* ========================================================================= */}
       <Modal
         isOpen={isCreateFgModalOpen}
         onClose={() => setIsCreateFgModalOpen(false)}
-        title="Packaging Run → Finished Goods Pallet Creation"
-        subtitle="Creates Finished Goods lot & pallet serial with full 360° parent lot traceability & QA status."
+        title="Packaging Run â†’ Finished Goods Pallet Creation"
+        subtitle="Creates Finished Goods lot & pallet serial with full 360Â° parent lot traceability & QA status."
       >
         <form onSubmit={handleExecuteCreateFg} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ display: "flex", gap: "12px" }}>

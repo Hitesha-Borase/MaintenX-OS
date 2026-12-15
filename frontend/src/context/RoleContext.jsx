@@ -204,9 +204,6 @@ export const NAVIGATION_CONFIG = {
     { label: "Dashboard", path: "/linelead/dashboard", icon: "LayoutDashboard" },
     { label: "Hourly Output", path: "/linelead/hb-management", icon: "Clock" },
     { label: "Downtime & Stops", path: "/linelead/downtime-loss", icon: "AlertTriangle" },
-    { label: "Setup & Cleaning", path: "/linelead/changeover", icon: "Layers" },
-    { label: "Operators & Shift", path: "/linelead/staffing", icon: "Users" },
-    { label: "Line Output", path: "/linelead/production-performance", icon: "LineChart" },
     { label: "Issue Recovery", path: "/linelead/recovery-management", icon: "Zap" },
     { label: "Alerts & Help", path: "/linelead/escalations", icon: "AlertOctagon" },
     { label: "Notifications", path: "/linelead/notifications", icon: "Bell" },
@@ -214,148 +211,46 @@ export const NAVIGATION_CONFIG = {
   ],
   supervisor: [
     { label: "Dashboard", path: "/supervisor/dashboard", icon: "LayoutDashboard" },
-    { label: "Department Schedule", path: "/supervisor/dept-schedule", icon: "CalendarRange" },
+    { label: "Shift & Labour Allocation", path: "/supervisor/labour/staffing", icon: "CalendarRange" },
     {
-      group: "Manage People",
+      group: "Production Monitoring / Sign-off",
       items: [
-        { label: "Employee / Operator List", path: "/supervisor/labour/workforce", icon: "Users" },
-        { label: "Labour", path: "/supervisor/labour/time", icon: "Clock" },
-        { label: "Hourly Production", path: "/supervisor/hb-management", icon: "Activity" },
-        { label: "Skills", path: "/supervisor/labour/skills", icon: "Award" },
-        { label: "Training", path: "/supervisor/labour/training", icon: "BookOpen" },
-        { label: "Productivity", path: "/supervisor/labour/performance", icon: "LineChart" },
-        { label: "Shift Management", path: "/supervisor/labour/staffing", icon: "CalendarRange" }
+        { label: "Production Monitoring", path: "/supervisor/production/performance", icon: "LineChart" },
+        { label: "Approvals & Sign-off", path: "/supervisor/approvals", icon: "FileCheck" }
       ]
     },
-    {
-      group: "Production",
-      items: [
-        { label: "Production Performance", path: "/supervisor/production/performance", icon: "LineChart" }
-      ]
-    },
-    {
-      group: "Quality",
-      items: [
-        { label: "Holds", path: "/supervisor/quality/holds", icon: "ShieldAlert" }
-      ]
-    },
-    { label: "Recovery", path: "/supervisor/recovery", icon: "Zap" },
-    { label: "Approvals", path: "/supervisor/approvals", icon: "FileCheck" },
-    { label: "Reports", path: "/supervisor/reports", icon: "FileSpreadsheet" },
-    { label: "Notifications", path: "/supervisor/notifications", icon: "Bell" },
-    { label: "Profile", path: "/supervisor/profile", icon: "User" }
+    { label: "Exceptions & Escalations", path: "/supervisor/exceptions", icon: "AlertOctagon" },
+    { label: "Shift Handoff", path: "/supervisor/shift-handoff", icon: "Users" }
   ],
   planner: [
     { label: "Dashboard", path: "/planner/dashboard", icon: "LayoutDashboard" },
-    {
-      group: "Demand",
-      items: [
-        { label: "Customer Orders", path: "/planner/demand/customer-orders", icon: "FileText" },
-        { label: "Order Status", path: "/planner/demand/order-status", icon: "ShieldAlert" },
-        { label: "Shipments Demand", path: "/planner/demand/shipments", icon: "ShoppingBag" }
-      ]
-    },
-    {
-      group: "Forecast",
-      items: [
-        { label: "Demand History", path: "/planner/forecast/history", icon: "Clock" },
-        { label: "Forecast", path: "/planner/forecast/run", icon: "LineChart" },
-        { label: "Forecast Overrides", path: "/planner/forecast/overrides", icon: "Settings" },
-        { label: "Promotion / Event Uplift", path: "/planner/forecast/promotions", icon: "TrendingUp" }
-      ]
-    },
-    {
-      group: "MRP",
-      items: [
-        { label: "Net Requirements", path: "/planner/mrp/net-requirements", icon: "Layers" },
-        { label: "Material Shortages", path: "/planner/mrp/shortages", icon: "AlertTriangle" },
-        { label: "Safety Stock", path: "/planner/mrp/safety-stock", icon: "Package" },
-        { label: "Supply & Demand", path: "/planner/mrp/supply-demand", icon: "Boxes" },
-        { label: "Service Risk", path: "/planner/mrp/service-risk", icon: "ShieldAlert" }
-      ]
-    },
-    {
-      group: "APS / Scheduling",
-      items: [
-        { label: "Capacity Planning", path: "/planner/aps/capacity", icon: "CalendarRange" },
-        { label: "APS Scheduler", path: "/planner/aps/scheduler", icon: "BrainCircuit" },
-        { label: "Work Center Capacity", path: "/planner/aps/work-centers", icon: "Factory" },
-        { label: "Changeovers", path: "/planner/aps/changeovers", icon: "Layers" },
-        { label: "Schedule Versions", path: "/planner/aps/versions", icon: "FileText" },
-        { label: "Schedule Validation", path: "/planner/aps/validation", icon: "ShieldCheck" },
-        { label: "Publish Schedule", path: "/planner/aps/publish", icon: "FileCheck" }
-      ]
-    },
     { label: "Production Orders", path: "/planner/production-orders", icon: "Factory" },
+    { label: "Forecast", path: "/planner/forecast/run", icon: "TrendingUp" },
     { label: "Material Reservation", path: "/planner/material-reservation", icon: "Package" },
     { label: "Planning Reports", path: "/planner/planning-reports", icon: "FileSpreadsheet" },
-    { label: "Planning Assistant", path: "/planner/ai-assistant", icon: "BrainCircuit" },
     { label: "Notifications", path: "/planner/notifications", icon: "Bell" },
     { label: "Profile", path: "/planner/profile", icon: "User" }
   ],
   warehouse: [
     { label: "Dashboard", path: "/warehouse/dashboard", icon: "LayoutDashboard" },
-    { label: "WMS Operations", path: "/warehouse/wms", icon: "Boxes" },
-    {
-      group: "Purchasing",
-      items: [
-        { label: "Purchasing & POs", path: "/warehouse/purchasing", icon: "ShoppingBag" },
-        { label: "Supplier Scorecards", path: "/warehouse/suppliers", icon: "Building2" }
-      ]
-    },
-    {
-      group: "Receiving",
-      items: [
-        { label: "Incoming Deliveries", path: "/warehouse/receiving/incoming", icon: "Clock" },
-        { label: "Receive Material", path: "/warehouse/receiving/receive", icon: "FileText" },
-        { label: "Barcode / QR Scan", path: "/warehouse/receiving/scan", icon: "Smartphone" }
-      ]
-    },
+    { label: "Receive Material", path: "/warehouse/receiving/receive", icon: "FileText" },
+    { label: "Barcode / QR Scan", path: "/warehouse/receiving/scan", icon: "QrCode" },
     {
       group: "Inventory",
       items: [
         { label: "Raw Materials", path: "/warehouse/inventory/raw", icon: "Package" },
-        { label: "Packaging Materials", path: "/warehouse/inventory/packaging", icon: "Layers" },
         { label: "Finished Goods", path: "/warehouse/inventory/finished-goods", icon: "ShoppingBag" },
         { label: "Inventory Lots", path: "/warehouse/inventory/lots", icon: "Layers" }
       ]
     },
     {
-      group: "Locations",
-      items: [
-        { label: "Warehouses", path: "/warehouse/locations/list", icon: "Factory" },
-        { label: "Bins / Racks", path: "/warehouse/locations/bins", icon: "Layers" },
-        { label: "Staging", path: "/warehouse/locations/staging", icon: "CalendarRange" },
-        { label: "Location Transfers", path: "/warehouse/locations/transfers", icon: "Shuffle" }
-      ]
-    },
-    {
-      group: "Inventory Operations",
-      items: [
-        { label: "Material Movements", path: "/warehouse/ops/movements", icon: "Clock" },
-        { label: "Transfers", path: "/warehouse/ops/transfers", icon: "Shuffle" },
-        { label: "Cycle Counts", path: "/warehouse/ops/cycle-counts", icon: "CheckCircle" },
-        { label: "Adjustments", path: "/warehouse/ops/adjustments", icon: "Settings" }
-      ]
-    },
-    {
-      group: "Picking",
-      items: [
-        { label: "Pick Lists", path: "/warehouse/picking/lists", icon: "FileText" },
-        { label: "Picking Execution", path: "/warehouse/picking/execution", icon: "CheckSquare" }
-      ]
-    },
-    { label: "Pallets & Containers", path: "/warehouse/pallets-containers", icon: "Boxes" },
-    {
-      group: "Shipping",
+      group: "Outbound Shipping",
       items: [
         { label: "Shipment Orders", path: "/warehouse/shipping/orders", icon: "FileText" },
-        { label: "Dispatch", path: "/warehouse/shipping/dispatch", icon: "Send" },
-        { label: "Shipment Tracking", path: "/warehouse/shipping/tracking", icon: "Clock" }
+        { label: "Dispatch", path: "/warehouse/shipping/dispatch", icon: "Send" }
       ]
     },
     { label: "Traceability", path: "/warehouse/traceability", icon: "SearchCode" },
-    { label: "Reports", path: "/warehouse/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/warehouse/notifications", icon: "Bell" },
     { label: "Profile", path: "/warehouse/profile", icon: "User" }
   ],
@@ -471,42 +366,13 @@ export const NAVIGATION_CONFIG = {
     { label: "Profile", path: "/ci/profile", icon: "User" }
   ],
   plant_manager: [
-    {
-      group: "Dashboards",
-      items: [
-        { label: "Plant Dashboard", path: "/command-center", icon: "LayoutDashboard" }
-      ]
-    },
-    {
-      group: "Production",
-      items: [
-        { label: "Floor Dashboard", path: "/production", icon: "Factory" },
-        { label: "Production Orders", path: "/production/orders", icon: "Layers" },
-        { label: "Batches (Electronic Record)", path: "/production/batches", icon: "Boxes" },
-        { label: "Downtime & Loss", path: "/production/downtime-loss", icon: "AlertTriangle" },
-        { label: "Shift Performance", path: "/production/shift-performance", icon: "Users" },
-        { label: "Machine Efficiency", path: "/performance/oee", icon: "Gauge" }
-      ]
-    },
-    {
-      group: "Quality",
-      items: [
-        { label: "Quality Dashboard", path: "/quality", icon: "LayoutDashboard" },
-        { label: "Quarantine Holds", path: "/quality/events/holds", icon: "AlertOctagon" },
-        { label: "Deviations", path: "/quality/events/deviations", icon: "AlertTriangle" },
-        { label: "Release Queue", path: "/quality/release/queue", icon: "FileCheck" }
-      ]
-    },
-    { label: "Inventory", path: "/inventory", icon: "Package" },
-    {
-      group: "Maintenance",
-      items: [
-        { label: "Maintenance Dashboard", path: "/maintenance", icon: "Wrench" },
-        { label: "Work Orders", path: "/maintenance/work-orders", icon: "FileText" },
-        { label: "Breakdowns", path: "/maintenance/breakdowns", icon: "AlertOctagon" }
-      ]
-    },
-    { label: "Reports", path: "/reports", icon: "FileSpreadsheet" }
+    { label: "Dashboard", path: "/command-center", icon: "LayoutDashboard" },
+    { label: "Production Overview", path: "/production", icon: "Factory" },
+    { label: "Quality & Holds", path: "/quality/events/holds", icon: "AlertOctagon" },
+    { label: "Maintenance & Downtime", path: "/maintenance/breakdowns", icon: "Wrench" },
+    { label: "Shift Handoffs", path: "/supervisor/shift-handoff", icon: "Users" },
+    { label: "Notifications", path: "/notifications", icon: "Bell" },
+    { label: "Profile", path: "/profile", icon: "User" }
   ],
   executive: [
     { label: "Executive Dashboard", path: "/executive/dashboard", icon: "LayoutDashboard" },
@@ -520,34 +386,10 @@ export const NAVIGATION_CONFIG = {
       group: "Cost & Savings",
       items: [
         { label: "Production Cost", path: "/executive/finance/manufacturing", icon: "DollarSign" },
-        { label: "Budget vs Actual", path: "/executive/finance/variance", icon: "LineChart" },
         { label: "Material Cost", path: "/executive/finance/material", icon: "Package" },
-        { label: "Labour Cost", path: "/executive/finance/labour", icon: "Users" },
-        { label: "Machine Cost", path: "/executive/finance/machine", icon: "Settings" },
-        { label: "Scrap / Rework Cost", path: "/executive/finance/scrap", icon: "Trash2" },
-        { label: "Cost Savings", path: "/executive/finance/ci-savings", icon: "TrendingUp" }
+        { label: "Machine Cost", path: "/executive/finance/machine", icon: "Settings" }
       ]
     },
-    {
-      group: "Business Performance",
-      items: [
-        { label: "Trends", path: "/executive/business/trends", icon: "TrendingUp" }
-      ]
-    },
-    {
-      group: "Risk & Opportunity",
-      items: [
-        { label: "Risks", path: "/executive/risk/risks", icon: "AlertTriangle" },
-        { label: "Opportunities", path: "/executive/risk/opportunities", icon: "Zap" }
-      ]
-    },
-    {
-      group: "AI",
-      items: [
-        { label: "Executive AI Briefing", path: "/executive/ai/briefing", icon: "BrainCircuit" }
-      ]
-    },
-    { label: "Reports", path: "/executive/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/executive/notifications", icon: "Bell" },
     { label: "Profile", path: "/executive/profile", icon: "User" }
   ],
@@ -571,56 +413,25 @@ export const NAVIGATION_CONFIG = {
       group: "Administration",
       items: [
         { label: "User Management", path: "/users", icon: "Users" },
-        { label: "User Invitations", path: "/users/invitations", icon: "Users" },
-        { label: "User Status", path: "/users/status", icon: "Activity" },
-        { label: "User Activity", path: "/users/activity", icon: "Clock" },
         { label: "Roles & Permissions", path: "/roles", icon: "ShieldCheck" },
-        { label: "Permission Matrix", path: "/roles/permissions", icon: "KeyRound" },
-        { label: "Role Mapping", path: "/roles/mapping", icon: "Users" },
-        { label: "Approval Permissions", path: "/roles/approval-permissions", icon: "FileCheck" },
-        { label: "Security", path: "/security", icon: "Lock" },
-        { label: "System Configuration", path: "/configuration", icon: "Sliders" },
-        { label: "Activity History", path: "/audit-logs", icon: "FileText" },
-        { label: "Reports", path: "/system-reports", icon: "FileSpreadsheet" },
-        { label: "Support & Helpdesk", path: "/support", icon: "Headset" }
+        { label: "Configuration", path: "/configuration", icon: "Sliders" },
+        { label: "Audit Logs", path: "/audit-logs", icon: "FileText" }
       ]
     },
     {
       group: "Organization",
       items: [
-        { label: "Companies", path: "/organization/companies", icon: "Building2" },
         { label: "Plants", path: "/organization/plants", icon: "Factory" },
-        { label: "Departments", path: "/organization/departments", icon: "Users" },
-        { label: "Production Lines", path: "/organization/lines", icon: "Layers" },
-        { label: "Work Centers", path: "/organization/work-centers", icon: "Factory" }
+        { label: "Production Lines", path: "/organization/lines", icon: "Layers" }
       ]
     },
     {
       group: "Master Data",
       items: [
         { label: "Products & Materials", path: "/master-data/items", icon: "Package" },
-        { label: "Product Families", path: "/master-data/product-families", icon: "Boxes" },
-        { label: "Units of Measure", path: "/master-data/uom", icon: "Sliders" },
-        { label: "Packaging", path: "/master-data/packaging", icon: "Package" },
-        { label: "BOMs & Routings", path: "/master-data/bom", icon: "FileText" },
-        { label: "Routings", path: "/master-data/routings", icon: "Layers" },
-        { label: "Operations", path: "/master-data/operations", icon: "Settings" },
-        { label: "Line Targets", path: "/master-data/line-targets", icon: "Gauge" },
-        { label: "Changeover Matrix", path: "/master-data/changeover-matrix", icon: "Shuffle" },
-        { label: "Sanitation & Allergens", path: "/master-data/sanitation-allergens", icon: "ShieldCheck" },
-        { label: "Skills", path: "/master-data/skills", icon: "Award" },
-        { label: "Quality Specifications", path: "/master-data/quality-specs", icon: "ShieldCheck" },
-        { label: "CCP Limits", path: "/master-data/ccp-limits", icon: "AlertTriangle" },
-        { label: "Machine Capability", path: "/master-data/machine-capability", icon: "Wrench" }
-      ]
-    },
-    {
-      group: "Integrations & Data Health",
-      items: [
-        { label: "ERP Integration", path: "/integrations/erp", icon: "Server" },
-        { label: "Barcode Integration", path: "/integrations/barcode", icon: "Smartphone" },
-        { label: "Missing Data", path: "/data-health/missing-data", icon: "AlertTriangle" },
-        { label: "Duplicate Data", path: "/data-health/duplicates", icon: "FileText" }
+        { label: "Product Groups", path: "/master-data/product-families", icon: "Layers" },
+        { label: "BOMs / Recipes", path: "/master-data/bom", icon: "FileText" },
+        { label: "Assets / Machines", path: "/master-data/machine-capability", icon: "Wrench" }
       ]
     }
   ]

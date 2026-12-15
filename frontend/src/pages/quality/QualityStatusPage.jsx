@@ -32,12 +32,12 @@ export function QualityStatusPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [formData, setFormData] = useState({
-    parameter: "Internal Thermal Core Temp (CCP-1)",
-    line: "LINE-SMK-01 (Thermal Smokehouse Line)",
-    readingValue: "62.4 °C",
-    specRange: "≥ 57.8 °C (Lethality Hold)",
+    parameter: "Brix Sugar Level",
+    line: "Fill Head #6 Discharge",
+    readingValue: "",
+    specRange: "",
     status: "PASS",
-    inspector: "Dr. Rachel Thorne (QA Manager)"
+    inspector: ""
   });
 
   const getParamSummary = (q) => {
@@ -51,7 +51,7 @@ export function QualityStatusPage() {
     if (q.parameters && q.parameters.length > 0) {
       return q.parameters[0].actual;
     }
-    return q.readingValue || "11.9 °Bx";
+    return q.readingValue || "—";
   };
 
   const getSpecSummary = (q) => {
@@ -62,7 +62,7 @@ export function QualityStatusPage() {
   };
 
   const getLine = (q) => {
-    return q.samplePoint || q.line || "Line 1 (Aseptic)";
+    return q.samplePoint || q.line || "—";
   };
 
   const filteredChecks = (qualityChecks || []).filter((c) => {
@@ -84,14 +84,26 @@ export function QualityStatusPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const totalChecks = (qualityChecks || []).length;
+  const passedChecks = (qualityChecks || []).filter((c) => {
+    const s = (c.status || "").toUpperCase();
+    return s === "PASS" || s === "RELEASED";
+  }).length;
+  const holdChecks = (qualityChecks || []).filter((c) => (c.status || "").toUpperCase().includes("HOLD")).length;
+  const failedChecks = (qualityChecks || []).filter((c) => {
+    const s = (c.status || "").toUpperCase();
+    return s.includes("FAIL");
+  }).length;
+  const passRate = totalChecks > 0 ? `${Math.round((passedChecks / totalChecks) * 100)}%` : "—";
+
   const handleAddSubmit = (e) => {
     e.preventDefault();
-    const newId = `QC-2026-${Math.floor(1190 + Math.random() * 90)}`;
+    const newId = `QC-${Date.now()}`;
     const newCheck = {
       id: newId,
-      orderId: "PO-2026-904",
-      batchId: "BAT-2026-0892",
-      productName: "Organic Cold-Pressed Orange Juice 500ml",
+      orderId: "",
+      batchId: "",
+      productName: "",
       checkType: formData.parameter,
       samplePoint: formData.line,
       status: formData.status,
@@ -136,9 +148,9 @@ export function QualityStatusPage() {
         <div style={{ minWidth: "240px", flex: 1 }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "clamp(18px, 4vw, 24px)", fontWeight: 800, color: "var(--text-primary)", letterSpacing: "-0.3px", lineHeight: 1.2 }}>
-              In-Line Quality Status & CCP Inspection Log
+              CCP Inspection Log
             </h1>
-            <Badge variant="emerald">FIRST-PASS YIELD: 99.2%</Badge>
+            {totalChecks > 0 && <Badge variant="emerald">PASS RATE: {passRate}</Badge>}
           </div>
         </div>
 
@@ -164,34 +176,34 @@ export function QualityStatusPage() {
         }}
       >
         <StatCard
-          title="First-Pass Quality Yield"
-          value="99.2%"
-          unit="Pass Rate"
-          trend={{ value: "Target: 99.0%", isPositive: true, text: "" }}
+          title="Pass Rate"
+          value={passRate}
+          unit={`${passedChecks} / ${totalChecks} checks`}
+          trend={{ value: totalChecks > 0 ? "From loaded quality checks" : "No checks loaded", isPositive: true, text: "" }}
           icon={ShieldCheck}
           colorVariant="emerald"
         />
         <StatCard
-          title="Active In-Line CCPs"
-          value="8 / 8"
-          unit="Within Limits"
-          trend={{ value: "Pasteurization & seal tests 100% pass", isPositive: true, text: "" }}
+          title="Checks Loaded"
+          value={String(totalChecks)}
+          unit="Quality checks"
+          trend={{ value: holdChecks > 0 ? `${holdChecks} on hold` : failedChecks > 0 ? `${failedChecks} failed` : "No holds or failures", isPositive: holdChecks === 0 && failedChecks === 0, text: "" }}
           icon={CheckCircle2}
           colorVariant="cyan"
         />
         <StatCard
-          title="Defect Scrap Rate"
-          value="0.8%"
-          unit="Total"
-          trend={{ value: "0.2% below shift ceiling", isPositive: true, text: "" }}
+          title="Failed Checks"
+          value={String(failedChecks)}
+          unit="Out of spec"
+          trend={{ value: failedChecks > 0 ? "Review failed checks" : "No failed checks loaded", isPositive: failedChecks === 0, text: "" }}
           icon={Gauge}
           colorVariant="amber"
         />
         <StatCard
           title="QA Hold Queue"
-          value="1 Lot"
-          unit="Investigating"
-          trend={{ value: "Thermal excursion quarantine", isPositive: false, text: "" }}
+          value={holdChecks > 0 ? `${holdChecks} Lot${holdChecks === 1 ? "" : "s"}` : "0"}
+          unit="On hold"
+          trend={{ value: holdChecks > 0 ? "Quarantine review required" : "No lots on hold", isPositive: holdChecks === 0, text: "" }}
           icon={AlertTriangle}
           colorVariant="rose"
         />
@@ -273,7 +285,7 @@ export function QualityStatusPage() {
                         {getSpecSummary(q)}
                       </td>
                       <td style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-                        {q.inspector || "QA Tech"}
+                        {q.inspector || "—"}
                       </td>
                       <td>
                         <Badge variant={isPass ? "emerald" : isHold ? "amber" : "rose"}>
@@ -341,7 +353,7 @@ export function QualityStatusPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 11.9 °Bx"
+                    placeholder="Enter measured value"
                     value={formData.readingValue}
                     onChange={(e) => setFormData({ ...formData, readingValue: e.target.value })}
                     className="form-input"

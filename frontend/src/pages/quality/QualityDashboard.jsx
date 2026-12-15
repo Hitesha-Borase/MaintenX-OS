@@ -19,16 +19,6 @@ import { Button } from "../../components/common/Button";
 import qualityService from "../../services/qualityService";
 import { useApp } from "../../context/AppContext";
 
-function SectionHeading({ eyebrow, title, description }) {
-  return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
-      <span style={{ color: "#B27E33", fontSize: "10px", fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase" }}>{eyebrow}</span>
-      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>{title}</h2>
-      {description && <span style={{ color: "var(--text-muted)", fontSize: "12px" }}>{description}</span>}
-    </div>
-  );
-}
-
 export function QualityDashboard() {
   const navigate = useNavigate();
   const { selectedPlant } = useApp();
@@ -131,7 +121,7 @@ export function QualityDashboard() {
       {/* KPI Stats — all live from DB */}
       {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertOctagon size={15} /><span>{loadError}</span></div>}
 
-      <SectionHeading eyebrow="Decision view" title="Quality summary" description="Focus first on checks, holds, blocked batches and open investigations." />
+      <h2 style={{ margin: 0, color: "var(--text-primary)", fontSize: "16px", fontWeight: 800 }}>Quality Summary</h2>
       <div className="kpi-grid-responsive grid-4">
         <div onClick={() => navigate("/quality/checks/product")} style={{ cursor: "pointer" }}>
           <StatCard
@@ -174,7 +164,6 @@ export function QualityDashboard() {
         </div>
       </div>
 
-      <SectionHeading eyebrow="Pending inspections" title="Quality actions" description="Start checks, record CCP results, create holds or review releases." />
       {/* Quick Actions */}
       <div>
         <h2 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", marginBottom: "16px" }}>
@@ -202,7 +191,6 @@ export function QualityDashboard() {
         </div>
       </div>
 
-      <SectionHeading eyebrow="Inspection results" title="Quality operations" description="Monitor readiness, CCP checks and release activity." />
       {/* Operational Modules */}
       <div className="grid-3">
         {/* Pre-Op & Sanitation Card */}
@@ -271,7 +259,7 @@ export function QualityDashboard() {
                     borderRadius: "4px", color: "#8B6914",
                     backgroundColor: "rgba(200,149,71,0.15)"
                   }}>
-                    {b.status || "AWAITING"}
+                    {b.status || "—"}
                   </span>
                 </div>
               ))

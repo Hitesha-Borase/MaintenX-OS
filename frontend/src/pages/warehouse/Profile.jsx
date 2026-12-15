@@ -137,11 +137,11 @@ export function Profile() {
         <Card style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: "16px", padding: "24px" }}>
           <div>
             <span style={{ fontSize: "13px", color: "var(--text-secondary)", display: "block", marginBottom: "4px", fontWeight: 600 }}>Cycle Count Accuracy:</span>
-            <span style={{ fontSize: "22px", fontWeight: 800, color: "#C89547" }}>{profile.metrics?.cycleCountAccuracy || "99.7%"}</span>
+            <span style={{ fontSize: "22px", fontWeight: 800, color: "#C89547" }}>{profile.metrics?.cycleCountAccuracy ?? "—"}</span>
           </div>
           <div>
             <span style={{ fontSize: "13px", color: "var(--text-secondary)", display: "block", marginBottom: "4px", fontWeight: 600 }}>Pallets Dispatched:</span>
-            <span style={{ fontSize: "22px", fontWeight: 800, color: "#C89547" }}>{profile.metrics?.palletsDispatched || 452}</span>
+            <span style={{ fontSize: "22px", fontWeight: 800, color: "#C89547" }}>{profile.metrics?.palletsDispatched ?? 0}</span>
           </div>
         </Card>
       </div>

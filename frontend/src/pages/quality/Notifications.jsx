@@ -109,7 +109,7 @@ export function Notifications() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
             <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "#8B6914" }}>
-              Alerts & System Messages
+              Quality Alerts
             </span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
@@ -187,8 +187,8 @@ export function Notifications() {
             <Clock size={22} color="#8B6914" />
           </div>
           <div>
-            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Real-Time Webhook</div>
-            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>Active &bull; 100%</div>
+            <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)" }}>Read Alerts</div>
+            <div style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>{notifications.length - unreadCount}</div>
           </div>
         </Card>
       </div>

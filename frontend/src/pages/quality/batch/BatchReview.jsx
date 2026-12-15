@@ -309,9 +309,9 @@ export function BatchReview() {
                       </div>
                     </td>
                     <td style={{ padding: "16px 20px" }}>
-                      <div style={{ fontSize: "12px", color: "#6B5B4E", fontWeight: 600 }}>{batch.line || "Line 1 (Aseptic Bottling)"}</div>
+                      <div style={{ fontSize: "12px", color: "#6B5B4E", fontWeight: 600 }}>{batch.line || "—"}</div>
                       <span style={{ padding: "2px 8px", borderRadius: "6px", backgroundColor: "rgba(200, 149, 71, 0.15)", color: "#8B6914", fontSize: "11px", fontWeight: 700, marginTop: "4px", display: "inline-block" }}>
-                        {batch.ccpStatus || "PASSED"}
+                        {batch.ccpStatus || "—"}
                       </span>
                     </td>
                     <td style={{ padding: "16px 20px" }}>

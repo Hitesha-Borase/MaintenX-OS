@@ -8,7 +8,6 @@ import {
   KeyRound, 
   Edit3, 
   RefreshCw, 
-  Download, 
   ExternalLink,
   Lock,
   Building
@@ -27,23 +26,18 @@ export function Profile() {
   const [verifyingCertId, setVerifyingCertId] = useState(null);
 
   const [profileData, setProfileData] = useState({
-    name: "Dr. Rachel Thorne",
-    role: "Quality Assurance Lead",
-    badgeTitle: "QA SIGNATORY AUTHORITY",
-    subBadge: "CCP AUDITOR",
-    initials: "RT",
+    name: "",
+    role: "",
+    badgeTitle: "",
+    subBadge: "",
+    initials: "",
     stats: {
-      batchesReviewed: 142,
-      holdsIssued: 3,
-      approvedReleases: 139,
-      complianceScore: "99.4%"
+      batchesReviewed: 0,
+      holdsIssued: 0,
+      approvedReleases: 0,
+      complianceScore: "—"
     },
-    certifications: [
-      { id: 1, name: "HACCP Lead Auditor Certification", status: "ACTIVE", issuer: "SQF / GFSI", validUntil: "2027-12-31" },
-      { id: 2, name: "ISO 22000 Food Safety Management Lead", status: "ACTIVE", issuer: "ISO Global", validUntil: "2027-08-15" },
-      { id: 3, name: "SQF Practitioner Level 3 (High-Risk Processing)", status: "ACTIVE", issuer: "Safe Quality Food Institute", validUntil: "2028-03-30" },
-      { id: 4, name: "21 CFR Part 11 Electronic Signatures Certified", status: "ACTIVE", issuer: "FDA Regulatory Compliance", validUntil: "2026-11-20" }
-    ]
+    certifications: []
   });
 
   const loadProfile = async () => {
@@ -51,7 +45,12 @@ export function Profile() {
       setLoading(true);
       const res = await qualityService.getProfile();
       if (res?.data) {
-        setProfileData(res.data);
+        setProfileData(prev => ({
+          ...prev,
+          ...res.data,
+          stats: { ...prev.stats, ...(res.data.stats || {}) },
+          certifications: Array.isArray(res.data.certifications) ? res.data.certifications : prev.certifications
+        }));
       }
     } catch (err) {
       console.warn("Profile fallback:", err);
@@ -71,7 +70,7 @@ export function Profile() {
       await loadProfile();
       addToast(res?.data?.message || `Verified: ${cert.name} is ACTIVE on registry`, "success");
     } catch (err) {
-      addToast(`Certification ${cert.name} verified successfully!`, "success");
+      addToast(`Certification ${cert.name} could not be verified.`, "error");
     } finally {
       setVerifyingCertId(null);
     }
@@ -100,10 +99,6 @@ export function Profile() {
     }
   };
 
-  const handleDownloadCredentials = () => {
-    addToast("Exporting QA Signatory Authority Credential Badge (PDF)...", "info");
-  };
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "100%", paddingBottom: "40px" }}>
       {/* Header */}
@@ -129,13 +124,6 @@ export function Profile() {
             onClick={() => setIsEditingPin(true)}
           >
             Update Signature PIN
-          </Button>
-          <Button 
-            variant="outline" 
-            icon={Download} 
-            onClick={handleDownloadCredentials}
-          >
-            Export Badge
           </Button>
           <Button variant="outline" icon={RefreshCw} onClick={loadProfile} loading={loading}>
             Refresh
@@ -170,15 +158,15 @@ export function Profile() {
             flexShrink: 0,
             boxShadow: "0 4px 12px rgba(200, 149, 71, 0.3)"
           }}>
-            {profileData.initials || "RT"}
+            {profileData.initials || "QA"}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
             <h3 style={{ fontSize: "20px", fontWeight: 800, color: "#2B1D11", margin: 0 }}>
-              {profileData.name}
+              {profileData.name || "—"}
             </h3>
             <span style={{ fontSize: "14px", color: "var(--text-secondary)", fontWeight: 500 }}>
-              {profileData.role}
+              {profileData.role || "Quality Assurance"}
             </span>
 
             <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
@@ -234,7 +222,7 @@ export function Profile() {
               Batches Reviewed:
             </span>
             <span style={{ fontSize: "28px", fontWeight: 800, color: "#8B6914" }}>
-              {profileData.stats?.batchesReviewed || 142}
+              {profileData.stats?.batchesReviewed ?? 0}
             </span>
           </div>
 
@@ -243,7 +231,7 @@ export function Profile() {
               Holds Issued:
             </span>
             <span style={{ fontSize: "28px", fontWeight: 800, color: "#DC2626" }}>
-              {profileData.stats?.holdsIssued || 3}
+              {profileData.stats?.holdsIssued ?? 0}
             </span>
           </div>
 
@@ -252,7 +240,7 @@ export function Profile() {
               Approved Releases:
             </span>
             <span style={{ fontSize: "22px", fontWeight: 800, color: "#2B1D11" }}>
-              {profileData.stats?.approvedReleases || 139}
+              {profileData.stats?.approvedReleases ?? 0}
             </span>
           </div>
 
@@ -261,7 +249,7 @@ export function Profile() {
               Compliance Rating:
             </span>
             <span style={{ fontSize: "22px", fontWeight: 800, color: "#8B6914" }}>
-              {profileData.stats?.complianceScore || "99.4%"}
+              {profileData.stats?.complianceScore ?? "—"}
             </span>
           </div>
         </Card>
@@ -280,12 +268,12 @@ export function Profile() {
             </p>
           </div>
           <span style={{ fontSize: "12px", fontWeight: 700, background: "rgba(200, 149, 71, 0.15)", color: "#8B6914", padding: "4px 10px", borderRadius: "12px" }}>
-            {profileData.certifications.length} Registered
+            {(profileData.certifications || []).length} Registered
           </span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {profileData.certifications.map((cert) => (
+          {(profileData.certifications || []).map((cert) => (
             <div 
               key={cert.id} 
               style={{ 

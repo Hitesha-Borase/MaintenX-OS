@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Gauge,
+  Factory,
   Clock,
   Layers,
   ShieldCheck,
@@ -340,8 +341,7 @@ export function CommandCenter() {
       )}
 
       {/* Plant-at-a-glance KPIs: all values come from the existing command-center payload. */}
-      <section aria-labelledby="plant-kpis-heading">
-        <SectionHeading id="plant-kpis-heading" eyebrow="Decision view" title="Plant at a glance" description="The few signals that determine whether today is on target." />
+      <section aria-label="Plant at a glance">
         <div className="command-center-kpi-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", width: "100%" }}>
           <StatCard
             title="Production target vs actual"

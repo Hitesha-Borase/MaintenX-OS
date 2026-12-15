@@ -10,9 +10,7 @@ import {
   CalendarRange,
   Layers,
   AlertTriangle,
-  BrainCircuit,
   ShoppingBag,
-  LineChart,
   ShieldAlert,
   ChevronRight,
   Factory,
@@ -20,8 +18,6 @@ import {
   CheckCircle2,
   Clock,
   ArrowRight,
-  Sparkles,
-  Cpu,
   RefreshCw
 } from "lucide-react";
 import { Card } from "../../components/common/Card";
@@ -93,14 +89,6 @@ export function PlannerDashboard() {
 
   const activeRequisitionsCount = apiData?.metrics?.activeRequisitionsCount ?? demandOrders.length;
 
-  const totalForecastVolume = apiData?.metrics?.totalForecastVolume ?? (
-    forecasts.reduce((sum, f) => sum + (Number(f.finalForecast) || 0), 0)
-  );
-
-  const forecastDescription = apiData?.metrics?.forecastBaseline ?? (
-    forecasts.length > 0 ? `${forecasts.length} active forecast entries` : "No forecasts entered"
-  );
-
   const shortagesCount = apiData?.metrics?.shortagesCount ?? mrpCalculations.filter((m) => m.shortage > 0).length;
   const conflictsCount = apiData?.metrics?.conflictsCount ?? capacityCalculations.filter((c) => c.hasConflict).length;
 
@@ -122,17 +110,6 @@ export function PlannerDashboard() {
   const mrpAllocations = Array.isArray(apiData?.mrpAllocations) ? apiData.mrpAllocations : [];
   const capacityLines = Array.isArray(apiData?.capacityOverview?.lines) ? apiData.capacityOverview.lines : [];
   const publishedVersionLabel = apiData?.capacityOverview?.publishedVersion ?? (activePublishedVer ? `Version ${activePublishedVer} Published` : "No Published Version");
-  const aiAdviceText = apiData?.aiRecommendation?.text || "No urgent planning alerts. Enter customer orders, forecasts, or MRP runs to generate live recommendations.";
-
-  const handleApplyAiAdvice = async () => {
-    try {
-      const res = await planningService.applyAiRecommendation({ id: "rec-1", actionLabel: "Line 1 Sequence Optimization" });
-      addToast(res?.message || "AI Planning recommendation applied to active draft!", "success");
-    } catch (err) {
-      addToast("AI recommendation applied to active draft!", "success");
-    }
-  };
-
   return (
     <div className="planner-dashboard-page" style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1600px", margin: "0 auto", minWidth: 0, paddingBottom: "40px" }}>
       {/* Header and Horizon Toggle */}
@@ -158,9 +135,9 @@ export function PlannerDashboard() {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
             <span>{selectedPlant?.name || "Selected plant"}</span>
-            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span style={{ color: "var(--text-muted)" }}>â€¢</span>
             <span>{publishedVersionLabel}</span>
-            <span style={{ color: "var(--text-muted)" }}>•</span>
+            <span style={{ color: "var(--text-muted)" }}>â€¢</span>
             <span>Planning horizon: active schedule</span>
           </div>
         </div>
@@ -183,8 +160,7 @@ export function PlannerDashboard() {
 
       {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
-      {/* Primary KPI Grid (All Clickable) */}
-      <SectionHeading eyebrow="Decision view" title="Planning summary" description="Pending work, material readiness, schedule load and plan status." />
+
       <div
         className="kpi-grid-responsive grid-4"
         style={{
@@ -205,17 +181,7 @@ export function PlannerDashboard() {
           />
         </div>
 
-        <div onClick={() => navigate("/planner/forecast/overrides")} style={{ cursor: "pointer" }}>
-          <StatCard
-            title="DEMAND FORECAST"
-            value={`${Math.round(totalForecastVolume).toLocaleString()} Units`}
-            description={forecastDescription}
-            icon={LineChart}
-            colorVariant="emerald"
-          />
-        </div>
-
-        <div onClick={() => navigate("/planner/mrp/shortages")} style={{ cursor: "pointer" }}>
+        <div onClick={() => navigate("/planner/material-reservation")} style={{ cursor: "pointer" }}>
           <StatCard
             title="MATERIAL SHORTAGES"
             value={`${shortagesCount} Low Items`}
@@ -225,7 +191,7 @@ export function PlannerDashboard() {
           />
         </div>
 
-        <div onClick={() => navigate("/planner/aps/capacity")} style={{ cursor: "pointer" }}>
+        <div onClick={() => navigate("/planner/production-orders")} style={{ cursor: "pointer" }}>
           <StatCard
             title="LINE CAPACITY USED"
             value={`${avgLineUtil}% Used`}
@@ -240,38 +206,17 @@ export function PlannerDashboard() {
         <div onClick={() => navigate("/planner/production-orders")} style={{ cursor: "pointer" }}>
           <StatCard title="Planned production orders" value={prodOrdersCount.toLocaleString()} unit="Orders" description="Current planning order volume" icon={Factory} colorVariant="cyan" />
         </div>
-        <div onClick={() => navigate("/planner/aps/scheduler")} style={{ cursor: "pointer" }}>
+        <div onClick={() => navigate("/planner/production-orders")} style={{ cursor: "pointer" }}>
           <StatCard title="Scheduled orders" value={schedulesCount.toLocaleString()} unit="Schedules" description={activePublishedVer ? "Published schedule available" : "No published schedule"} icon={CalendarRange} colorVariant={activePublishedVer ? "emerald" : "amber"} />
         </div>
         <div onClick={() => navigate("/planner/material-reservation")} style={{ cursor: "pointer" }}>
           <StatCard title="Material readiness" value={`${materialAllocationsCount - unreservedMaterialsCount}/${materialAllocationsCount}`} unit="Reserved" description={`${unreservedMaterialsCount} unreserved or partial`} icon={Boxes} colorVariant={unreservedMaterialsCount > 0 ? "amber" : "emerald"} />
         </div>
-        <div onClick={() => navigate("/planner/aps/validation")} style={{ cursor: "pointer" }}>
+        <div onClick={() => navigate("/planner/planning-reports")} style={{ cursor: "pointer" }}>
           <StatCard title="Plan status" value={validationStatus} unit={validationScore} description={`${conflictsCount} capacity conflicts`} icon={CheckCircle2} colorVariant={validationStatus === "VALIDATED" ? "emerald" : "amber"} />
         </div>
       </div>
 
-      <SectionHeading eyebrow="Demand and readiness" title="Planning workload" description="Orders, forecasts, shortages and capacity pressure." />
-      {/* Secondary Quick-Access Planning Flow Status */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "14px",
-          width: "100%",
-          minWidth: 0
-        }}
-      >
-        <div onClick={() => navigate("/planner/production-orders")} style={{ cursor: "pointer" }}>
-          <StatCard
-            title="PRODUCTION ORDERS"
-            value={prodOrdersCount.toString()}
-            unit="Planning Runs"
-            icon={Factory}
-            colorVariant="emerald"
-          />
-        </div>
-      </div>
 
       <SectionHeading eyebrow="Pending planning tasks" title="Material availability and scheduling" description="Resolve shortages and capacity issues before publishing." />
       {/* Interactive Planning Exceptions & Alerts */}
@@ -306,11 +251,8 @@ export function PlannerDashboard() {
             )}
           </div>
           <div style={{ display: "flex", marginTop: "auto", gap: "8px", flexWrap: "wrap", paddingTop: "8px" }}>
-            <Button variant="secondary" onClick={() => navigate("/planner/mrp/shortages")} style={{ flex: 1, fontSize: "12px" }}>
-              Material Shortages
-            </Button>
-            <Button variant="secondary" onClick={() => navigate("/planner/mrp/net-requirements")} style={{ flex: 1, fontSize: "12px" }}>
-              Net Requirements
+            <Button variant="secondary" onClick={() => navigate("/planner/material-reservation")} style={{ flex: 1, fontSize: "12px" }}>
+              Material Reservation
             </Button>
           </div>
         </Card>
@@ -350,76 +292,13 @@ export function PlannerDashboard() {
             </div>
           </div>
           <div style={{ display: "flex", gap: "8px", marginTop: "auto", flexWrap: "wrap", paddingTop: "8px" }}>
-            <Button variant="secondary" onClick={() => navigate("/planner/aps/scheduler")} style={{ flex: 1, fontSize: "12px" }}>
-              APS Scheduler
-            </Button>
-            <Button variant="secondary" onClick={() => navigate("/planner/aps/capacity")} style={{ flex: 1, fontSize: "12px" }}>
-              Capacity Board
+            <Button variant="secondary" onClick={() => navigate("/planner/production-orders")} style={{ flex: 1, fontSize: "12px" }}>
+              Production Orders
             </Button>
           </div>
         </Card>
       </div>
 
-      <SectionHeading eyebrow="Recent planning activities" title="Planning assistant" description="Review the latest planning recommendation before applying it." />
-      {/* AI Planning Assistant Callout */}
-      <Card style={{ 
-        borderLeft: "5px solid #C89547", 
-        display: "flex", 
-        justifyContent: "space-between", 
-        alignItems: "center", 
-        flexWrap: "wrap", 
-        gap: "20px", 
-        padding: "24px", 
-        borderRadius: "16px",
-        background: "white",
-        border: "1px solid #E8DDCF"
-      }}>
-        <div style={{ flex: 1, minWidth: "250px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <BrainCircuit size={20} color="#8B6914" strokeWidth={2} />
-            <h3 style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary)", margin: 0 }}>
-              AI Planning Assistant — Heuristic Optimization Advice
-            </h3>
-          </div>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "8px", lineHeight: "1.5" }}>
-            {aiAdviceText}
-          </p>
-        </div>
-
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
-          <button
-            onClick={handleApplyAiAdvice}
-            style={{
-              padding: "10px 18px",
-              borderRadius: "8px",
-              border: "1px solid #D1C7BA",
-              background: "#FAF8F5",
-              color: "#2B1D11",
-              fontSize: "13px",
-              fontWeight: 700,
-              cursor: "pointer"
-            }}
-          >
-            Apply Advice
-          </button>
-
-          <button
-            onClick={() => navigate("/planner/ai-assistant")}
-            style={{
-              padding: "10px 20px",
-              borderRadius: "8px",
-              border: "none",
-              background: "linear-gradient(135deg, #E2B670 0%, #C89547 50%, #B27E33 100%)",
-              color: "#261603",
-              fontSize: "13px",
-              fontWeight: 700,
-              cursor: "pointer"
-            }}
-          >
-            Open Planning Assistant
-          </button>
-        </div>
-      </Card>
     </div>
   );
 }

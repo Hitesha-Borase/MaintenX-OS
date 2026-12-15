@@ -17,8 +17,8 @@ export function Approvals() {
   // Speed-up modal
   const [isSpeedModalOpen, setIsSpeedModalOpen] = useState(false);
   const [speedReqId, setSpeedReqId] = useState("");
-  const [proposedSpeed, setProposedSpeed] = useState(620);
-  const [supervisorComment, setSupervisorComment] = useState("Approved for 60 minutes run under close torque monitoring.");
+  const [proposedSpeed, setProposedSpeed] = useState(0);
+  const [supervisorComment, setSupervisorComment] = useState("");
 
   // Create approval modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -26,8 +26,8 @@ export function Approvals() {
   const [createForm, setCreateForm] = useState({
     type: "Sanitation Release",
     details: "Line 1 clean-in-place signed off by operator. Requires supervisor sign-off.",
-    requestedBy: "Line Operator Carlos",
-    proposedSpeed: 600,
+    requestedBy: "",
+    proposedSpeed: 0,
   });
 
   const fetchApprovals = async (showToast = false) => {
@@ -61,8 +61,8 @@ export function Approvals() {
       setCreateForm({
         type: "Sanitation Release",
         details: "",
-        requestedBy: "Line Operator Carlos",
-        proposedSpeed: 600,
+        requestedBy: "",
+        proposedSpeed: 0,
       });
       await fetchApprovals();
     } catch (err) {

@@ -66,7 +66,7 @@ export function LineReadiness() {
     } catch (err) {
       console.warn("Readiness error:", err);
       await fetchLines();
-      addToast(currentStatus === "READY" ? `${lineName} marked as NOT READY.` : `${lineName} authorized as READY.`, "info");
+      addToast(`Failed to update readiness for ${lineName}.`, "error");
     } finally {
       setIsProcessing(false);
     }
@@ -88,9 +88,9 @@ export function LineReadiness() {
         addToast("All plant production lines cleared as READY.", "success");
       }
     } catch (err) {
-      console.warn("Authorize all lines fallback:", err.message);
+      console.warn("Authorize all lines failed:", err.message);
       await fetchLines();
-      addToast("All plant production lines cleared as READY.", "success");
+      addToast("Failed to authorize all production lines.", "error");
     } finally {
       setIsProcessing(false);
     }
@@ -125,14 +125,14 @@ export function LineReadiness() {
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "11px", fontWeight: 800, color: "#B27E33", letterSpacing: "0.08em", textTransform: "uppercase" }}>
-              Plant Operations & Packaging Readiness
+              QA Line Clearance
             </span>
             <span style={{ fontSize: "11px", fontWeight: 750, color: "#8B6914", background: "rgba(200, 149, 71, 0.15)", padding: "2px 8px", borderRadius: "12px", border: "1px solid rgba(200, 149, 71, 0.3)" }}>
               {readyPercent}% Plant Clearance
             </span>
           </div>
           <h1 style={{ fontSize: "24px", fontWeight: 850, color: "#2B1D11", margin: 0, letterSpacing: "-0.3px" }}>
-            Line Readiness & Approval
+            Line Readiness
           </h1>
           <p style={{ fontSize: "13.5px", color: "var(--text-secondary, #6B5B4E)", margin: "4px 0 0 0" }}>
             Consolidated safety, sanitation, and mechanical pre-flight verification across all active plant packaging lines.

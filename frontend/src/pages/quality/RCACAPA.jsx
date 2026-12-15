@@ -62,10 +62,7 @@ export function RCACAPA() {
     loadCapas();
   }, []);
 
-  const pendingInvestigations = qualityState?.investigations?.filter(i => i.status !== "Completed") || [
-    { id: "INV-001", devId: "DEV-101", title: "Pasteurizer Thermal Excursion" },
-    { id: "INV-002", devId: "DEV-102", title: "Capper Torque Threshold Loss" }
-  ];
+  const pendingInvestigations = qualityState?.investigations?.filter(i => i.status !== "Completed") || [];
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -252,7 +249,7 @@ export function RCACAPA() {
                 <option value="" disabled>Select Investigation...</option>
                 {pendingInvestigations.map(i => (
                   <option key={i.id} value={i.id}>
-                    {i.id} (Linked to {i.devId || 'DEV-101'}) {i.title ? `— ${i.title}` : ''}
+                    {i.id} (Linked to {i.devId || '—'}) {i.title ? `— ${i.title}` : ''}
                   </option>
                 ))}
               </select>

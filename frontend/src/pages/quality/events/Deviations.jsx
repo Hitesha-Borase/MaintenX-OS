@@ -102,8 +102,7 @@ export function Deviations() {
         description: formDesc,
         category: formCategory,
         severity: formSeverity,
-        holdId: formHoldId || "None",
-        deviationNumber: `DEV-${Math.floor(800 + Math.random() * 200)}`
+        holdId: formHoldId || "None"
       };
 
       await qualityService.reportDeviation(payload);
@@ -137,10 +136,10 @@ export function Deviations() {
     try {
       const devId = dev.deviationNumber || dev.id;
       const res = await qualityService.startInvestigation({ devId, title: `Investigation for ${devId}` });
-      const invId = res?.data?.id || `INV-${Math.floor(900 + Math.random() * 100)}`;
+      const invId = res?.data?.id;
       
       setDeviations(prev => prev.map(d => (d.deviationNumber === devId || d.id === devId) ? { ...d, status: "Under Investigation" } : d));
-      addToast(`Investigation ${invId} initiated for deviation ${devId}.`, "success");
+      addToast(invId ? `Investigation ${invId} initiated for deviation ${devId}.` : `Investigation initiated for deviation ${devId}.`, "success");
       
       setTimeout(() => {
         navigate("/quality/events/investigations");
@@ -159,7 +158,7 @@ export function Deviations() {
     }
 
     const headers = "Deviation ID,Title,Category,Severity,Status,Linked Hold,Date\n";
-    const rows = deviations.map(d => `"${d.deviationNumber || d.id}","${d.title || d.description}","${d.category || 'N/A'}","${d.severity || 'MAJOR'}","${d.status || 'Open'}","${d.holdId || 'None'}","${d.createdAt || 'Recent'}"`).join("\n");
+    const rows = deviations.map(d => `"${d.deviationNumber || d.id}","${d.title || d.description}","${d.category || '—'}","${d.severity || '—'}","${d.status || 'Open'}","${d.holdId || 'None'}","${d.createdAt || '—'}"`).join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -377,7 +376,7 @@ export function Deviations() {
                         backgroundColor: d.severity === "CRITICAL" ? "rgba(239, 68, 68, 0.12)" : "rgba(200, 149, 71, 0.15)",
                         color: d.severity === "CRITICAL" ? "#B91C1C" : "#8B6914"
                       }}>
-                        {d.severity || "MAJOR"}
+                        {d.severity || "—"}
                       </span>
                     </td>
                     <td style={{ padding: "16px 20px" }}>
@@ -671,7 +670,7 @@ export function Deviations() {
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Severity Tier</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedDeviation.severity || "MAJOR"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedDeviation.severity || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Quarantine Hold</span>

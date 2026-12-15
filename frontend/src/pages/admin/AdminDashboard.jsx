@@ -12,7 +12,6 @@ import {
   UploadCloud,
   FileSpreadsheet,
   Activity,
-  CheckCircle2,
   AlertTriangle,
   RotateCcw,
   Plus,
@@ -20,7 +19,6 @@ import {
   Server,
   Zap,
   X,
-  RefreshCw,
   Clock,
   Sparkles,
   Eye,
@@ -30,7 +28,6 @@ import { Card } from "../../components/common/Card";
 import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
-import { AreaChart } from "../../components/charts/AreaChart";
 import { useAdmin } from "../../context/AdminContext";
 import { useMasterData } from "../../context/MasterDataContext";
 import { useApp } from "../../context/AppContext";
@@ -66,20 +63,10 @@ export function AdminDashboard() {
     ? currentRole.user.companyName
     : localStorage.getItem("maintenx_tenant_name") || "";
 
-  const [isAuditing, setIsAuditing] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
   const [isProvisioning, setIsProvisioning] = useState(false);
   const [liveMetrics, setLiveMetrics] = useState(null);
-  const [latencyData, setLatencyData] = useState([
-    { label: "00:00", value: 18 },
-    { label: "04:00", value: 19 },
-    { label: "08:00", value: 26 },
-    { label: "12:00", value: 24 },
-    { label: "16:00", value: 28 },
-    { label: "20:00", value: 21 },
-    { label: "Now", value: 22 }
-  ]);
-  const [currentAvgLatency, setCurrentAvgLatency] = useState(22);
   const [showModalPassword, setShowModalPassword] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -108,8 +95,6 @@ export function AdminDashboard() {
     adminService.getDashboard().then((res) => {
       if (isMounted && res) {
         setLiveMetrics(res.metrics);
-        if (res.latencyTrend) setLatencyData(res.latencyTrend);
-        if (res.dbLatencyMs) setCurrentAvgLatency(res.dbLatencyMs);
       }
     }).catch((err) => {
       console.warn("Live metrics fetch error:", err);
@@ -162,25 +147,6 @@ export function AdminDashboard() {
   const activeUsersCount = liveMetrics?.activeUsers != null
     ? liveMetrics.activeUsers
     : users.filter((user) => user.status === "Active").length;
-
-  const handleRunAudit = async () => {
-    setIsAuditing(true);
-    try {
-      const res = await adminService.runHealthAudit();
-      const latency = res?.checks?.database?.latencyMs || 18;
-      setCurrentAvgLatency(latency);
-      setLatencyData((prev) => {
-        const copy = [...prev];
-        copy[copy.length - 1] = { label: "Now", value: latency };
-        return copy;
-      });
-      addToast(res?.message || `System Health Audit Complete: PostgreSQL Database (${latency}ms), Microservices & Edge Connectors Nominal (99.98% Uptime).`, "success");
-    } catch (err) {
-      addToast("System Health Audit Complete: All microservices and database engines are nominal (99.98% Uptime).", "success");
-    } finally {
-      setIsAuditing(false);
-    }
-  };
 
   const handleProvisionSubmit = async (e) => {
     e.preventDefault();
@@ -242,13 +208,6 @@ export function AdminDashboard() {
             <h1 style={{ fontSize: "clamp(22px, 4vw, 30px)", fontWeight: 850, color: "var(--text-primary)", letterSpacing: "-0.5px", lineHeight: 1.15, margin: 0 }}>
               Administration Overview
             </h1>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginTop: "8px", color: "var(--text-secondary)", fontSize: "12px" }}>
-              <span>{companyName || "MaintenX OS organization"}</span>
-              <span style={{ color: "var(--text-muted)" }}>•</span>
-              <span>{plants.length} configured plants</span>
-              <span style={{ color: "var(--text-muted)" }}>•</span>
-              <span>System context</span>
-            </div>
           </div>
         </div>
 
@@ -266,7 +225,6 @@ export function AdminDashboard() {
 
       {loadError && <div role="status" style={{ display: "flex", alignItems: "center", gap: "8px", padding: "10px 14px", borderRadius: "10px", backgroundColor: "rgba(217, 119, 6, 0.08)", color: "#92400E", fontSize: "12px" }}><AlertTriangle size={15} /><span>{loadError}</span></div>}
 
-      <SectionHeading eyebrow="Decision view" title="Administration summary" description="Users, access, organization coverage and system readiness." />
       {/* Core administration KPI cards */}
       <div
         className="kpi-grid-responsive grid-4"
@@ -280,20 +238,11 @@ export function AdminDashboard() {
       >
         {/* 1. Total Users */}
         <StatCard
-          title="Total users"
+          title="Users"
           value={liveMetrics?.totalUsers != null ? liveMetrics.totalUsers.toString() : users.length.toString()}
-          unit="Accounts"
+          unit={`${activeUsersCount} active`}
           icon={Users}
           colorVariant="cyan"
-          onClick={() => navigate("/users")}
-        />
-
-        <StatCard
-          title="Active users"
-          value={activeUsersCount}
-          unit="Enabled accounts"
-          icon={CheckCircle2}
-          colorVariant="emerald"
           onClick={() => navigate("/users")}
         />
 
@@ -303,7 +252,7 @@ export function AdminDashboard() {
           unit="Configured roles"
           icon={ShieldCheck}
           colorVariant="cyan"
-          onClick={() => navigate("/roles/permissions")}
+          onClick={() => navigate("/roles")}
         />
 
         {/* 2. Master Data */}
@@ -332,7 +281,7 @@ export function AdminDashboard() {
           unit="User invitations"
           icon={Clock}
           colorVariant={pendingApprovals > 0 ? "amber" : "emerald"}
-          onClick={() => navigate("/users/invitations")}
+          onClick={() => navigate("/users")}
         />
 
         <StatCard
@@ -346,7 +295,7 @@ export function AdminDashboard() {
       </div>
 
       <SectionHeading eyebrow="Administration workspace" title="Management areas" description="Frequently used administration actions grouped by responsibility." />
-      {/* Main Grid: System Latency & Governance Direct Actions */}
+      {/* Main Grid: Master data catalog */}
       <div className="grid-2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "20px", width: "100%", minWidth: 0 }}>
         {/* Master SKUs List */}
         <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
@@ -396,205 +345,6 @@ export function AdminDashboard() {
           </div>
         </Card>
 
-        {/* Quick Admin Navigation Tiles */}
-        <Card style={{ padding: "18px", minWidth: 0, width: "100%", boxSizing: "border-box" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "14px", flexWrap: "wrap", gap: "8px" }}>
-            <h3 style={{ fontSize: "15px", fontWeight: 800, color: "var(--text-primary)" }}>
-              Quick administration actions
-            </h3>
-          </div>
-
-          <div
-            className="kpi-grid-responsive"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-              gap: "10px",
-              width: "100%"
-            }}
-          >
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/users/invitations")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(140, 91, 35, 0.1)", color: "#8C5B23" }}>
-                <Users size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>User Management</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Users & onboarding</div>
-              </div>
-            </button>
-
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/roles/permissions")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(5, 150, 105, 0.1)", color: "#059669" }}>
-                <ShieldCheck size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Roles & Permissions</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>RBAC access control</div>
-              </div>
-            </button>
-
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/organization/plants")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(217, 119, 6, 0.1)", color: "#D97706" }}>
-                <HeartPulse size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Organization</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Plants, lines & cells</div>
-              </div>
-            </button>
-
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/master-data/items")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(5, 150, 105, 0.1)", color: "#059669" }}>
-                <UploadCloud size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Master Data</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>SKUs, BOMs & routings</div>
-              </div>
-            </button>
-
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/integrations/erp")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(220, 38, 38, 0.1)", color: "#DC2626" }}>
-                <Lock size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Integrations</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>ERP, IoT & APIs</div>
-              </div>
-            </button>
-
-            <button
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                padding: "12px",
-                textAlign: "left",
-                backgroundColor: "var(--bg-card-subtle)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "all 0.15s ease",
-                boxSizing: "border-box"
-              }}
-              onClick={() => navigate("/data-health/missing-data")}
-            >
-              <div style={{ padding: "8px", borderRadius: "6px", backgroundColor: "rgba(140, 91, 35, 0.1)", color: "#8C5B23" }}>
-                <FileText size={16} />
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--text-primary)" }}>Data Health</div>
-                <div style={{ fontSize: "10px", color: "var(--text-muted)" }}>Quality & remediation</div>
-              </div>
-            </button>
-          </div>
-        </Card>
-      </div>
-
-      <SectionHeading eyebrow="System activity" title="System health and recent changes" description="Monitor the existing latency trend and data-health indicators." />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "20px", width: "100%" }}>
-        <Card style={{ padding: "18px", minWidth: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "8px" }}>
-            <div>
-              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Database latency trend</h3>
-              <span style={{ color: "var(--text-muted)", fontSize: "11px" }}>Existing administration dashboard telemetry</span>
-            </div>
-            <Badge variant="cyan">{currentAvgLatency} ms average</Badge>
-          </div>
-          <AreaChart data={latencyData} height={170} color="#0284C7" gradientId="adminLatencyGradient" unit="ms" />
-        </Card>
-
-        <Card style={{ padding: "18px", minWidth: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "14px" }}>
-            <div>
-              <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", margin: 0 }}>Configuration readiness</h3>
-              <span style={{ color: "var(--text-muted)", fontSize: "11px" }}>Current data-health summary</span>
-            </div>
-            <Badge variant={dataHealthStats.healthScore >= 95 ? "emerald" : "warning"}>{dataHealthStats.healthScore ?? "—"}% health</Badge>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "14px" }}>
-            <div style={{ padding: "10px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)" }}><span style={{ display: "block", fontSize: "11px", color: "var(--text-muted)" }}>Missing data</span><strong>{dataHealthStats.missingDataCount ?? 0}</strong></div>
-            <div style={{ padding: "10px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)" }}><span style={{ display: "block", fontSize: "11px", color: "var(--text-muted)" }}>Invalid references</span><strong>{dataHealthStats.invalidRefsCount ?? 0}</strong></div>
-          </div>
-          <Button variant="secondary" icon={RefreshCw} onClick={handleRunAudit} disabled={isAuditing} style={{ width: "100%" }}>
-            {isAuditing ? "Running audit..." : "Run system health audit"}
-          </Button>
-        </Card>
       </div>
 
       {/* PROVISION USER MODAL */}

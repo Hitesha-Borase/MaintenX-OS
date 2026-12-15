@@ -564,7 +564,7 @@ export function ReliabilityAnalytics() {
                             </span>
                             <Badge variant="rose">{rep.failureCode}</Badge>
                             <span style={{ fontSize: "11px", color: "#DC2626", fontWeight: 800, fontFamily: "var(--font-mono)" }}>
-                              {rep.occurrencesCount || 2} RECURRENCES
+                              {rep.occurrencesCount ?? 0} RECURRENCES
                             </span>
                           </div>
                           <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "4px" }}>

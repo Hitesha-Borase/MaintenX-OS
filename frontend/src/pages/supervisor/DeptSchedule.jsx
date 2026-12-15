@@ -67,7 +67,7 @@ export function DeptSchedule() {
     try {
       const res = await dashboardService.createSupervisorDeptSchedule({
         ...formData,
-        targetQuantity: parseInt(formData.targetQuantity) || 25000
+        targetQuantity: parseInt(formData.targetQuantity) || 0
       });
       addToast(`Schedule ${formData.orderNumber} successfully saved!`, "success");
       setIsCreateModalOpen(false);

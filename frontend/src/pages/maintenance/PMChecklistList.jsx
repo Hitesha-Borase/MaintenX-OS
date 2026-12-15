@@ -112,7 +112,7 @@ export function PMChecklistList() {
       header: "Total Checks",
       accessor: "sections",
       render: (_, row) => {
-        const total = (row.sections || []).reduce((acc, s) => acc + (s.items?.length || 0), 0) || row.itemCount || 6;
+        const total = (row.sections || []).reduce((acc, s) => acc + (s.items?.length || 0), 0) || row.itemCount || 0;
         return <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "#8C5B23" }}>{total} check items</span>;
       }
     },

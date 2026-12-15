@@ -57,7 +57,6 @@ export function NonConformance() {
     setSubmitting(true);
     try {
       const payload = {
-        ncrNumber: `NCR-${Math.floor(400 + Math.random() * 100)}`,
         part: formLot ? `${formPart} (${formLot})` : formPart,
         reason: formReason,
         severity: formSeverity,
@@ -122,7 +121,7 @@ export function NonConformance() {
     }
 
     const headers = "NCR ID,Part & Lot,Discrepancy Reason,Severity,Disposition,Status,Date\n";
-    const rows = ncrList.map(n => `"${n.id}","${n.part}","${n.reason}","${n.severity || 'HIGH'}","${n.disposition || 'QUARANTINED'}","${n.status}","${n.date || 'Recent'}"`).join("\n");
+    const rows = ncrList.map(n => `"${n.id}","${n.part}","${n.reason}","${n.severity || '—'}","${n.disposition || '—'}","${n.status}","${n.date || '—'}"`).join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -322,12 +321,12 @@ export function NonConformance() {
                         backgroundColor: ncr.severity === "CRITICAL" ? "rgba(239, 68, 68, 0.12)" : "rgba(200, 149, 71, 0.15)",
                         color: ncr.severity === "CRITICAL" ? "#B91C1C" : "#8B6914"
                       }}>
-                        {ncr.severity || "HIGH"}
+                        {ncr.severity || "—"}
                       </span>
                     </td>
                     <td style={{ padding: "16px 20px" }}>
                       <span style={{ padding: "4px 8px", borderRadius: "6px", backgroundColor: "#F4EDE4", color: "#6B5B4E", fontSize: "11px", fontWeight: 600 }}>
-                        {ncr.disposition || "QUARANTINED"}
+                        {ncr.disposition || "—"}
                       </span>
                     </td>
                     <td style={{ padding: "16px 20px" }}>
@@ -657,11 +656,11 @@ export function NonConformance() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Severity</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedNcr.severity || "HIGH"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedNcr.severity || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Disposition</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#8B6914" }}>{selectedNcr.disposition || "QUARANTINED"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#8B6914" }}>{selectedNcr.disposition || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Report Date</span>

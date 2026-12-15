@@ -249,7 +249,7 @@ export function BlockedBatches() {
                           icon={ArrowRight} 
                           onClick={() => navigate("/quality/disposition/release")}
                         >
-                          Disposition Gate
+                          Disposition
                         </Button>
                       </div>
                     </td>
@@ -292,7 +292,7 @@ export function BlockedBatches() {
                   <AlertOctagon size={18} color="#C89547" />
                 </div>
                 <h3 style={{ fontSize: "16px", fontWeight: 800, color: "#2B1D11", margin: 0 }}>
-                  Quarantine Dossier: {selectedHold.batch}
+                  Quarantine Hold: {selectedHold.batch}
                 </h3>
               </div>
               <button 
@@ -312,7 +312,7 @@ export function BlockedBatches() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Severity</span>
-                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedHold.severity || "HIGH"}</span>
+                  <span style={{ fontSize: "13px", fontWeight: 700, color: "#B91C1C" }}>{selectedHold.severity || "—"}</span>
                 </div>
                 <div style={{ padding: "12px", borderRadius: "8px", border: "1px solid #E8DDCF" }}>
                   <span style={{ fontSize: "11px", color: "#6B5B4E", display: "block" }}>Blocked By</span>
@@ -340,7 +340,7 @@ export function BlockedBatches() {
                     navigate("/quality/disposition/release");
                   }}
                 >
-                  Go to Disposition Gate
+                  Go to Disposition
                 </Button>
               </div>
             </div>

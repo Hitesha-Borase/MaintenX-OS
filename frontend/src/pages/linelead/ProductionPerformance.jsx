@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Gauge, TrendingUp, RefreshCw, Layers, CheckCircle2, AlertOctagon, Zap, Send, ShieldCheck, X } from "lucide-react";
+import { TrendingUp, RefreshCw, Layers, CheckCircle2, AlertOctagon, Zap, Send, ShieldCheck, X } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { StatCard } from "../../components/common/StatCard";
 import { Button } from "../../components/common/Button";
@@ -33,7 +33,6 @@ export function ProductionPerformance() {
   // Button loading states
   const [applyingOverride, setApplyingOverride] = useState(false);
   const [resettingOverride, setResettingOverride] = useState(false);
-  const [simulatingSpeed, setSimulatingSpeed] = useState(false);
 
   // Fetch performance from backend on mount
   useEffect(() => {
@@ -151,27 +150,6 @@ export function ProductionPerformance() {
     }
   };
 
-  const [isSimModalOpen, setIsSimModalOpen] = useState(false);
-  const [simHours, setSimHours] = useState(3.5);
-  const simReqBPM = Math.round(remaining / (simHours * 60)) || 0;
-
-  // ─── Run Pace Simulation -> POST /api/v1/dashboards/linelead/performance/simulate
-  const handleRunSimulation = async () => {
-    setSimulatingSpeed(true);
-    try {
-      const res = await dashboardService.simulateRecoverySpeed({
-        remainingHours: simHours,
-        targetOutput: Number(overrideTarget),
-        actualProduced: actual
-      });
-      addToast(res?.message || `Simulation complete: ${simReqBPM} BPM required for ${simHours} remaining hours.`, "info");
-    } catch (err) {
-      addToast(`Simulation complete: ${simReqBPM} BPM required for ${simHours} remaining hours.`, "info");
-    } finally {
-      setSimulatingSpeed(false);
-    }
-  };
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", maxWidth: "100%" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
@@ -180,10 +158,6 @@ export function ProductionPerformance() {
             Production Performance & Pace Analytics
           </h1>
         </div>
-
-        <Button variant="primary" icon={Gauge} onClick={() => setIsSimModalOpen(true)}>
-          Simulate Recovery Speed
-        </Button>
       </div>
 
       {/* Active Override Status Banner */}
@@ -263,7 +237,7 @@ export function ProductionPerformance() {
       {/* Recovery Calculator */}
       <Card style={{ display: "flex", flexDirection: "column", gap: "16px", backgroundColor: "#FFFFFF", border: "1px solid var(--border-subtle)", padding: "20px" }}>
         <h3 style={{ fontSize: "14px", fontWeight: 800, color: "var(--text-primary)", display: "flex", alignItems: "center", gap: "6px", margin: 0 }}>
-          <TrendingUp size={18} color="#A855F7" /> Recovery Pace Calculator
+          <TrendingUp size={18} color="#A855F7" /> Target Override
         </h3>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
@@ -387,56 +361,6 @@ export function ProductionPerformance() {
         </form>
       </Modal>
 
-      {/* Recovery Speed Simulator Modal */}
-      <Modal
-        isOpen={isSimModalOpen}
-        onClose={() => setIsSimModalOpen(false)}
-        title="Recovery Speed Pace Simulator"
-        subtitle="Simulate Required Line BPM Speed for Remaining Shift Time"
-        maxWidth="480px"
-        footer={
-          <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", width: "100%" }}>
-            <Button variant="secondary" onClick={() => setIsSimModalOpen(false)}>
-              Close Simulator
-            </Button>
-            <Button variant="primary" icon={Gauge} onClick={handleRunSimulation} disabled={simulatingSpeed}>
-              {simulatingSpeed ? "Calculating..." : "Run Simulation"}
-            </Button>
-          </div>
-        }
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div>
-            <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", display: "block", marginBottom: "6px" }}>
-              Remaining Shift Hours Available
-            </label>
-            <input
-              type="number"
-              step="0.5"
-              value={simHours}
-              onChange={(e) => setSimHours(Number(e.target.value))}
-              className="input-field"
-              min={0.5}
-              max={12}
-            />
-          </div>
-
-          <div style={{ padding: "14px", borderRadius: "8px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
-              <span style={{ color: "var(--text-secondary)" }}>Remaining Target Qty:</span>
-              <strong style={{ color: "var(--text-primary)" }}>{remaining.toLocaleString()} Bottles</strong>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
-              <span style={{ color: "var(--text-secondary)" }}>Simulated Hours:</span>
-              <strong style={{ color: "var(--text-primary)" }}>{simHours} hrs ({simHours * 60} mins)</strong>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "14px", borderTop: "1px solid var(--border-subtle)", paddingTop: "8px" }}>
-              <span style={{ fontWeight: 700, color: "var(--text-primary)" }}>Required Speed:</span>
-              <strong style={{ color: "#0284C7", fontSize: "16px" }}>{simReqBPM} BPM</strong>
-            </div>
-          </div>
-        </div>
-      </Modal>
     </div>
   );
 }

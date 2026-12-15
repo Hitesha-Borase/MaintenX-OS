@@ -14,8 +14,11 @@ const initialState = {
 // Global event name for syncing across components
 const QUALITY_UPDATE_EVENT = "quality_store_updated";
 
+const STORAGE_KEY = "quality_state";
+const LEGACY_STORAGE_KEY = "quality_mock_state";
+
 function getStoredState() {
-  const stored = localStorage.getItem("quality_mock_state");
+  const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
   if (stored) {
     try {
       return JSON.parse(stored);
@@ -36,7 +39,7 @@ export function useQualityStore() {
   }, []);
 
   const updateState = (newState) => {
-    localStorage.setItem("quality_mock_state", JSON.stringify(newState));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(newState));
     window.dispatchEvent(new Event(QUALITY_UPDATE_EVENT));
   };
 

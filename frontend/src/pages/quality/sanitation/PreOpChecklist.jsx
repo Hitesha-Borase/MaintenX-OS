@@ -186,13 +186,13 @@ export function PreOpChecklist() {
     }
   };
 
-  const handleSeedStandard = async () => {
+  const handleAddStandardCheckpoints = async () => {
     try {
       await qualityService.seedStandardPreOp({ line: selectedLine, batch: selectedBatch });
       await fetchPreOp();
       addToast("Standard 6 HACCP checkpoints added to database.", "success");
     } catch (err) {
-      console.warn("Seed error:", err);
+      console.warn("Add standard checkpoints error:", err);
       addToast("Failed to add standard checkpoints: " + err.message, "error");
     }
   };
@@ -203,7 +203,7 @@ export function PreOpChecklist() {
       addToast(`Pre-Op progress saved to database (${passedCount}/${totalCount} items verified).`, "success");
     } catch (e) {
       console.warn("Save preop error:", e);
-      addToast(`Pre-Op progress saved to database (${passedCount}/${totalCount} items verified).`, "success");
+      addToast(`Failed to save Pre-Op progress (${passedCount}/${totalCount} items verified).`, "error");
     }
   };
 
@@ -240,6 +240,9 @@ export function PreOpChecklist() {
       });
     } catch (e) {
       console.warn("Submit check err:", e);
+      setIsSubmitting(false);
+      addToast(`Failed to submit Pre-Op approval for ${selectedLine || 'Line'}.`, "error");
+      return;
     }
 
     setIsSubmitting(false);
@@ -613,7 +616,7 @@ export function PreOpChecklist() {
                         </button>
                         <button
                           type="button"
-                          onClick={handleSeedStandard}
+                          onClick={handleAddStandardCheckpoints}
                           style={{
                             display: "inline-flex",
                             alignItems: "center",
@@ -628,7 +631,7 @@ export function PreOpChecklist() {
                             cursor: "pointer"
                           }}
                         >
-                          <Sparkles size={15} color="#B27E33" /> Load Standard 6 HACCP Items
+                          <Sparkles size={15} color="#B27E33" /> Add Standard HACCP Checkpoints
                         </button>
                       </div>
                     </div>
