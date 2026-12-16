@@ -34,3 +34,7 @@ Thumbs.db
 *.zip
 maintenxos*
 backend/.env.local.backup
+
+# Generated build and test cache
+/backend/dist/
+/backend/node_modules/

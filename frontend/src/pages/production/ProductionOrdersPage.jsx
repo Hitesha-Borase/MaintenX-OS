@@ -124,6 +124,7 @@ export function ProductionOrdersPage() {
   const [lotSelectionPriority, setLotSelectionPriority] = useState(null);
   const [isLoadingPriority, setIsLoadingPriority] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isCreatingOrder, setIsCreatingOrder] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState(null);
 
@@ -621,7 +622,31 @@ export function ProductionOrdersPage() {
         uom: skus[0].uom || prev.uom
       }));
     }
-  }, [companies, plants, skus]);
+    if (formData.orderType === "PROCESSING" && !formData.bomId && !formData.bom && !formData.recipe && availableBoms.length > 0) {
+      const targetSkuId = formData.skuId || skus[0]?.skuId || skus[0]?.id;
+      const defaultBom =
+        availableBoms.find((b) => String(b.skuId || b.sku_id) === String(targetSkuId)) || availableBoms[0];
+      if (defaultBom) {
+        const bomSkuId = defaultBom.skuId || defaultBom.sku_id;
+        const matchedSku = skus.find((s) => (s.skuId || s.id) === bomSkuId);
+        const matchedPlantId =
+          defaultBom.plantId ||
+          defaultBom.plant_id ||
+          matchedSku?.plantId ||
+          matchedSku?.plant_id;
+        setFormData((prev) => ({
+          ...prev,
+          bomId: defaultBom.id,
+          bom: defaultBom.bomNumber || defaultBom.bom_number || defaultBom.name,
+          recipeId: defaultBom.id,
+          recipe: defaultBom.name || defaultBom.bomNumber,
+          skuId: bomSkuId || prev.skuId,
+          plantId: matchedPlantId || prev.plantId,
+          uom: defaultBom.batchUom || defaultBom.batch_uom || prev.uom,
+        }));
+      }
+    }
+  }, [companies, plants, skus, availableBoms, formData.orderType, formData.bomId]);
 
   const getTarget = (o) => Number(o?.targetQuantity ?? o?.quantity ?? o?.targetQty ?? 1) || 1;
 
@@ -721,7 +746,28 @@ export function ProductionOrdersPage() {
   }, [productionOrders, searchQuery, statusFilter, orderTypeFilter]);
 
   const handleOpenAddModal = () => {
-    setFormData(getInitialFormData());
+    const initial = getInitialFormData();
+    if (initial.orderType === "PROCESSING" && !initial.bomId && availableBoms.length > 0) {
+      const defaultBom =
+        availableBoms.find((b) => String(b.skuId || b.sku_id) === String(initial.skuId)) || availableBoms[0];
+      if (defaultBom) {
+        const bomSkuId = defaultBom.skuId || defaultBom.sku_id;
+        const matchedSku = skus.find((s) => (s.skuId || s.id) === bomSkuId);
+        const matchedPlantId =
+          defaultBom.plantId ||
+          defaultBom.plant_id ||
+          matchedSku?.plantId ||
+          matchedSku?.plant_id;
+        initial.bomId = defaultBom.id;
+        initial.bom = defaultBom.bomNumber || defaultBom.bom_number || defaultBom.name;
+        initial.recipeId = defaultBom.id;
+        initial.recipe = defaultBom.name || defaultBom.bomNumber;
+        initial.skuId = bomSkuId || initial.skuId;
+        initial.plantId = matchedPlantId || initial.plantId;
+        initial.uom = defaultBom.batchUom || defaultBom.batch_uom || initial.uom;
+      }
+    }
+    setFormData(initial);
     setIsAddModalOpen(true);
   };
 
@@ -749,19 +795,37 @@ export function ProductionOrdersPage() {
       return;
     }
 
-    const orderPayload = {
-      orderNumber: formData.orderNumber?.trim() || `PR-${Math.floor(1000 + Math.random() * 9000)}`,
-      companyId: formData.companyId || undefined,
-      plantId: formData.plantId || undefined,
+      const selectedBomForPlant = availableBoms.find((b) => String(b.id) === String(formData.bomId));
+      const bomSkuId = selectedBomForPlant?.skuId || selectedBomForPlant?.sku_id || selectedBomForPlant?.finishedSkuId;
+      const bomSku = selectedBomForPlant
+        ? skus.find((s) => (s.skuId || s.id) === bomSkuId)
+        : skus.find((s) => (s.skuId || s.id) === formData.skuId);
+      const resolvedPlantId =
+        selectedBomForPlant?.plantId ||
+        selectedBomForPlant?.plant_id ||
+        bomSku?.plantId ||
+        bomSku?.plant_id ||
+        formData.plantId ||
+        undefined;
+
+      const isProcessing = (formData.orderType || "PROCESSING").toUpperCase() === "PROCESSING";
+      const hasRecipeOrBom = Boolean(
+        formData.bomId || formData.recipeId || formData.bom?.trim() || formData.recipe?.trim()
+      );
+
+      const orderPayload = {
+        orderNumber: formData.orderNumber?.trim() || `PR-${Math.floor(1000 + Math.random() * 9000)}`,
+        companyId: formData.companyId || undefined,
+        plantId: resolvedPlantId,
       parentProductionOrderId: formData.parentProductionOrderId?.trim() || undefined,
-      apsScheduleId: formData.apsScheduleId?.trim() || undefined,
+      apsScheduleId: isProcessing ? (formData.apsScheduleId?.trim() || undefined) : undefined,
       skuId: formData.skuId,
-      bomId: formData.bomId || undefined,
-      recipeId: formData.recipeId || undefined,
-      recipe: formData.recipe?.trim() || undefined,
-      bom: formData.bom?.trim() || undefined,
+      bomId: isProcessing ? (formData.bomId || undefined) : undefined,
+      recipeId: isProcessing ? (formData.recipeId || undefined) : undefined,
+      recipe: isProcessing ? (formData.recipe?.trim() || undefined) : undefined,
+      bom: isProcessing ? (formData.bom?.trim() || undefined) : undefined,
       lineId: formData.lineId || undefined,
-      orderType: formData.orderType || "PROCESSING",
+      orderType: isProcessing ? "PROCESSING" : "PACKAGING",
       quantity: qty,
       targetQuantity: qty,
       uom: formData.uom?.trim() || "Units",
@@ -772,11 +836,10 @@ export function ProductionOrdersPage() {
       notes: formData.notes?.trim() || undefined
     };
 
+    setIsCreatingOrder(true);
     try {
-      if (formData.orderType === "PROCESSING") {
+      if (isProcessing && hasRecipeOrBom) {
         await productionService.createProcessingOrder(orderPayload);
-      } else if (createProductionOrder) {
-        await createProductionOrder(orderPayload);
       } else {
         await productionService.createOrder(orderPayload);
       }
@@ -786,7 +849,17 @@ export function ProductionOrdersPage() {
       setIsAddModalOpen(false);
     } catch (err) {
       console.error("Create order failed:", err);
-      addToast(err?.response?.data?.message || err.message || "Failed to create Production Order", "error");
+      addToast(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.message ||
+          err?.data?.error?.message ||
+          err?.data?.message ||
+          err.message ||
+          "Failed to create Production Order",
+        "error"
+      );
+    } finally {
+      setIsCreatingOrder(false);
     }
   };
 
@@ -1464,7 +1537,15 @@ export function ProductionOrdersPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setFormData({ ...formData, orderType: "PACKAGING" })}
+                      onClick={() => setFormData({
+                        ...formData,
+                        orderType: "PACKAGING",
+                        apsScheduleId: "",
+                        bomId: "",
+                        recipeId: "",
+                        bom: "",
+                        recipe: ""
+                      })}
                       style={{
                         flex: 1,
                         borderRadius: "6px",
@@ -1533,11 +1614,31 @@ export function ProductionOrdersPage() {
                   onChange={(e) => {
                     const val = e.target.value;
                     const picked = skus.find((s) => (s.skuId || s.id) === val);
-                    setFormData({
-                      ...formData,
+                    const pickedPlantId = picked?.plantId || picked?.plant_id;
+                    const matchedBom = availableBoms.find((b) => String(b.skuId || b.sku_id) === String(val));
+                    setFormData((prev) => ({
+                      ...prev,
                       skuId: val,
-                      uom: picked?.uom || formData.uom || "Units"
-                    });
+                      plantId:
+                        matchedBom?.plantId ||
+                        matchedBom?.plant_id ||
+                        pickedPlantId ||
+                        prev.plantId,
+                      uom:
+                        matchedBom?.batchUom ||
+                        matchedBom?.batch_uom ||
+                        picked?.uom ||
+                        prev.uom ||
+                        "Units",
+                      ...(prev.orderType === "PROCESSING" && matchedBom
+                        ? {
+                            bomId: matchedBom.id,
+                            bom: matchedBom.bomNumber || matchedBom.bom_number || matchedBom.name,
+                            recipeId: matchedBom.id,
+                            recipe: matchedBom.name || matchedBom.bomNumber,
+                          }
+                        : {}),
+                    }));
                   }}
                   style={{ backgroundColor: "#FFFFFF" }}
                   required
@@ -1638,13 +1739,21 @@ export function ProductionOrdersPage() {
                           const selectedId = e.target.value;
                           const selectedBom = availableBoms.find(b => String(b.id) === String(selectedId));
                           if (selectedBom) {
+                            const bomSkuId = selectedBom.skuId || selectedBom.sku_id;
+                            const matchedSku = skus.find((s) => (s.skuId || s.id) === bomSkuId);
+                            const matchedPlantId =
+                              selectedBom.plantId ||
+                              selectedBom.plant_id ||
+                              matchedSku?.plantId ||
+                              matchedSku?.plant_id;
                             setFormData(prev => ({
                               ...prev,
                               bomId: selectedBom.id,
                               bom: selectedBom.bomNumber || selectedBom.bom_number || selectedBom.name,
                               recipeId: selectedBom.id,
                               recipe: selectedBom.name || selectedBom.bomNumber,
-                              skuId: selectedBom.skuId || selectedBom.sku_id || prev.skuId,
+                              skuId: bomSkuId || prev.skuId,
+                              plantId: matchedPlantId || prev.plantId,
                               uom: selectedBom.batchUom || selectedBom.batch_uom || prev.uom,
                             }));
                           } else {
@@ -1812,8 +1921,8 @@ export function ProductionOrdersPage() {
                 <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
                   Cancel
                 </Button>
-                <Button variant="primary" type="submit" style={{ fontWeight: 700 }}>
-                  Create Production Order
+                <Button variant="primary" type="submit" disabled={isCreatingOrder} style={{ fontWeight: 700 }}>
+                  {isCreatingOrder ? "Creating..." : "Create Production Order"}
                 </Button>
               </div>
             </form>

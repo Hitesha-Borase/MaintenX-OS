@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { useApp } from "../../context/AppContext";
 import { usePlanning } from "../../context/PlanningContext";
 import { useProduction } from "../../context/ProductionContext";
 import { useMasterData } from "../../context/MasterDataContext";
-import { useApp } from "../../context/AppContext";
 import planningService from "../../services/planningService";
 import {
   TrendingUp,
@@ -46,10 +46,10 @@ export function PlannerDashboard() {
   const [apiData, setApiData] = useState(null);
   const [loadError, setLoadError] = useState("");
 
-  // Live Backend Data Fetching
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async (showToast = false) => {
     try {
       setLoading(true);
+      setError(null);
       const res = await planningService.getDashboardSummary();
       if (res && res.metrics) {
         setApiData(res);
@@ -63,31 +63,28 @@ export function PlannerDashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addToast]);
 
   useEffect(() => {
-    fetchDashboardData();
-  }, []);
+    fetchDashboardData(false);
+  }, [fetchDashboardData]);
 
-  // Context Fallbacks if API data is loading or initializing
-  const demandOrders = planningContext?.demandOrders || [];
-  const forecasts = planningContext?.forecasts || [];
-  const mrpCalculations = planningContext?.mrpCalculations || [];
-  const capacityCalculations = planningContext?.capacityCalculations || [];
-  const schedules = planningContext?.schedules || [];
-  const scheduleVersions = planningContext?.scheduleVersions || [];
-  const materialReservations = planningContext?.materialReservations || [];
-  const validateActiveSchedule = planningContext?.validateActiveSchedule || { isPublishable: true, passCount: 4, checks: [1, 2, 3, 4] };
-  const productionOrders = productionContext?.productionOrders || [];
+  const metrics = dashboard?.metrics || {};
+  const customerDemandSummary = Array.isArray(dashboard?.customerDemandSummary) ? dashboard.customerDemandSummary : [];
+  const materialShortageAlerts = Array.isArray(dashboard?.materialShortageAlerts) ? dashboard.materialShortageAlerts : [];
+  const scheduleLines = Array.isArray(dashboard?.productionScheduleOverview?.lines) ? dashboard.productionScheduleOverview.lines : [];
+  const scheduleRuns = Array.isArray(dashboard?.productionScheduleOverview?.schedules) ? dashboard.productionScheduleOverview.schedules : [];
+  const productionOrderStatus = Array.isArray(dashboard?.productionOrderStatus) ? dashboard.productionOrderStatus : [];
+  const shipmentStatus = Array.isArray(dashboard?.shipmentStatus) ? dashboard.shipmentStatus : [];
 
-  // Computed / API Values (Strictly real backend/context data, zero hardcoded mock numbers)
-  const openDemandVolume = apiData?.metrics?.openDemandVolume ?? (
-    demandOrders
-      .filter((d) => !["CANCELLED", "Cancelled", "FULFILLED", "Fulfilled"].includes(d.status))
-      .reduce((sum, d) => sum + (Number(d.quantity) || 0), 0)
-  );
+  const openDemandVolume = Number(metrics.openDemandVolume) || 0;
+  const openOrdersCount = Number(metrics.openOrdersCount) || 0;
+  const totalOrdersCount = Number(metrics.totalOrdersCount) || 0;
+  const ordersUom = metrics.ordersUom || "Units";
 
-  const activeRequisitionsCount = apiData?.metrics?.activeRequisitionsCount ?? demandOrders.length;
+  const totalForecastVolume = Number(metrics.totalForecastVolume) || 0;
+  const forecastsCount = Number(metrics.forecastsCount) || 0;
+  const forecastUom = metrics.forecastUom || "Units";
 
   const shortagesCount = apiData?.metrics?.shortagesCount ?? mrpCalculations.filter((m) => m.shortage > 0).length;
   const conflictsCount = apiData?.metrics?.conflictsCount ?? capacityCalculations.filter((c) => c.hasConflict).length;

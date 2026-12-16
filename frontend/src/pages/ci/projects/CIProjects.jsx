@@ -394,7 +394,7 @@ export function CIProjects() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Line 1 Filler Capping Quality & Yield Optimization"
+                  placeholder="e.g. Line 1 Vacuum Seal Integrity & Yield Optimization"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   className="form-input"

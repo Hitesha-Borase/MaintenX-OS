@@ -7,10 +7,8 @@ import {
   Square,
   AlertOctagon,
   CheckCircle2,
-  Clock,
   TrendingUp,
   Package,
-  Layers,
   FileText,
   QrCode,
   AlertTriangle,
@@ -18,11 +16,9 @@ import {
   Send
 } from "lucide-react";
 import { Card } from "../../components/common/Card";
-import { StatCard } from "../../components/common/StatCard";
 import { Badge } from "../../components/common/Badge";
 import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
-import { OEEGauges } from "../../components/charts/OEEGauges";
 import { useProduction } from "../../context/ProductionContext";
 import { useCMMS } from "../../context/CMMSContext";
 import { useApp } from "../../context/AppContext";
@@ -30,7 +26,7 @@ import { dashboardService } from "../../services/dashboardService";
 
 export function OperatorDashboard() {
   const navigate = useNavigate();
-  const { productionOrders, updateOrderStatus, batches } = useProduction();
+  const { productionOrders, updateOrderStatus } = useProduction();
   const { assets } = useCMMS();
   const { addToast } = useApp();
 
@@ -643,9 +639,9 @@ export function OperatorDashboard() {
               className="input-field"
             >
               <option value="Infeed Sensor Misalignment">Infeed Sensor Misalignment</option>
-              <option value="Bottle Star-Wheel Jam">Bottle Star-Wheel Jam</option>
-              <option value="Cap Chute Blockage">Cap Chute Blockage</option>
-              <option value="Label Roll Tension Adjust">Label Roll Tension Adjust</option>
+              <option value="Vacuum Sealer Film Jam">Vacuum Sealer Film Jam</option>
+              <option value="Slicer Infeed Misalignment">Slicer Infeed Misalignment</option>
+              <option value="Label Applicator Tension Adjust">Label Applicator Tension Adjust</option>
               <option value="Minor Conveyor Speed Surge">Minor Conveyor Speed Surge</option>
             </select>
           </div>

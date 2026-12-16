@@ -347,7 +347,7 @@ export function PlanningProvider({ children }) {
               });
               setForecasts(mappedFc);
             } else {
-              setForecasts((prev) => (prev.length > 0 ? prev : INITIAL_FORECASTS));
+              setForecasts([]);
             }
           }
         }

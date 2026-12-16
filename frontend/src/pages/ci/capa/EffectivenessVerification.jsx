@@ -28,6 +28,7 @@ import ciService from "../../../services/ciService";
 
 export function EffectivenessVerification() {
   const navigate = useNavigate();
+  const { addToast } = useApp();
   const { capaActions = [], verifyCapaEffectiveness, updateCapaStatus, refreshCapa } = useCI();
 
   useEffect(() => {

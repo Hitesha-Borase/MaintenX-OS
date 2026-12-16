@@ -318,15 +318,19 @@ export const NAVIGATION_CONFIG = {
   ],
   maintenance: [
     {
-      group: "MAINTENANCE",
+      group: "MAINTAIN",
       items: [
-        { label: "Dashboard", path: "/maintenance", icon: "LayoutDashboard" },
-        { label: "Machines & Equipment", path: "/maintenance/assets", icon: "Layers" },
-        { label: "Scheduled Service", path: "/maintenance/pm", icon: "CheckSquare" },
+        { label: "CMMS Dashboard", path: "/maintenance", icon: "LayoutDashboard" },
+        { label: "Asset List", path: "/maintenance/assets", icon: "Layers" },
+        { label: "Asset Details", path: "/maintenance/asset-detail", icon: "Cpu" },
+        { label: "Asset 360°", path: "/maintenance/asset-360", icon: "Wrench" },
+        { label: "Preventive Maintenance", path: "/maintenance/pm", icon: "CheckSquare" },
         { label: "Work Orders", path: "/maintenance/work-orders", icon: "FileText" },
-        { label: "Machine Breakdowns", path: "/maintenance/breakdowns", icon: "AlertOctagon" },
-        { label: "Repair History", path: "/maintenance/history", icon: "Clock" },
-        { label: "Machine Reliability", path: "/maintenance/reliability", icon: "Activity" }
+        { label: "Maintenance Calendar", path: "/maintenance/calendar", icon: "CalendarRange" },
+        { label: "Breakdown", path: "/maintenance/breakdowns", icon: "AlertOctagon" },
+        { label: "Maintenance History", path: "/maintenance/history", icon: "Clock" },
+        { label: "Reliability", path: "/maintenance/reliability", icon: "Activity" },
+        { label: "Troubleshooting", path: "/maintenance/troubleshooting", icon: "SearchCode" }
       ]
     },
     { label: "Notifications", path: "/maintenance/notifications", icon: "Bell" },
@@ -335,33 +339,38 @@ export const NAVIGATION_CONFIG = {
   ci_engineer: [
     { label: "Dashboard", path: "/ci/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Root Cause Analysis",
+      group: "Losses & Waste",
       items: [
-        { label: "Investigations", path: "/ci/rca/investigations", icon: "SearchCode" },
-        { label: "Evidence", path: "/ci/rca/evidence", icon: "FileText" }
+        { label: "Downtime Loss", path: "/ci/loss/downtime", icon: "Clock" },
+        { label: "Material Yield Loss", path: "/ci/loss/yield", icon: "LineChart" },
+        { label: "Scrap & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
+      ]
+    },
+    { label: "Machine Reliability", path: "/ci/reliability", icon: "Activity" },
+    {
+      group: "Root Cause (RCA)",
+      items: [
+        { label: "Find Root Cause", path: "/ci/rca/investigations", icon: "SearchCode" },
+        { label: "Evidence & Proof", path: "/ci/rca/evidence", icon: "FileText" }
       ]
     },
     {
-      group: "Action Plans",
+      group: "Fix & Prevent",
       items: [
-        { label: "Corrective Actions", path: "/ci/capa/corrective", icon: "CheckCircle" },
+        { label: "Corrective Fixes", path: "/ci/capa/corrective", icon: "CheckCircle" },
         { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" }
       ]
     },
     {
-      group: "Loss Tracking",
+      group: "Projects & Savings",
       items: [
-        { label: "Downtime Loss", path: "/ci/loss/downtime", icon: "Clock" },
-        { label: "Yield Loss", path: "/ci/loss/yield", icon: "LineChart" },
-        { label: "Scrap & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
+        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" },
+        { label: "Cost Savings", path: "/ci/projects/savings", icon: "DollarSign" }
       ]
     },
-    {
-      group: "Improvement Projects",
-      items: [
-        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" }
-      ]
-    },
+    { label: "SOPs & Standards", path: "/ci/standards", icon: "FileText" },
+    { label: "Verified Solutions", path: "/ci/verified-solutions", icon: "FileCheck" },
+    { label: "Reports", path: "/ci/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
     { label: "Profile", path: "/ci/profile", icon: "User" }
   ],
@@ -549,13 +558,13 @@ export function RoleProvider({ children }) {
           sessionStorage.setItem("flowstate_auth", "true");
           localStorage.setItem("flowstate_auth", "true");
           if (t) {
-          if (t.name) localStorage.setItem("maintenx_tenant_name", t.name);
-          if (t.id) localStorage.setItem("maintenx_tenant_id", t.id);
-          if (t.createdAt) localStorage.setItem("maintenx_tenant_created", t.createdAt);
-          if (t.plan) localStorage.setItem("maintenx_tenant_plan", t.plan);
-          if (t.modules) localStorage.setItem("maintenx_tenant_modules", JSON.stringify(t.modules));
-          if (t.subscriptionExpiryDate) localStorage.setItem("maintenx_trial_end", t.subscriptionExpiryDate);
-          if (t.subscriptionStatus) localStorage.setItem("maintenx_subscription_status", t.subscriptionStatus);
+            if (t.name) localStorage.setItem("maintenx_tenant_name", t.name);
+            if (t.id) localStorage.setItem("maintenx_tenant_id", t.id);
+            if (t.createdAt) localStorage.setItem("maintenx_tenant_created", t.createdAt);
+            if (t.plan) localStorage.setItem("maintenx_tenant_plan", t.plan);
+            if (t.modules) localStorage.setItem("maintenx_tenant_modules", JSON.stringify(t.modules));
+            if (t.subscriptionExpiryDate) localStorage.setItem("maintenx_trial_end", t.subscriptionExpiryDate);
+            if (t.subscriptionStatus) localStorage.setItem("maintenx_subscription_status", t.subscriptionStatus);
 
           }
         }
@@ -841,7 +850,7 @@ export function RoleProvider({ children }) {
       try {
         const saved = localStorage.getItem("maintenx_tenant_modules");
         if (saved) tenantModules = JSON.parse(saved);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (tenantModules && typeof tenantModules === "object" && Object.keys(tenantModules).length > 0) {
@@ -869,10 +878,10 @@ export function RoleProvider({ children }) {
       plan.includes("complete") || plan.includes("enterprise")
         ? ["plan", "produce", "verify", "maintain", "move", "people", "improve", "intelligence"]
         : plan.includes("bundle")
-        ? ["plan", "produce", "verify", "maintain", "move"]
-        : plan.includes("individual") || plan.includes("starter")
-        ? ["produce", "verify"]
-        : ["produce"]
+          ? ["plan", "produce", "verify", "maintain", "move"]
+          : plan.includes("individual") || plan.includes("starter")
+            ? ["produce", "verify"]
+            : ["produce"]
     );
 
     return allowed.includes(moduleKey);
@@ -1028,7 +1037,7 @@ export function RoleProvider({ children }) {
     let cleanPath = rawClean;
     try {
       cleanPath = decodeURIComponent(rawClean);
-    } catch (_) {}
+    } catch (_) { }
     const normalizedPath = cleanPath.toLowerCase().replace(/\s+/g, "-");
 
     return allowedPaths.some((p) => {

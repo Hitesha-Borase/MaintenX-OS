@@ -97,7 +97,7 @@ const toStr = (val, fallback = "") => {
   // ─── Log Downtime Event -> POST /api/v1/dashboards/operator/downtime/log-event
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const selectedAsset = (assets && assets.find((a) => a.id === assetId)) || (assets && assets[0]) || { name: "Machinery Station", plant: "Plant 1", department: "Bottling", line: "Line 1" };
+    const selectedAsset = (assets && assets.find((a) => a.id === assetId)) || (assets && assets[0]) || { name: "Machinery Station", plant: "Plant 1", department: "Packaging", line: "Line 1" };
 
     setLoggingDowntime(true);
 
@@ -114,7 +114,7 @@ const toStr = (val, fallback = "") => {
         assetId,
         assetName: toStr(selectedAsset.name, "Machinery Station"),
         plant: toStr(selectedAsset.plant, "Plant 1"),
-        department: toStr(selectedAsset.department, "Bottling"),
+        department: toStr(selectedAsset.department, "Packaging"),
         line: toStr(selectedAsset.line, "Line 1"),
         startTime: new Date().toISOString().replace("T", " ").substring(0, 16),
         endTime: null,
@@ -430,9 +430,9 @@ const toStr = (val, fallback = "") => {
               onChange={(e) => setMicroReason(e.target.value)}
               className="input-field"
             >
-              <option value="Bottle Conveyor Jam at Star-Wheel">Bottle Conveyor Jam at Star-Wheel</option>
-              <option value="Filler Nozzle Drip Sensor Fault">Filler Nozzle Drip Sensor Fault</option>
-              <option value="Cap Feeder Bowl Jam">Cap Feeder Bowl Jam</option>
+              <option value="Vacuum Sealer Film Jam">Vacuum Sealer Film Jam</option>
+              <option value="Slicer Blade Guard Sensor Fault">Slicer Blade Guard Sensor Fault</option>
+              <option value="Smokehouse Damper Jam">Smokehouse Damper Jam</option>
               <option value="Label Web Splicing Adjustment">Label Web Splicing Adjustment</option>
               <option value="Case Packer Infeed Hesitation">Case Packer Infeed Hesitation</option>
             </select>

@@ -434,11 +434,11 @@ export function ProductionLoss() {
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
                     <option value="">Select Machine</option>
-                    <option value="AST-002">AST-002 (HTST Pasteurizer Unit)</option>
-                    <option value="AST-003">AST-003 (Vacuum Deaerator & Cooker)</option>
-                    <option value="AST-004">AST-004 (Rotary Aseptic Filler)</option>
-                    <option value="AST-005">AST-005 (High-Speed Capper)</option>
-                    <option value="AST-006">AST-006 (Case Packer L1)</option>
+                    {availableAssets.map((ast) => (
+                      <option key={ast.id} value={ast.assetCode || ast.id}>
+                        {ast.assetCode || ast.id} ({ast.name || ast.assetName || "Machine"})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -452,7 +452,11 @@ export function ProductionLoss() {
                     style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid var(--border-subtle)", fontSize: "13px", boxSizing: "border-box" }}
                   >
                     <option value="">Select Line</option>
-                    <option value="LIN-02">Line 2 — High Speed PET</option>
+                    {availableLines.map((line) => (
+                      <option key={line.id} value={line.code || line.id}>
+                        {line.name || line.line_name || line.code || line.id}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

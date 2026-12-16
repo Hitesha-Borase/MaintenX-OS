@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Users, Send, CheckSquare, Clipboard, ShieldCheck, Lock } from "lucide-react";
+import { Users, Send, CheckSquare, ShieldCheck, Lock } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { Button } from "../../components/common/Button";
 import { Badge } from "../../components/common/Badge";
 import { Modal } from "../../components/common/Modal";
-import { useProduction } from "../../context/ProductionContext";
 import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 

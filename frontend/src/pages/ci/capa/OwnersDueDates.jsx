@@ -27,6 +27,7 @@ import ciService from "../../../services/ciService";
 
 export function OwnersDueDates() {
   const navigate = useNavigate();
+  const { addToast } = useApp();
   const { capaActions = [], overdueCapaCount, refreshCapa } = useCI();
 
   useEffect(() => {

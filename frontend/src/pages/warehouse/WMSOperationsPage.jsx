@@ -100,13 +100,13 @@ export function WMSOperationsPage() {
   const [selectedItem, setSelectedItem] = useState(null);
 
   const tabs = [
-    { id: "receiving", label: "1. Receiving", icon: ArrowDownToLine, count: receivingTasks.length },
-    { id: "putaway", label: "2. Put Away", icon: Box, count: putAwayTasks.length },
-    { id: "movement", label: "3. Stock Movement", icon: ArrowRightLeft, count: movementLogs.length },
-    { id: "transfer", label: "4. Transfer", icon: Share2, count: transfers.length },
-    { id: "picking", label: "5. Picking", icon: CheckSquare, count: pickOrders.length },
-    { id: "staging", label: "6. Staging", icon: MapPin, count: stagingBays.length },
-    { id: "dispatch", label: "7. Dispatch", icon: Send, count: dispatchOrders.length }
+    { id: "receiving", label: "Goods Receiving", icon: ArrowDownToLine, count: receivingTasks.length },
+    { id: "putaway", label: "Rack Storage", icon: Box, count: putAwayTasks.length },
+    { id: "movement", label: "Stock Moves", icon: ArrowRightLeft, count: movementLogs.length },
+    { id: "transfer", label: "Plant Transfers", icon: Share2, count: transfers.length },
+    { id: "picking", label: "Order Picking", icon: CheckSquare, count: pickOrders.length },
+    { id: "staging", label: "Loading Prep", icon: MapPin, count: stagingBays.length },
+    { id: "dispatch", label: "Outbound Dispatch", icon: Send, count: dispatchOrders.length }
   ];
 
   // Fetch live WMS operations from PostgreSQL via Fastify Backend

@@ -203,14 +203,14 @@ export function PalletsContainers() {
                 </div>
                 <div>
                   <div style={{ fontSize: "16px", fontWeight: 700, color: "var(--text-primary, #0f172a)" }}>
-                    {p.id}
+                    {p.palletNumber || p.id}
                   </div>
                   <div style={{ fontSize: "13px", color: "var(--text-secondary, #64748b)", marginTop: "2px" }}>
-                    <strong>SKU:</strong> {p.sku} <span style={{ margin: "0 4px" }}>•</span> <strong>Contents:</strong> {p.description || p.contents}
+                    <strong>Product:</strong> {p.finishedProduct || p.description} <span style={{ margin: "0 4px" }}>•</span> <strong>Lot:</strong> {p.lotNumber || "N/A"} <span style={{ margin: "0 4px" }}>•</span> <strong>Qty:</strong> {p.quantity || p.contents}
                   </div>
                   <div style={{ fontSize: "12px", color: "#0284c7", marginTop: "4px", display: "flex", alignItems: "center", gap: "4px" }}>
                     <MapPin size={12} />
-                    <span>Location: {p.location || "Staging Bay STG-01"}</span>
+                    <span>Current Location: {p.currentLocation || p.location || "Staging Bay STG-01"}</span>
                     {p.destination && <span style={{ color: "#64748b", marginLeft: "8px" }}>➔ Destination: {p.destination}</span>}
                   </div>
                 </div>

@@ -31,7 +31,7 @@ export function PlanningReports() {
       title: "MRP Gross-to-Net Bill of Materials Explosion",
       description: "Full material requirement breakdown, safety buffers, and vendor shortage deficits.",
       category: "Material Planning",
-      recordCount: `${mrpCalculations.length || 8} SKUs`,
+      recordCount: `${mrpCalculations.length} SKUs`,
       type: "CSV / Excel"
     },
     {
@@ -39,7 +39,7 @@ export function PlanningReports() {
       title: "APS Work Center Capacity Utilization Summary",
       description: "Line-by-line planned hours, remaining buffer time, and scheduled batch runs.",
       category: "Capacity & Scheduling",
-      recordCount: `${capacityCalculations.length || 3} Lines`,
+      recordCount: `${capacityCalculations.length} Lines`,
       type: "CSV / PDF"
     },
     {
@@ -47,7 +47,7 @@ export function PlanningReports() {
       title: "Commercial Demand vs Forecast Variance Matrix",
       description: "Actual firm purchase orders reconciled against statistical baseline projections.",
       category: "Demand Management",
-      recordCount: `${demandOrders.length || 4} Orders`,
+      recordCount: `${demandOrders.length} Orders`,
       type: "CSV / Excel"
     },
     {

@@ -57,8 +57,9 @@ export function PickLists() {
   const loadSkus = async () => {
     try {
       const res = await warehouseService.getFinishedGoods();
-      const data = res.data?.data || res.data || [];
-      if (Array.isArray(data) && data.length > 0) {
+      const raw = res.data?.data || res.data || {};
+      const data = Array.isArray(raw) ? raw : (Array.isArray(raw?.finishedGoods) ? raw.finishedGoods : []);
+      if (data.length > 0) {
         const uniqueSkus = Array.from(new Set(data.map(d => d.sku || d.skuCode).filter(Boolean)));
         setAvailableSkus(uniqueSkus);
         if (uniqueSkus.length > 0 && !uniqueSkus.includes(fefoSku)) {

@@ -211,7 +211,6 @@ export function UOMPage() {
           </div>
           <div style={{ marginTop: "7px", color: "var(--text-secondary)", fontSize: "12px" }}>Manage base units, conversion factors and packaging classifications used by item master data.</div>
         </div>
-
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           {loading && <Badge variant="cyan">LOADING</Badge>}
           <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)} style={{ fontSize: "12px", padding: "7px 12px" }}>
@@ -338,11 +337,11 @@ export function UOMPage() {
           <table className="data-table" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border-subtle)", backgroundColor: "var(--bg-card-subtle)" }}>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>UOM Code</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>UOM Description</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Classification</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Base Unit Reference</th>
-                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Multiplier Factor</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Unit</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Unit Name</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Category</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Base Unit</th>
+                <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Conversion Factor</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Status</th>
                 <th style={{ padding: "12px 16px", fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", textAlign: "right" }}>Actions</th>
               </tr>
@@ -483,7 +482,7 @@ export function UOMPage() {
               )}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">UOM Code *</label>
+                  <label className="form-label">Unit *</label>
                   <input
                     type="text"
                     required
@@ -495,7 +494,7 @@ export function UOMPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">UOM Category</label>
+                  <label className="form-label">Category</label>
                   <select
                     value={newUOM.type}
                     onChange={(e) => setNewUOM({ ...newUOM, type: e.target.value })}
@@ -592,7 +591,7 @@ export function UOMPage() {
             <form onSubmit={handleEditSubmit} style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                 <div>
-                  <label className="form-label">UOM Code *</label>
+                  <label className="form-label">Unit *</label>
                   <input
                     type="text"
                     required
@@ -603,7 +602,7 @@ export function UOMPage() {
                   />
                 </div>
                 <div>
-                  <label className="form-label">UOM Category</label>
+                  <label className="form-label">Category</label>
                   <select
                     value={editingUOM.type}
                     onChange={(e) => setEditingUOM({ ...editingUOM, type: e.target.value })}
