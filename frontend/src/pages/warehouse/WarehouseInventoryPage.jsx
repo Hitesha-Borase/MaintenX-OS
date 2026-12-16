@@ -325,78 +325,56 @@ export function WarehouseInventoryPage() {
           minWidth: 0
         }}
       >
-        <div
-          style={{
-            borderRadius: "10px",
-            outline: stockFilter === "IN_STOCK" ? "2px solid #059669" : "2px solid transparent",
-            outlineOffset: "2px",
-            transition: "outline-color 0.15s ease"
+        <StatCard
+          title="In-Stock Lots"
+          value={`${stockAvailabilityPct}%`}
+          unit={`${inStockCount} / ${lots.length} Lots`}
+          trend={{ value: `${inStockCount} lots with stock`, isPositive: stockAvailabilityPct >= 80, text: "" }}
+          icon={Package}
+          colorVariant="emerald"
+          onClick={() => {
+            setStockFilter((prev) => (prev === "IN_STOCK" ? "ALL" : "IN_STOCK"));
+            scrollToTable();
           }}
-        >
-          <StatCard
-            title="In-Stock Lots"
-            value={`${stockAvailabilityPct}%`}
-            unit={`${inStockCount} / ${lots.length} Lots`}
-            trend={{ value: `${inStockCount} lots with stock`, isPositive: stockAvailabilityPct >= 80, text: "" }}
-            icon={Package}
-            colorVariant="emerald"
-            onClick={() => {
-              setStockFilter((prev) => (prev === "IN_STOCK" ? "ALL" : "IN_STOCK"));
-              scrollToTable();
-            }}
-          />
-        </div>
-        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
-          <StatCard
-            title="Storage Locations"
-            value={`${uniqueLocationsCount}`}
-            unit={uniqueLocationsCount === 1 ? "Location" : "Locations"}
-            trend={{ value: "Active warehouse bays", isPositive: true, text: "" }}
-            icon={Layers}
-            colorVariant="cyan"
-            onClick={() => {
-              setStockFilter("ALL");
-              setCategoryFilter("ALL");
-              scrollToTable();
-            }}
-          />
-        </div>
-        <div style={{ borderRadius: "10px", outline: "2px solid transparent", outlineOffset: "2px" }}>
-          <StatCard
-            title="Total Stock Value"
-            value={`$${Math.round(totalInventoryValue).toLocaleString()}`}
-            unit="USD"
-            trend={{ value: "Based on SKU standard cost", isPositive: totalInventoryValue > 0, text: "" }}
-            icon={DollarSign}
-            colorVariant="emerald"
-            onClick={() => {
-              setStockFilter("ALL");
-              setCategoryFilter("ALL");
-              scrollToTable();
-            }}
-          />
-        </div>
-        <div
-          style={{
-            borderRadius: "10px",
-            outline: stockFilter === "OUT_OF_STOCK" ? "2px solid #DC2626" : "2px solid transparent",
-            outlineOffset: "2px",
-            transition: "outline-color 0.15s ease"
+        />
+        <StatCard
+          title="Storage Locations"
+          value={`${uniqueLocationsCount}`}
+          unit={uniqueLocationsCount === 1 ? "Location" : "Locations"}
+          trend={{ value: "Active warehouse bays", isPositive: true, text: "" }}
+          icon={Layers}
+          colorVariant="cyan"
+          onClick={() => {
+            setStockFilter("ALL");
+            setCategoryFilter("ALL");
+            scrollToTable();
           }}
-        >
-          <StatCard
-            title="Out of Stock"
-            value={`${outOfStockCount} ${outOfStockCount === 1 ? "Lot" : "Lots"}`}
-            unit={outOfStockCount === 0 ? "Clear" : "Zero Qty"}
-            trend={{ value: outOfStockCount === 0 ? "All lots stocked" : "Needs restock", isPositive: outOfStockCount === 0, text: "" }}
-            icon={outOfStockCount > 0 ? AlertTriangle : CheckCircle2}
-            colorVariant={outOfStockCount > 0 ? "rose" : "emerald"}
-            onClick={() => {
-              setStockFilter((prev) => (prev === "OUT_OF_STOCK" ? "ALL" : "OUT_OF_STOCK"));
-              scrollToTable();
-            }}
-          />
-        </div>
+        />
+        <StatCard
+          title="Total Stock Value"
+          value={`$${Math.round(totalInventoryValue).toLocaleString()}`}
+          unit="USD"
+          trend={{ value: "Based on SKU standard cost", isPositive: totalInventoryValue > 0, text: "" }}
+          icon={DollarSign}
+          colorVariant="emerald"
+          onClick={() => {
+            setStockFilter("ALL");
+            setCategoryFilter("ALL");
+            scrollToTable();
+          }}
+        />
+        <StatCard
+          title="Out of Stock"
+          value={`${outOfStockCount} ${outOfStockCount === 1 ? "Lot" : "Lots"}`}
+          unit={outOfStockCount === 0 ? "Clear" : "Zero Qty"}
+          trend={{ value: outOfStockCount === 0 ? "All lots stocked" : "Needs restock", isPositive: outOfStockCount === 0, text: "" }}
+          icon={outOfStockCount > 0 ? AlertTriangle : CheckCircle2}
+          colorVariant={outOfStockCount > 0 ? "rose" : "emerald"}
+          onClick={() => {
+            setStockFilter((prev) => (prev === "OUT_OF_STOCK" ? "ALL" : "OUT_OF_STOCK"));
+            scrollToTable();
+          }}
+        />
       </div>
 
       {/* Inventory Table Card */}
@@ -415,7 +393,19 @@ export function WarehouseInventoryPage() {
             />
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>Stock:</span>
+            <select
+              className="form-select"
+              style={{ height: "36px", minWidth: "120px", fontSize: "12px", backgroundColor: "#FFFFFF" }}
+              value={stockFilter}
+              onChange={(e) => setStockFilter(e.target.value)}
+            >
+              <option value="ALL">All Stock</option>
+              <option value="IN_STOCK">In Stock</option>
+              <option value="OUT_OF_STOCK">Out of Stock</option>
+            </select>
+
             <span style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>Category:</span>
             <select
               className="form-select"

@@ -51,205 +51,28 @@ interface ServiceRiskRecord {
   mitigatedBy: string | null;
 }
 
-let serviceRisksList: ServiceRiskRecord[] = [
-  {
-    id: "RSK-01",
-    customer: "Crestview Mid-Atlantic",
-    orderRef: "PO-CR-99321",
-    riskTitle: "28mm Tamper-Evident HDPE Cap Shortage Risk",
-    potentialPenalty: "$14,500 (OTIF SLA Clause 4.2)",
-    financialExposure: 14500,
-    severity: "High Risk",
-    impact: "Late Delivery on 24,000 Bottles Tonic Water",
-    recommendation: "Authorize expedited air-freight shipment from secondary packaging vendor.",
-    isMitigated: false,
-    mitigatedAt: null,
-    mitigatedBy: null
-  },
-  {
-    id: "RSK-02",
-    customer: "Oakridge Fresh Market",
-    orderRef: "PO-OF-88901",
-    riskTitle: "Line 1 High-Capacity Scheduling Compression",
-    potentialPenalty: "$8,200",
-    financialExposure: 8200,
-    severity: "Medium Risk",
-    impact: "Potential 6-hour delay during Friday changeover window",
-    recommendation: "Pre-stage sterile wash CIP fluids 2 hours before run completion.",
-    isMitigated: false,
-    mitigatedAt: null,
-    mitigatedBy: null
-  }
-];
+let serviceRisksList: ServiceRiskRecord[] = [];
 
 
 // Expedited Shortages Store
 let expeditedShortagesList: Record<string, any> = {};
 
 // Safety Stock Buffer Adjustments Store
-let safetyStockPoliciesStore: Record<string, number> = {
-  "PKG-2001": 15000,
-  "ING-1001": 3000,
-  "ING-1002": 500
-};
+let safetyStockPoliciesStore: Record<string, number> = {};
 
 // Purchase Requisitions Store
 let purchaseRequisitionsStore: any[] = [];
 
 // APS Finite Schedules In-Memory Store
-let apsSchedulesStore: any[] = [
-  {
-    scheduleId: "SCH-01",
-    productionOrderId: "PO-2026-0891",
-    orderNumber: "PO-WF-88901",
-    skuId: "SKU-001",
-    productCode: "SKU-5001",
-    productName: "500ml Sparkling Citrus Soda",
-    lineId: "LIN-01",
-    lineName: "High-Speed Bottling Line 1",
-    targetQuantity: 24000,
-    runRate: 500,
-    productionDurationHrs: 0.8,
-    changeoverDurationHrs: 0,
-    changeoverReason: "Clean Start (Line Sterile)",
-    totalDurationHrs: 0.8,
-    startTime: "2026-09-08 06:00",
-    endTime: "2026-09-08 06:48",
-    status: "Running",
-    capacityStatus: "Within Limit",
-    materialStatus: "Materials Available"
-  },
-  {
-    scheduleId: "SCH-02",
-    productionOrderId: "PO-2026-0892",
-    orderNumber: "PO-KR-99321",
-    skuId: "SKU-002",
-    productCode: "SKU-5002",
-    productName: "1L Tonic Water Natural Quinine",
-    lineId: "LIN-01",
-    lineName: "High-Speed Bottling Line 1",
-    targetQuantity: 24000,
-    runRate: 400,
-    productionDurationHrs: 1.0,
-    changeoverDurationHrs: 1.0,
-    changeoverReason: "Flavor Family Switch: Full CIP-04 Washout Required",
-    totalDurationHrs: 2.0,
-    startTime: "2026-09-08 14:30",
-    endTime: "2026-09-08 16:30",
-    status: "Scheduled",
-    capacityStatus: "Within Limit",
-    materialStatus: "Materials Available"
-  },
-  {
-    scheduleId: "SCH-03",
-    productionOrderId: "PO-2026-0893",
-    orderNumber: "PO-TJ-55412",
-    skuId: "SKU-003",
-    productCode: "SKU-5003",
-    productName: "330ml Organic Ginger Beer",
-    lineId: "LIN-02",
-    lineName: "Canning & Seaming Line 2",
-    targetQuantity: 24000,
-    runRate: 600,
-    productionDurationHrs: 0.7,
-    changeoverDurationHrs: 0.5,
-    changeoverReason: "Package Format & Guide Plate Adjustment",
-    totalDurationHrs: 1.2,
-    startTime: "2026-09-09 06:00",
-    endTime: "2026-09-09 07:12",
-    status: "Scheduled",
-    capacityStatus: "Within Limit",
-    materialStatus: "Materials Available"
-  }
-];
+let apsSchedulesStore: any[] = [];
 
 // Changeovers Matrix Rules Store
-let changeoversStore: any[] = [
-  {
-    id: "CHG-001",
-    fromSku: "500ml Sparkling Citrus Soda (SKU-5001)",
-    toSku: "1L Tonic Water Natural Quinine (SKU-5002)",
-    line: "High-Speed Bottling Line 1",
-    durationMins: 60,
-    protocol: "CIP-04 Hot Sanitization & Quinine Allergen Flush",
-    mechanicalChanges: "Starwheel guide swap (500ml → 1L bottle profile)",
-    impact: "High Downtime (+1.0 hr)"
-  },
-  {
-    id: "CHG-002",
-    fromSku: "1L Tonic Water Natural Quinine (SKU-5002)",
-    toSku: "500ml Sparkling Citrus Soda (SKU-5001)",
-    line: "High-Speed Bottling Line 1",
-    durationMins: 45,
-    protocol: "CIP-02 Ambient Caustic Wash Rinse",
-    mechanicalChanges: "Filler nozzle height adjust + Guide plate return",
-    impact: "Moderate Downtime (+0.75 hr)"
-  },
-  {
-    id: "CHG-003",
-    fromSku: "330ml Organic Ginger Beer (SKU-5003)",
-    toSku: "330ml Organic Ginger Beer (SKU-5003)",
-    line: "Canning & Seaming Line 2",
-    durationMins: 0,
-    protocol: "Continuous Same-SKU Run (Zero Breakdown)",
-    mechanicalChanges: "None",
-    impact: "Zero Loss (0 min)"
-  }
-];
+let changeoversStore: any[] = [];
 
 
 
 // Material Reservations Store
-let materialReservationsStore: any[] = [
-  {
-    reservationId: "RES-2026-001",
-    productionOrderId: "PO-2026-904",
-    orderNumber: "ORD-904-ASEPTIC-JUICE",
-    skuId: "SKU-101",
-    skuCode: "ING-1001",
-    materialName: "Liquid Cane Sugar 67°Bx",
-    requiredQty: 2040,
-    availableQty: 18500,
-    reservedQty: 2040,
-    uom: "Liters",
-    shortage: 0,
-    status: "Fully Reserved",
-    staged: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    reservationId: "RES-2026-002",
-    productionOrderId: "PO-2026-904",
-    orderNumber: "ORD-904-ASEPTIC-JUICE",
-    skuId: "SKU-201",
-    skuCode: "PKG-2001",
-    materialName: "28mm Tamper-Evident HDPE Bottle Cap",
-    requiredQty: 24240,
-    availableQty: 14000,
-    reservedQty: 14000,
-    uom: "Units",
-    shortage: 10240,
-    status: "Partially Reserved",
-    staged: false,
-    createdAt: new Date().toISOString()
-  },
-  {
-    reservationId: "RES-2026-003",
-    productionOrderId: "PO-2026-905",
-    orderNumber: "ORD-905-FORMULATION-BLEND",
-    skuId: "SKU-101",
-    skuCode: "ING-1001",
-    materialName: "Liquid Cane Sugar 67°Bx",
-    requiredQty: 1500,
-    availableQty: 16460,
-    reservedQty: 1500,
-    uom: "Liters",
-    shortage: 0,
-    status: "Fully Reserved",
-    staged: false,
-    createdAt: new Date().toISOString()
-  }
-];
+let materialReservationsStore: any[] = [];
 
 // Outbound shipments state
 let outboundShipments: any[] = [];
@@ -371,7 +194,10 @@ export class PlanningService {
   // ============================================================
   async listCustomerOrders(tenantId: string, plantId?: string) {
     const orders = await db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId));
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const allSkus = await db
+      .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+      .from(skus)
+      .where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map(s => [s.id, s]));
 
     return orders.map(o => this.mapOrderRow(o, skuMap));
@@ -505,7 +331,10 @@ export class PlanningService {
       return { id, ...input };
     }
 
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const allSkus = await db
+      .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+      .from(skus)
+      .where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map(s => [s.id, s]));
     return this.mapOrderRow(updatedRows[0], skuMap);
   }
@@ -528,17 +357,22 @@ export class PlanningService {
   async listForecasts(tenantId: string, plantId?: string) {
     const fcRows = await db.select().from(forecasts).where(eq(forecasts.tenantId, tenantId));
     if (!fcRows || fcRows.length === 0) return [];
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const allSkus = await db
+      .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+      .from(skus)
+      .where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map(s => [s.id, s]));
     return fcRows.map(f => {
       const sku = skuMap.get(f.skuId);
       return {
         id: f.id,
         period: f.period,
+        plantId: f.plantId,
         skuId: f.skuId,
         productCode: sku?.skuCode || "SKU-5001",
-        productName: sku?.name || "500ml Sparkling Citrus Soda",
-        historicalDemand: Number(f.baselineDemand || 45000) * 0.95,
+        productName: sku?.name || "Master Product SKU",
+        uom: sku?.uom || "Units",
+        historicalDemand: Number(f.baselineDemand || 0) * 0.95,
         baselineForecast: Number(f.baselineDemand || 0),
         baselineDemand: Number(f.baselineDemand || 0),
         overrideQuantity: Number(f.overrideQuantity || 0),
@@ -584,9 +418,11 @@ export class PlanningService {
     return {
       id: fc.id,
       period: fc.period,
+      plantId: fc.plantId,
       skuId: fc.skuId,
       productCode: resolvedSku.skuCode,
       productName: resolvedSku.name,
+      uom: resolvedSku.uom || input.uom || "Units",
       historicalDemand: base * 0.95,
       baselineForecast: base,
       baselineDemand: base,
@@ -604,32 +440,41 @@ export class PlanningService {
   }
 
   async updateForecast(tenantId: string, id: string, input: UpdateForecastInput) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     const updateValues: Record<string, any> = { updatedAt: new Date() };
 
     if (input.baselineDemand !== undefined || input.baselineForecast !== undefined) {
-      updateValues.baselineDemand = (input.baselineDemand || input.baselineForecast)!.toString();
+      updateValues.baselineDemand = (input.baselineDemand ?? input.baselineForecast)!.toString();
     }
     if (input.overrideQuantity !== undefined) {
       updateValues.overrideQuantity = input.overrideQuantity.toString();
-      updateValues.finalForecast = input.overrideQuantity.toString();
     }
     if (input.finalForecast !== undefined) {
       updateValues.finalForecast = input.finalForecast.toString();
+    } else if (isUuid && (input.overrideQuantity !== undefined || input.baselineDemand !== undefined || input.baselineForecast !== undefined)) {
+      const [existing] = await db
+        .select({ baselineDemand: forecasts.baselineDemand, overrideQuantity: forecasts.overrideQuantity })
+        .from(forecasts)
+        .where(and(eq(forecasts.tenantId, tenantId), eq(forecasts.id, id)));
+      if (existing) {
+        const base = Number(input.baselineDemand ?? input.baselineForecast ?? existing.baselineDemand ?? 0);
+        const over = Number(input.overrideQuantity ?? existing.overrideQuantity ?? 0);
+        updateValues.finalForecast = (base + over).toString();
+      }
     }
-    if (input.method || input.reason || input.justification) {
-      updateValues.modelType = input.method || input.reason || input.justification;
+    if (input.method || input.modelType) {
+      updateValues.modelType = input.method || input.modelType;
     }
     if (input.owner !== undefined) {
       updateValues.owner = input.owner;
     }
     if (input.reason !== undefined || input.justification !== undefined) {
-      updateValues.reason = input.reason || input.justification;
+      updateValues.reason = input.reason ?? input.justification;
     }
     if (input.status !== undefined) {
       updateValues.status = input.status;
     }
 
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
     if (isUuid) {
       const [updated] = await db
         .update(forecasts)
@@ -640,14 +485,18 @@ export class PlanningService {
         return {
           id: updated.id,
           period: updated.period,
+          skuId: updated.skuId,
           baselineForecast: Number(updated.baselineDemand),
           baselineDemand: Number(updated.baselineDemand),
           overrideQuantity: Number(updated.overrideQuantity || 0),
           finalForecast: Number(updated.finalForecast),
-          reason: updated.reason || input.reason || input.justification || "Manual Override updated",
+          method: updated.modelType,
+          modelType: updated.modelType,
+          reason: updated.reason || input.reason || input.justification || "",
           justification: updated.reason || input.justification || input.reason || "",
           owner: updated.owner || input.owner || "Sarah Jenkins",
-          status: updated.status || input.status || "Submitted"
+          status: updated.status || input.status || "Submitted",
+          updatedAt: updated.updatedAt ? updated.updatedAt.toISOString() : new Date().toISOString()
         };
       }
     }
@@ -2214,7 +2063,10 @@ export class PlanningService {
   // 11. SUPPLY & DEMAND BALANCE RECONCILIATION
   // ============================================================
   async getSupplyDemandBalance(tenantId: string, plantId?: string) {
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const allSkus = await db
+      .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+      .from(skus)
+      .where(eq(skus.tenantId, tenantId));
     const orders = await db.select().from(customerOrders).where(eq(customerOrders.tenantId, tenantId));
     const fcs = await db.select().from(forecasts).where(eq(forecasts.tenantId, tenantId));
     const schedules = await db.select().from(apsSchedules).where(eq(apsSchedules.tenantId, tenantId));
@@ -2741,7 +2593,10 @@ export class PlanningService {
     // 2. Demand Forecasts (Real DB, kept strictly separate from Customer Orders)
     const fcs = await this.listForecasts(tenantId, plantId);
     const totalForecastVolume = fcs.reduce((sum: number, f: any) => sum + (Number(f.finalForecast) || 0), 0);
-    const allSkus = await db.select().from(skus).where(eq(skus.tenantId, tenantId));
+    const allSkus = await db
+      .select({ id: skus.id, skuCode: skus.skuCode, name: skus.name, uom: skus.uom })
+      .from(skus)
+      .where(eq(skus.tenantId, tenantId));
     const skuMap = new Map(allSkus.map((s) => [s.id, s]));
     const fcUoms = Array.from(new Set(fcs.map((f: any) => skuMap.get(f.skuId)?.uom).filter(Boolean)));
     const forecastUom = fcUoms.length === 1 ? fcUoms[0] : (fcUoms.length > 1 ? "Mixed" : "Units");

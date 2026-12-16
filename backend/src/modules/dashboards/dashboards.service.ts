@@ -2918,20 +2918,63 @@ export class DashboardsService {
     const isTenantActive = isValidUuid(tenantId);
     const validTenant = isTenantActive ? tenantId : null;
 
-    let activeOrderNumber = isTenantActive ? "" : "PO-2026-904";
-    let productName = isTenantActive ? "No Assigned Order" : "Standard SKU Product";
-    let productCode = isTenantActive ? "N/A" : "SKU-PROD";
-    let lineName = isTenantActive ? "No Assigned Line" : "Line 1 (Aseptic Bottling)";
-    let workInstructions = isTenantActive ? "No active work instructions for this tenant." : "SOP-PKG-042: High-Speed Aseptic Cold Fill & Nitrogen Flush Procedures v4.1";
+    let hasActiveOrder = false;
+    let activeOrderNumber = "";
+    let productName = "";
+    let productCode = "";
+    let lineName = "";
+    let workInstructions = "";
     let acknowledged = false;
     let stepsList: any[] = [];
+    let allOrders: any[] = [];
 
     try {
-      // 1. Fetch target order (or fallback to active order) from public.production_orders joined with public.skus and public.production_lines
-      let activeRes: any;
+      const ordersRes = validTenant
+        ? await db.execute(sql`
+            SELECT 
+              po.id,
+              po.order_number as "orderNumber",
+              po.status,
+              s.sku_code as "productCode",
+              s.name as "productName",
+              pl.name as "lineName"
+            FROM public.production_orders po
+            LEFT JOIN public.skus s ON po.sku_id = s.id
+            LEFT JOIN public.production_lines pl ON po.line_id = pl.id
+            WHERE po.tenant_id = ${validTenant}::uuid
+              AND UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY CASE
+              WHEN UPPER(po.status) = 'RUNNING' THEN 1
+              WHEN UPPER(po.status) LIKE 'PAUSE%' THEN 2
+              ELSE 3
+            END, po.created_at DESC
+          `)
+        : await db.execute(sql`
+            SELECT 
+              po.id,
+              po.order_number as "orderNumber",
+              po.status,
+              s.sku_code as "productCode",
+              s.name as "productName",
+              pl.name as "lineName"
+            FROM public.production_orders po
+            LEFT JOIN public.skus s ON po.sku_id = s.id
+            LEFT JOIN public.production_lines pl ON po.line_id = pl.id
+            WHERE UPPER(po.status) NOT IN ('COMPLETED', 'CANCELLED')
+            ORDER BY CASE
+              WHEN UPPER(po.status) = 'RUNNING' THEN 1
+              WHEN UPPER(po.status) LIKE 'PAUSE%' THEN 2
+              ELSE 3
+            END, po.created_at DESC
+          `);
+
+      allOrders = (ordersRes as any)?.rows || (Array.isArray(ordersRes) ? ordersRes : []);
+
+      // 1. Fetch target order (or fallback to active order) from public.production_orders
+      let rows: any[] = [];
       if (targetOrderNumber && targetOrderNumber.trim()) {
         const cleanOrd = targetOrderNumber.trim();
-        activeRes = await db.execute(sql`
+        const activeRes = await db.execute(sql`
           SELECT 
             po.id, 
             po.order_number as "orderNumber", 
@@ -2944,39 +2987,34 @@ export class DashboardsService {
           WHERE ${validTenant ? sql`po.tenant_id = ${validTenant}::uuid AND` : sql``} (po.order_number = ${cleanOrd} OR po.id::text = ${cleanOrd} OR po.order_number ILIKE ${'%' + cleanOrd + '%'})
           LIMIT 1
         `);
+        rows = (activeRes as any)?.rows || (Array.isArray(activeRes) ? activeRes : []);
       }
 
-      let rows = (activeRes as any)?.rows || (Array.isArray(activeRes) ? activeRes : []);
-      if ((!rows || rows.length === 0) && validTenant) {
-        // Fallback to active/latest order strictly scoped to the same tenant
-        const fallbackRes = await db.execute(sql`
-          SELECT 
-            po.id, 
-            po.order_number as "orderNumber", 
-            s.sku_code as "productCode", 
-            s.name as "productName", 
-            pl.name as "lineName"
-          FROM public.production_orders po
-          LEFT JOIN public.skus s ON po.sku_id = s.id
-          LEFT JOIN public.production_lines pl ON po.line_id = pl.id
-          WHERE po.tenant_id = ${validTenant}::uuid
-          ORDER BY CASE WHEN po.status = 'RUNNING' OR po.status = 'Running' THEN 1 ELSE 2 END, po.created_at DESC
-          LIMIT 1
-        `);
-        const fallbackRows = (fallbackRes as any)?.rows || (Array.isArray(fallbackRes) ? fallbackRes : []);
-        if (fallbackRows.length > 0) {
-          rows = fallbackRows;
-        }
+      if (rows.length === 0 && allOrders.length > 0) {
+        rows = [allOrders[0]];
       }
 
-      if (rows && rows.length > 0) {
-        const row = rows[0];
-        activeOrderNumber = row.orderNumber || activeOrderNumber;
-        productName = row.productName || productName;
-        productCode = row.productCode || productCode;
-        lineName = row.lineName || lineName;
-        workInstructions = `SOP-${productCode}: High-Speed Standard Operating Procedure & Safety Clearance`;
+      if (rows.length === 0) {
+        return {
+          hasActiveOrder: false,
+          activeOrderNumber: "",
+          orderNumber: "",
+          productName: "",
+          productCode: "",
+          lineName: "",
+          workInstructions: "",
+          acknowledged: false,
+          steps: [],
+          allOrders: []
+        };
       }
+
+      const row = rows[0];
+      hasActiveOrder = true;
+      activeOrderNumber = row.orderNumber || "";
+      productName = row.productName || "Production Item";
+      productCode = row.productCode || "SKU";
+      lineName = row.lineName || "Assigned Line";
 
       // 2. Fetch routing / SOP instructions from public.routings & public.routing_steps
       const rtgRes = await db.execute(sql`
@@ -2994,7 +3032,7 @@ export class DashboardsService {
         if (rtgRows[0]?.routing_code) routingCode = rtgRows[0].routing_code;
         if (rtgRows[0]?.id) routingId = rtgRows[0].id;
       }
-      workInstructions = `SOP-${routingCode} [Order: ${activeOrderNumber}]: Standard Operating Procedure & Line Controls (${productName})`;
+      workInstructions = `SOP-${routingCode}: Standard Operating Procedure & Line Controls (${productName})`;
 
       // Fetch dynamic SOP steps from public.routing_steps table
       if (routingId) {
@@ -3013,18 +3051,19 @@ export class DashboardsService {
         if (sRows.length > 0) {
           stepsList = sRows.map((st: any, idx: number) => ({
             title: `${idx + 1}. ${st.opCode ? st.opCode + ': ' : ''}${st.opName}`,
-            text: `${st.instructions || 'Follow standard operating guidelines.'}${st.isQualityGate ? ' [Critical Quality Control Gate]' : ''}`
+            text: st.instructions || "Follow standard operating guidelines.",
+            isQualityGate: Boolean(st.isQualityGate)
           }));
         }
       }
 
       if (stepsList.length === 0) {
         stepsList = [
-          { title: `1. Pre-Start Sanitation & Line Clearance (${lineName})`, text: `Verify that QA pre-op sanitation clearance is approved for ${lineName}. Inspect equipment contact surfaces before starting order ${activeOrderNumber || "—"}.` },
-          { title: `2. Material & Formulation Verification (${productCode})`, text: `Confirm required raw materials and lot tags for ${productName} (${productCode}) are staged and verified at ${lineName}.` },
-          { title: `3. Machine Setup & Operating Controls (${activeOrderNumber || "Active Order"})`, text: `Verify machine parameters, safety guards, and target operating settings for order ${activeOrderNumber || "—"} on ${lineName}.` },
-          { title: `4. In-Process Quality Checks (${productName})`, text: `Perform scheduled quality and CCP checks in the Quality Checks tab for ${productName} (${productCode}) as per plant QA frequency.` },
-          { title: `5. Shift Change & Lot Handoff (${activeOrderNumber || "Active Order"})`, text: `Log produced and scrap quantities in Production Entry, record any downtime reasons, and complete shift handoff for ${activeOrderNumber || "—"}.` }
+          { title: `1. Pre-Start Sanitation & Line Clearance`, text: `Verify that QA pre-op sanitation clearance is approved for ${lineName}. Inspect equipment contact surfaces before starting order ${activeOrderNumber}.` },
+          { title: `2. Material & Formulation Verification`, text: `Confirm required raw materials and lot tags for ${productName} (${productCode}) are staged and verified at ${lineName}.` },
+          { title: `3. Machine Setup & Operating Controls`, text: `Verify machine parameters, safety guards, and target operating settings for order ${activeOrderNumber} on ${lineName}.` },
+          { title: `4. In-Process Quality Checks`, text: `Perform scheduled quality and CCP checks in the Quality Checks tab for ${productName} (${productCode}) as per plant QA frequency.` },
+          { title: `5. Output Logging & Shift Handoff`, text: `Log produced and scrap quantities in Production Entry, record any downtime reasons, and complete shift handoff for ${activeOrderNumber}.` }
         ];
       }
 
@@ -3058,6 +3097,7 @@ export class DashboardsService {
     }
 
     return {
+      hasActiveOrder,
       activeOrderNumber,
       orderNumber: activeOrderNumber,
       productName,
@@ -3065,7 +3105,8 @@ export class DashboardsService {
       lineName,
       workInstructions,
       acknowledged,
-      steps: stepsList
+      steps: stepsList,
+      allOrders
     };
   }
 
@@ -4011,7 +4052,7 @@ export class DashboardsService {
             id: row.lot_number,
             item: `${row.sku_code || 'SKU'} — ${row.sku_name || 'Finished Good'}`,
             producedDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
-            quantity: `${row.current_quantity || 1200} ${row.uom || 'Bottles'}`,
+            quantity: `${row.current_quantity || 1200} ${row.uom || 'Cases'}`,
             qaStatus: row.status || "RELEASED",
             storageBin: "BIN-Z2-R14"
           };
@@ -4020,7 +4061,7 @@ export class DashboardsService {
             type: "Raw Material Lot",
             id: row.lot_number,
             item: `${row.sku_code || 'RM'} — ${row.sku_name || 'Ingredient Lot'}`,
-            supplier: row.supplier_name || "Valley Organic Farms Co.",
+            supplier: row.supplier_name || "Canadian Prime Meats Ltd.",
             expiryDate: "2026-12-15",
             qaStatus: row.status || "RELEASED",
             allergenFree: "Yes"
@@ -4071,7 +4112,7 @@ export class DashboardsService {
         id: code,
         item: `Finished Goods Pallet (${code})`,
         producedDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
-        quantity: "1,200 Bottles",
+        quantity: "1,200 Cases",
         qaStatus: "RELEASED",
         storageBin: "BIN-Z2-R14"
       };

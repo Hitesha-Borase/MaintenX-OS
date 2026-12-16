@@ -22,7 +22,7 @@ export function BarcodeScan() {
   const lastScannedRef = useRef("");
 
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
-  const [activeBatchId, setActiveBatchId] = useState("BAT-2026-001 (Juice Run A - Line 1)");
+  const [activeBatchId, setActiveBatchId] = useState("BAT-2026-001 (Smoked Bacon Run - Line 1)");
 
   const detectCodeType = (code) => {
     const upper = String(code || "").toUpperCase();
@@ -120,7 +120,7 @@ export function BarcodeScan() {
       const details = res?.data || res || {
         type: type === "pallet" ? "Finished Goods Pallet" : type === "asset" ? "Maintenance Asset QR" : "Raw Material Lot",
         id: code,
-        item: type === "pallet" ? "Organic Cold-Pressed Orange Juice 500ml" : type === "asset" ? "Aseptic Liquid Filler Station L1" : "Organic Orange Concentrate 1000L",
+        item: type === "pallet" ? "Smoked Maple Bacon 500g" : type === "asset" ? "Multivac Vacuum Sealer L1" : "Pork Belly Trim Lot",
         qaStatus: "RELEASED"
       };
       setScanResult(details);
@@ -131,8 +131,8 @@ export function BarcodeScan() {
         details = {
           type: "Raw Material Lot",
           id: code,
-          item: "Organic Orange Concentrate 1000L",
-          supplier: "Valley Organic Farms Co.",
+          item: "Pork Belly Trim Lot",
+          supplier: "Canadian Prime Meats Ltd.",
           expiryDate: "2026-12-15",
           qaStatus: "RELEASED",
           allergenFree: "Yes"
@@ -141,9 +141,9 @@ export function BarcodeScan() {
         details = {
           type: "Finished Goods Pallet",
           id: code,
-          item: "Organic Cold-Pressed Orange Juice 500ml",
+          item: "Smoked Maple Bacon 500g",
           producedDate: "2026-08-31 08:30",
-          quantity: "1,200 Bottles",
+          quantity: "1,200 Cases",
           qaStatus: "RELEASED",
           storageBin: "BIN-Z2-R14"
         };
@@ -151,7 +151,7 @@ export function BarcodeScan() {
         details = {
           type: "Maintenance Asset QR",
           id: code,
-          item: "Aseptic Liquid Filler Station L1",
+          item: "Multivac Vacuum Sealer L1",
           lastPMDate: "2026-08-25",
           nextPMDueDate: "2026-09-25",
           safetyTagStatus: "SIGNED OFF",
@@ -181,7 +181,7 @@ export function BarcodeScan() {
         lotId: scanResult?.id || "LOT-ORG-442",
         batchId: activeBatchId
       });
-      addToast(res?.message || `Lot Tag ${scanResult?.id} verified and attached to Active Batch ${activeBatchId}. Traceability record updated (PDF Section 8 Batch 360°).`, "success");
+      addToast(res?.message || `Lot Tag ${scanResult?.id} verified and attached to Active Batch ${activeBatchId}. Traceability record updated.`, "success");
       setIsAttachModalOpen(false);
     } catch (err) {
       addToast(`Failed to attach lot to batch: ${err.message}`, "error");
@@ -465,13 +465,13 @@ export function BarcodeScan() {
               onChange={(e) => setActiveBatchId(e.target.value)}
               className="input-field"
             >
-              <option value="BAT-2026-001 (Juice Run A - Line 1)">BAT-2026-001 (Juice Run A - Line 1)</option>
-              <option value="BAT-2026-905 (Juice Run B - Line 1)">BAT-2026-905 (Juice Run B - Line 1)</option>
+              <option value="BAT-2026-001 (Smoked Bacon Run - Line 1)">BAT-2026-001 (Smoked Bacon Run - Line 1)</option>
+              <option value="BAT-2026-905 (Beef Jerky Pack - Line 2)">BAT-2026-905 (Beef Jerky Pack - Line 2)</option>
             </select>
           </div>
 
           <div style={{ padding: "10px", borderRadius: "6px", backgroundColor: "var(--bg-card-subtle)", fontSize: "12px", color: "var(--text-secondary)" }}>
-            Attaching lot <strong>{scanResult?.id}</strong> binds supplier raw material lots to the active batch for forward & backward 360° traceability audits (PDF Page 3 Section 8).
+            Attaching lot <strong>{scanResult?.id}</strong> binds supplier raw material lots to the active batch for forward & backward 360° traceability audits.
           </div>
         </form>
       </Modal>

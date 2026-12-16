@@ -2,26 +2,17 @@ import React, { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   SearchCode,
-  CheckCircle,
-  LineChart,
   Briefcase,
   DollarSign,
   ShieldCheck,
-  FileCheck,
-  Activity,
   Plus,
   Download,
   ArrowRight,
-  Sparkles,
   TrendingDown,
   X,
   Gauge,
   Clock,
-  Layers,
-  Zap,
   AlertTriangle,
-  FlaskConical,
-  Scale,
   Trash2,
   Wrench
 } from "lucide-react";
@@ -40,7 +31,7 @@ export function CIDashboard() {
   const { addToast } = useApp();
   const { currentPlant } = useMasterData();
 
-  const [selectedStage, setSelectedStage] = useState("ALL"); // "ALL" | "PROCESSING" | "PACKAGING"
+  const [selectedStage] = useState("ALL"); // "ALL" | "PROCESSING" | "PACKAGING"
   const [summaryData, setSummaryData] = useState(null);
 
   const [liveBreakdowns, setLiveBreakdowns] = useState([]);
@@ -75,14 +66,8 @@ export function CIDashboard() {
     activeProjectsCount,
     overdueCapaCount,
     capaActions = [],
-    openCapexCount,
-    pendingBenefitsCount,
     investigations = [],
     lossRecords = [],
-    reliabilityRecords = [],
-    ciProjects = [],
-    standards = [],
-    verifiedSolutions = [],
     initiateRCA,
     createLoss,
     deleteLoss,
@@ -215,8 +200,7 @@ export function CIDashboard() {
       `Bad Actor Assets,${badActorsCount || 0},Repeat Failures\n` +
       `Active CI Projects,${activeProjectsCount},Active\n` +
       `Realized YTD Savings,$${realizedSavingsTotal.toLocaleString()},Verified\n` +
-      `Projected Annual Savings,$${projectedSavingsTotal.toLocaleString()},Target\n` +
-      `Open Capex Projects,${openCapexCount},Engineering\n`;
+      `Projected Annual Savings,$${projectedSavingsTotal.toLocaleString()},Target\n`;
 
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -877,7 +861,7 @@ export function CIDashboard() {
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Tank Bottom Heel Residual Loss / Defective Preform Rejection"
+                  placeholder="e.g. Smokehouse Trim Yield Loss / Vacuum Pouch Seal Reject"
                   value={lossForm.eventName}
                   onChange={(e) => setLossForm({ ...lossForm, eventName: e.target.value })}
                   className="form-input"
@@ -894,8 +878,8 @@ export function CIDashboard() {
                     onChange={(e) => setLossForm({ ...lossForm, stage: e.target.value })}
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    <option value="PROCESSING">Processing Hall (Mass-Balance / Kitchen)</option>
-                    <option value="PACKAGING">Packaging Lines (Bottling / Filling / Capping)</option>
+                    <option value="PROCESSING">Processing Hall (Smokehouse / Curing / Mixing)</option>
+                    <option value="PACKAGING">Packaging Lines (Slicing / Vacuum Sealing / Labeling)</option>
                   </select>
                 </div>
 
@@ -1013,12 +997,3 @@ export function CIDashboard() {
     </div>
   );
 }
-
-const tabBtnStyle = {
-  border: "none",
-  borderRadius: "6px",
-  padding: "5px 12px",
-  fontSize: "12px",
-  cursor: "pointer",
-  transition: "all 0.15s ease"
-};

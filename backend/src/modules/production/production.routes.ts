@@ -9,7 +9,7 @@ export async function productionRoutes(fastify: FastifyInstance) {
   // Dynamic PostgreSQL RBAC Permission Enforcement Hook
   fastify.addHook("preHandler", async (request, reply) => {
     const user = (request as any).user;
-    if (!user || user.isMasterAdmin || user.role === "admin" || user.role === "master_admin" || user.role === "super_admin" || user.role === "system_admin") {
+    if (!user || user.isMasterAdmin || user.role === "admin" || user.role === "company_admin" || user.role === "master_admin" || user.role === "super_admin" || user.role === "system_admin") {
       return;
     }
 

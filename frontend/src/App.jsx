@@ -959,8 +959,6 @@ export function AppContent() {
           {/* Notifications & Profile routes for all roles */}
           <Route path="/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
-          <Route path="/operator/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
-          <Route path="/operator/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/linelead/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/linelead/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/supervisor/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
@@ -969,8 +967,6 @@ export function AppContent() {
           <Route path="/planner/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/quality/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/quality/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
-          <Route path="/ci/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
-          <Route path="/ci/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/costing/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />
           <Route path="/costing/profile" element={<RoleProtectedRoute><ProfilePage /></RoleProtectedRoute>} />
           <Route path="/executive/notifications" element={<RoleProtectedRoute><NotificationsPage /></RoleProtectedRoute>} />

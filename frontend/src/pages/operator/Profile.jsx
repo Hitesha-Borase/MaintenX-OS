@@ -107,7 +107,7 @@ export function Profile() {
                 {profileData.name || "Loading..."}
               </h2>
               <Badge variant="cyan">{profileData.shift || "Shift A"}</Badge>
-              <Badge variant="purple">Line 1 Bottling</Badge>
+              <Badge variant="purple">Smokehouse &amp; Packaging</Badge>
             </div>
             <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", display: "block" }}>
               {profileData.title || "Lead Line Operator"}

@@ -142,7 +142,7 @@ export function ReliabilityInsights() {
           title={stageFilter === "PROCESSING" ? "Processing Run Time" : stageFilter === "PACKAGING" ? "Packaging Run Time" : "Avg Run Time"}
           value={`${stageStats.mtbf} hrs`}
           unit="Between Breakdowns"
-          trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Heavy Thermal / Agitators" : "High-Speed Rotary", isPositive: true, text: "" } : undefined}
+          trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Smokehouse / Cooking / Mixing" : "Slicers / Vacuum Sealers", isPositive: true, text: "" } : undefined}
           icon={Gauge}
           colorVariant="emerald"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -151,7 +151,7 @@ export function ReliabilityInsights() {
           title={stageFilter === "PROCESSING" ? "Processing Repair Time" : stageFilter === "PACKAGING" ? "Packaging Repair Time" : "Avg Repair Time"}
           value={`${stageStats.mttr} min`}
           unit="Minutes to Fix"
-          trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Sanitary Seals / Valves" : "Pneumatic / Capper", isPositive: true, text: "" } : undefined}
+          trend={reliabilityRecords.length > 0 ? { value: stageFilter === "PROCESSING" ? "Thermal Probes / Sanitary Seals" : "Vacuum Pump / Blades / Film", isPositive: true, text: "" } : undefined}
           icon={Clock}
           colorVariant="cyan"
           onClick={() => document.querySelector(".data-table")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -232,8 +232,8 @@ export function ReliabilityInsights() {
               style={{ fontSize: "12px", padding: "6px 10px", width: "auto", backgroundColor: "#FFFFFF", fontWeight: 700 }}
             >
               <option value="ALL">All Stages (Processing + Packaging)</option>
-              <option value="PROCESSING">Processing Hall (Mixers, Pasteurizers, Silos)</option>
-              <option value="PACKAGING">Packaging Lines (Fillers, Cappers, Packers)</option>
+              <option value="PROCESSING">Processing Hall (Smokehouses, Mixers, Stuffers)</option>
+              <option value="PACKAGING">Packaging Lines (Slicers, Vacuum Sealers, Labelers)</option>
             </select>
 
             <select

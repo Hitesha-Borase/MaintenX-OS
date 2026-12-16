@@ -31,6 +31,8 @@ export function authorize(requiredPermission: string | string[]) {
       const userRoleCode = user.role || "";
       const userRoleId = user.roleId || "";
 
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userRoleId);
+
       const dbRolePerms = await db
         .select({
           code: permissions.code,
@@ -43,7 +45,7 @@ export function authorize(requiredPermission: string | string[]) {
         .where(
           or(
             eq(roles.code, userRoleCode),
-            eq(roles.id, userRoleId || userRoleCode),
+            isUuid ? eq(roles.id, userRoleId) : undefined,
             userRoleCode === "qa_manager" ? eq(roles.code, "quality") : undefined,
             userRoleCode === "quality" ? eq(roles.code, "qa_manager") : undefined
           )

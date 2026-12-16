@@ -30,27 +30,61 @@ export function ForecastOverrides() {
 
   const [newRecord, setNewRecord] = useState({
     period: "2026-W39 (Sep 22 - Sep 28)",
-    skuId: "SKU-001",
-    skuCode: "SKU-5001",
-    productName: "500ml Sparkling Citrus Soda",
-    baselineQty: 60000,
-    uom: "Bottles",
+    skuId: "",
+    skuCode: "",
+    productName: "",
+    baselineQty: 1000,
+    uom: "Units",
     method: "Historical Average + Promo Uplift",
     owner: currentUserName,
     overrideQty: 0,
     justification: ""
   });
 
+  useEffect(() => {
+    if (Array.isArray(skus) && skus.length > 0 && !newRecord.skuId) {
+      const first = skus[0];
+      setNewRecord((prev) => ({
+        ...prev,
+        skuId: first.id || first.skuId || "",
+        skuCode: first.skuCode || "",
+        productName: first.name || "",
+        uom: first.uom || "Units",
+      }));
+    }
+  }, [skus, newRecord.skuId]);
+
+  const normalizeForecasts = (items) =>
+    (items || []).map((f) => {
+      const matchedSku = skus.find((s) => s.id === f.skuId || s.skuId === f.skuId || s.skuCode === f.productCode);
+      const base = Number(f.baselineForecast ?? f.baselineDemand ?? f.baselineQty ?? 0);
+      const over = Number(f.overrideQuantity ?? f.overrideQty ?? 0);
+      const finalVal = Number(f.finalForecast ?? f.finalQty ?? base + over);
+      return {
+        ...f,
+        skuId: matchedSku?.id || f.skuId,
+        productCode: f.productCode || matchedSku?.skuCode || f.skuCode || "",
+        productName: f.productName || matchedSku?.name || "",
+        uom: f.uom || matchedSku?.uom || "Units",
+        baselineForecast: base,
+        overrideQuantity: over,
+        finalForecast: finalVal,
+        justification: f.justification || f.reason || "",
+        reason: f.reason || f.justification || "",
+      };
+    });
+
   const fetchForecasts = async () => {
     try {
       setLoading(true);
       const res = await planningService.getForecasts();
-      const items = res?.data || res;
+      const items = res?.data !== undefined ? res.data : res;
       if (Array.isArray(items)) {
-        setForecastsList(items);
+        setForecastsList(normalizeForecasts(items));
       }
     } catch (err) {
-      console.warn("Backend forecasts fetch fallback:", err.message);
+      console.warn("Backend forecasts fetch error:", err.message);
+      addToast("Failed to load forecasts from server.", "error");
     } finally {
       setLoading(false);
     }
@@ -62,9 +96,9 @@ export function ForecastOverrides() {
 
   useEffect(() => {
     if (Array.isArray(contextForecasts)) {
-      setForecastsList(contextForecasts);
+      setForecastsList(normalizeForecasts(contextForecasts));
     }
-  }, [contextForecasts]);
+  }, [contextForecasts, skus]);
 
   const filteredForecasts = useMemo(() => {
     return (forecastsList || []).filter((f) => {
@@ -110,6 +144,7 @@ export function ForecastOverrides() {
       status: "Submitted"
     };
 
+    const previousList = forecastsList;
     setForecastsList((prev) =>
       prev.map((f) => (f.id === selectedForecast.id ? updated : f))
     );
@@ -119,6 +154,7 @@ export function ForecastOverrides() {
         overrideQuantity: val,
         finalForecast: base + val,
         reason: justification,
+        justification,
         status: "Submitted"
       });
       if (applyForecastOverride) {
@@ -127,36 +163,30 @@ export function ForecastOverrides() {
       addToast("Forecast override applied and submitted for approval.", "success");
       setShowOverrideModal(false);
     } catch (err) {
-      console.warn("Backend override fallback:", err);
-      if (applyForecastOverride) {
-        applyForecastOverride(selectedForecast.id, val, justification);
-      }
-      addToast("Override saved locally.", "success");
-      setShowOverrideModal(false);
+      console.error("Failed to save forecast override:", err);
+      setForecastsList(previousList);
+      addToast(err?.message || "Failed to save forecast override.", "error");
     }
   };
 
   const handleApprove = async (id) => {
+    const previousList = forecastsList;
     setForecastsList((prev) =>
       prev.map((f) => (f.id === id ? { ...f, status: "Approved" } : f))
     );
 
     try {
       await planningService.updateForecast(id, { status: "Approved" });
-      if (approveForecast) {
-        approveForecast(id);
-      }
       addToast("Forecast approved & released to MRP Master Production Schedule.", "success");
     } catch (err) {
-      console.warn("Backend approve fallback:", err);
-      if (approveForecast) {
-        approveForecast(id);
-      }
-      addToast("Forecast marked Approved.", "success");
+      console.error("Failed to approve forecast:", err);
+      setForecastsList(previousList);
+      addToast(err?.message || "Failed to approve forecast.", "error");
     }
   };
 
   const handleReject = async (id) => {
+    const previousList = forecastsList;
     setForecastsList((prev) =>
       prev.map((f) => (f.id === id ? { ...f, status: "Rejected", overrideQuantity: 0, overrideQty: 0, finalForecast: f.baselineForecast || f.baselineQty } : f))
     );
@@ -168,30 +198,23 @@ export function ForecastOverrides() {
       }
       addToast("Forecast override rejected.", "info");
     } catch (err) {
-      console.warn("Backend reject fallback:", err);
-      if (rejectForecast) {
-        rejectForecast(id);
-      }
-      addToast("Forecast marked Rejected.", "info");
+      console.error("Failed to reject forecast:", err);
+      setForecastsList(previousList);
+      addToast(err?.message || "Failed to reject forecast.", "error");
     }
   };
 
   const handleDeleteForecast = async (id, period) => {
-    // Immediate optimistic update
+    const previousList = forecastsList;
     setForecastsList((prev) => prev.filter((f) => f.id !== id));
 
     try {
       await planningService.deleteForecast(id);
-      if (deleteForecast) {
-        deleteForecast(id);
-      }
       addToast(`Forecast record for period ${period || id} deleted successfully from database.`, "success");
     } catch (err) {
-      console.warn("Backend delete forecast fallback:", err);
-      if (deleteForecast) {
-        deleteForecast(id);
-      }
-      addToast("Forecast record removed.", "info");
+      console.error("Failed to delete forecast:", err);
+      setForecastsList(previousList);
+      addToast(err?.message || "Failed to delete forecast record.", "error");
     }
   };
 
@@ -203,10 +226,12 @@ export function ForecastOverrides() {
 
     const payload = {
       period: newRecord.period,
-      skuId: newRecord.skuId || "SKU-001",
+      skuId: newRecord.skuId || undefined,
+      productCode: newRecord.skuCode || undefined,
       baselineDemand: base,
       overrideQuantity: over,
       finalForecast: final,
+      method: newRecord.method,
       modelType: newRecord.method,
       reason: newRecord.justification || "",
       justification: newRecord.justification || "",
@@ -216,42 +241,26 @@ export function ForecastOverrides() {
 
     try {
       const res = await planningService.createForecast(payload);
-      const created = res?.data || res;
-      const optimistic = {
-        id: created?.id || `FC-${Date.now().toString().slice(-4)}`,
-        ...payload,
-        baselineQty: base,
-        overrideQty: over,
-        finalQty: final,
-        productCode: newRecord.skuCode,
-        productName: newRecord.productName,
-        uom: newRecord.uom
-      };
+      const created = res?.data !== undefined ? res.data : res;
+      const [normalized] = normalizeForecasts([
+        {
+          ...payload,
+          ...created,
+          productCode: created?.productCode || newRecord.skuCode,
+          productName: created?.productName || newRecord.productName,
+          uom: created?.uom || newRecord.uom,
+        },
+      ]);
 
-      setForecastsList((prev) => [optimistic, ...prev]);
+      setForecastsList((prev) => [normalized, ...prev]);
       if (addForecast) {
-        addForecast(optimistic);
+        addForecast(normalized);
       }
       addToast("New forecast horizon record created successfully in database.", "success");
       setShowCreateModal(false);
     } catch (err) {
-      console.warn("Backend create forecast fallback:", err);
-      const fallbackOptimistic = {
-        id: `FC-${Date.now().toString().slice(-4)}`,
-        ...payload,
-        baselineQty: base,
-        overrideQty: over,
-        finalQty: final,
-        productCode: newRecord.skuCode,
-        productName: newRecord.productName,
-        uom: newRecord.uom
-      };
-      setForecastsList((prev) => [fallbackOptimistic, ...prev]);
-      if (addForecast) {
-        addForecast(fallbackOptimistic);
-      }
-      addToast("Forecast record created locally.", "success");
-      setShowCreateModal(false);
+      console.error("Failed to create forecast:", err);
+      addToast(err?.message || "Failed to create forecast record.", "error");
     }
   };
 
@@ -746,21 +755,22 @@ export function ForecastOverrides() {
                 <select
                   value={newRecord.skuId}
                   onChange={(e) => {
-                    const sel = skus.find((s) => s.skuId === e.target.value || s.id === e.target.value) || { skuCode: "SKU-5001", name: "500ml Sparkling Citrus Soda", uom: "Bottles" };
+                    const sel = skus.find((s) => (s.id || s.skuId) === e.target.value || s.skuId === e.target.value);
+                    if (!sel) return;
                     setNewRecord({
                       ...newRecord,
-                      skuId: e.target.value,
-                      skuCode: sel.skuCode,
-                      productName: sel.name,
-                      uom: sel.uom || "Bottles"
+                      skuId: sel.id || sel.skuId,
+                      skuCode: sel.skuCode || "",
+                      productName: sel.name || "",
+                      uom: sel.uom || "Units"
                     });
                   }}
                   className="form-input"
                   style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #D1C7BA", backgroundColor: "#FAF8F5" }}
                 >
                   {skus.map((s) => (
-                    <option key={s.skuId || s.id} value={s.skuId || s.id}>
-                      {s.skuCode} — {s.name} ({s.uom})
+                    <option key={s.id || s.skuId} value={s.id || s.skuId}>
+                      {s.skuCode} — {s.name} ({s.uom || "Units"})
                     </option>
                   ))}
                 </select>

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
 import { Bell, Info, ShieldCheck, Wrench, CheckCircle2, Trash2 } from "lucide-react";
 import { Card } from "../../components/common/Card";
 import { Button } from "../../components/common/Button";
@@ -8,7 +7,6 @@ import { useApp } from "../../context/AppContext";
 import { dashboardService } from "../../services/dashboardService";
 
 export function Notifications() {
-  const navigate = useNavigate();
   const { addToast } = useApp();
 
   const [activeTab, setActiveTab] = useState("all");

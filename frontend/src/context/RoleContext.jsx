@@ -444,37 +444,37 @@ export const NAVIGATION_CONFIG = {
   ci_engineer: [
     { label: "Dashboard", path: "/ci/dashboard", icon: "LayoutDashboard" },
     {
-      group: "Problem Causes",
+      group: "Losses & Waste",
       items: [
-        { label: "Issue Checks", path: "/ci/rca/investigations", icon: "SearchCode" },
-        { label: "Proof & Files", path: "/ci/rca/evidence", icon: "FileText" }
+        { label: "Downtime Loss", path: "/ci/loss/downtime", icon: "Clock" },
+        { label: "Material Yield Loss", path: "/ci/loss/yield", icon: "LineChart" },
+        { label: "Scrap & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
+      ]
+    },
+    { label: "Machine Reliability", path: "/ci/reliability", icon: "Activity" },
+    {
+      group: "Root Cause (RCA)",
+      items: [
+        { label: "Find Root Cause", path: "/ci/rca/investigations", icon: "SearchCode" },
+        { label: "Evidence & Proof", path: "/ci/rca/evidence", icon: "FileText" }
       ]
     },
     {
       group: "Fix & Prevent",
       items: [
-        { label: "Fix Now", path: "/ci/capa/corrective", icon: "CheckCircle" },
-        { label: "Prevent Future", path: "/ci/capa/preventive", icon: "ShieldCheck" }
-      ]
-    },
-    {
-      group: "Losses & Waste",
-      items: [
-        { label: "Machine Stop Loss", path: "/ci/loss/downtime", icon: "Clock" },
-        { label: "Material Loss", path: "/ci/loss/yield", icon: "LineChart" },
-        { label: "Waste & Rework", path: "/ci/loss/scrap", icon: "Trash2" }
+        { label: "Corrective Fixes", path: "/ci/capa/corrective", icon: "CheckCircle" },
+        { label: "Preventive Actions", path: "/ci/capa/preventive", icon: "ShieldCheck" }
       ]
     },
     {
       group: "Projects & Savings",
       items: [
-        { label: "All Projects", path: "/ci/projects/list", icon: "Briefcase" },
-        { label: "Money Saved", path: "/ci/projects/savings", icon: "DollarSign" }
+        { label: "Kaizen Projects", path: "/ci/projects/list", icon: "Briefcase" },
+        { label: "Cost Savings", path: "/ci/projects/savings", icon: "DollarSign" }
       ]
     },
-    { label: "Work Rules (SOP)", path: "/ci/standards", icon: "FileText" },
-    { label: "Past Solutions", path: "/ci/verified-solutions", icon: "FileCheck" },
-    { label: "Machine Health", path: "/ci/reliability", icon: "Activity" },
+    { label: "SOPs & Standards", path: "/ci/standards", icon: "FileText" },
+    { label: "Verified Solutions", path: "/ci/verified-solutions", icon: "FileCheck" },
     { label: "Reports", path: "/ci/reports", icon: "FileSpreadsheet" },
     { label: "Notifications", path: "/ci/notifications", icon: "Bell" },
     { label: "Profile", path: "/ci/profile", icon: "User" }

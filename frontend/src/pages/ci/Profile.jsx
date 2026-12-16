@@ -361,7 +361,7 @@ export function Profile() {
                     style={{ backgroundColor: "#FFFFFF" }}
                   >
                     <option value="Plant 1 — Main Processing Facility">Plant 1 — Main Processing Facility</option>
-                    <option value="Plant 2 — Packaging & Bottling Facility">Plant 2 — Packaging & Bottling Facility</option>
+                    <option value="Plant 2 — Cold Storage & Packaging Facility">Plant 2 — Cold Storage &amp; Packaging Facility</option>
                     <option value="Plant 3 — Warehouse & Logistics Hub">Plant 3 — Warehouse & Logistics Hub</option>
                   </select>
                 </div>

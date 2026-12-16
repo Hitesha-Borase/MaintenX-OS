@@ -1360,27 +1360,79 @@ export class WarehouseService {
       );
     }
 
-    // 3. Resolve existing SKU (must exist or match Item Master)
+    // 3. Resolve existing SKU or auto-register unlinked PO line item in Item Master
+    const cleanInputSkuCode = (() => {
+      const c = String(input.skuCode || input.materialCode || "").trim();
+      return c === "00890281949999" ? "" : c;
+    })();
+    const candidateItemName = String(
+      targetLine.itemName || input.itemName || input.materialName || input.item || ""
+    ).trim();
+    const candidateSkuCode = String(targetLine.skuCode || cleanInputSkuCode || "").trim();
+
     let matchedSku: any = null;
     if (targetLine.skuId && isValidUuid(targetLine.skuId)) {
       const [s] = await db.select().from(skus).where(eq(skus.id, targetLine.skuId)).limit(1);
       matchedSku = s;
     }
-    if (!matchedSku && targetLine.skuCode) {
+    if (!matchedSku && input.skuId && isValidUuid(input.skuId)) {
+      const [s] = await db.select().from(skus).where(eq(skus.id, input.skuId)).limit(1);
+      matchedSku = s;
+    }
+    if (!matchedSku && candidateSkuCode) {
       const [s] = await db
         .select()
         .from(skus)
-        .where(and(eq(skus.tenantId, effectiveTenantId), eq(skus.skuCode, targetLine.skuCode)))
+        .where(and(eq(skus.tenantId, effectiveTenantId), eq(skus.skuCode, candidateSkuCode)))
         .limit(1);
       matchedSku = s;
     }
-    if (!matchedSku && targetLine.itemName) {
+    if (!matchedSku && candidateItemName) {
       const [s] = await db
         .select()
         .from(skus)
-        .where(and(eq(skus.tenantId, effectiveTenantId), ilike(skus.name, targetLine.itemName)))
+        .where(and(eq(skus.tenantId, effectiveTenantId), ilike(skus.name, candidateItemName)))
         .limit(1);
       matchedSku = s;
+    }
+    if (!matchedSku && (candidateItemName || candidateSkuCode)) {
+      const slug = (candidateItemName || candidateSkuCode)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 16) || "ITEM";
+      let generatedSkuCode = (candidateSkuCode || `RM-${slug}-${Date.now().toString().slice(-4)}`).slice(0, 100);
+
+      const [existingCode] = await db
+        .select({ id: skus.id })
+        .from(skus)
+        .where(and(eq(skus.tenantId, effectiveTenantId), eq(skus.skuCode, generatedSkuCode)))
+        .limit(1);
+      if (existingCode) {
+        generatedSkuCode = `${generatedSkuCode.slice(0, 90)}-${Math.floor(100 + Math.random() * 900)}`;
+      }
+
+      const resolvedCategory = /pack|box|carton|label|bottle|can|cap|film|pouch|tray|pallet/i.test(candidateItemName)
+        ? "PACKAGING"
+        : "RAW_MATERIAL";
+      const resolvedUom = String(targetLine.unit || "Units").trim().slice(0, 50) || "Units";
+      const unitCost = Number(targetLine.unitPrice);
+
+      const [createdSku] = await db
+        .insert(skus)
+        .values({
+          tenantId: effectiveTenantId,
+          plantId: effectivePlantId,
+          skuCode: generatedSkuCode,
+          name: (candidateItemName || generatedSkuCode).slice(0, 255),
+          category: resolvedCategory,
+          uom: resolvedUom,
+          standardCost: Number.isFinite(unitCost) && unitCost >= 0 ? unitCost.toFixed(4) : "0.00",
+          description: `Auto-registered from Purchase Order ${poNumber} during inbound receiving`,
+          isActive: true,
+        })
+        .returning();
+      matchedSku = createdSku;
     }
     if (!matchedSku) {
       throw new NotFoundError(

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { usePlanning } from "../../../context/PlanningContext";
 import { useMasterData } from "../../../context/MasterDataContext";
 import { useApp } from "../../../context/AppContext";
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 
 export function OrderStatus() {
+  const navigate = useNavigate();
   const { demandOrders: contextOrders = [], updateDemandOrder } = usePlanning();
   const { addToast } = useApp();
   const [orders, setOrders] = useState(contextOrders);
@@ -56,6 +58,7 @@ export function OrderStatus() {
         ? stages[currentIndex + 1]
         : "Fulfilled";
 
+    const previousOrders = orders;
     setUpdatingId(order.id);
     setOrders((prev) =>
       prev.map((o) => (o.id === order.id ? { ...o, status: nextStatus } : o))
@@ -64,15 +67,13 @@ export function OrderStatus() {
     try {
       if (updateDemandOrder) {
         await updateDemandOrder(order.id, { status: nextStatus });
-      }
-      try {
+      } else {
         await planningService.updateDemandOrder(order.id, { status: nextStatus });
-      } catch (serviceErr) {
-        // service endpoint fallback
       }
       addToast(`Order ${order.orderNumber} advanced to "${nextStatus}" status!`, "success");
     } catch (err) {
       console.error("Failed to advance status:", err);
+      setOrders(previousOrders);
       addToast(`Failed to update status in DB: ${err.message}`, "error");
     } finally {
       setUpdatingId(null);
@@ -168,6 +169,15 @@ export function OrderStatus() {
             style={{ fontSize: "13px" }}
           >
             Export CSV
+          </Button>
+
+          <Button
+            variant="primary"
+            icon={ArrowRight}
+            onClick={() => navigate("/planner/demand/shipments")}
+            style={{ fontSize: "13px" }}
+          >
+            Next: Shipments Demand
           </Button>
         </div>
       </div>
@@ -311,7 +321,40 @@ export function OrderStatus() {
                           }}
                         >
                           <ArrowRight size={13} />
-                          {updatingId === o.id ? "Updating..." : "Advance Stage"}
+                          {updatingId === o.id
+                            ? "Updating..."
+                            : `Next: ${
+                                stages[
+                                  Math.min(
+                                    Math.max(
+                                      stages.findIndex((s) => s.toLowerCase() === (o.status || "").toLowerCase()) + 1,
+                                      0
+                                    ),
+                                    stages.length - 1
+                                  )
+                                ]
+                              }`}
+                        </button>
+                      )}
+                      {(o.status === "Scheduled" || o.status === "Fulfilled") && (
+                        <button
+                          onClick={() => navigate("/planner/demand/shipments")}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "6px",
+                            padding: "6px 12px",
+                            borderRadius: "8px",
+                            border: "1px solid #C89547",
+                            background: "#FFFFFF",
+                            color: "#261603",
+                            fontSize: "12px",
+                            fontWeight: 700,
+                            cursor: "pointer"
+                          }}
+                        >
+                          Next: Shipments
+                          <ArrowRight size={13} />
                         </button>
                       )}
                     </div>

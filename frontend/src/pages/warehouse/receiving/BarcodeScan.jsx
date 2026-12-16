@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   Smartphone,
   Camera,
@@ -13,7 +13,6 @@ import {
   Truck,
   ArrowRight,
   Printer,
-  Download,
   RefreshCw,
   Volume2,
   VolumeX,
@@ -23,9 +22,8 @@ import {
   Check,
   Eye,
   ArrowDownToLine,
-  Search,
-  Filter,
-  Layers,
+  UploadCloud,
+  Send,
   Tag,
   Copy,
   Zap,
@@ -45,10 +43,11 @@ import warehouseService from "../../../services/warehouseService";
 
 export function BarcodeScan() {
   const { addToast } = useApp();
-  const { addLot } = useInventory();
+  const { syncWithBackend } = useInventory();
 
   // Scanner State
   const [scanning, setScanning] = useState(false);
+  const [isIngesting, setIsIngesting] = useState(false);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
   const [torchOn, setTorchOn] = useState(false);
@@ -57,10 +56,11 @@ export function BarcodeScan() {
   const [manualInput, setManualInput] = useState("");
   const [scannedData, setScannedData] = useState(null);
   const [isLpnModalOpen, setIsLpnModalOpen] = useState(false);
-  const [searchFilter, setSearchFilter] = useState("");
-  const [symbologyFilter, setSymbologyFilter] = useState("ALL");
+  const [uploadedImageFile, setUploadedImageFile] = useState(null);
+  const [uploadedImageUrl, setUploadedImageUrl] = useState(null);
 
   const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const scannerRef = useRef(null);
   const lastScannedRef = useRef("");
 
@@ -141,18 +141,50 @@ export function BarcodeScan() {
   const [selectedPoNumber, setSelectedPoNumber] = useState("");
   const [selectedLineIndex, setSelectedLineIndex] = useState(0);
   const [scanReceivingQty, setScanReceivingQty] = useState("");
+  const [scanLotNumber, setScanLotNumber] = useState("");
+  const [scanDockBay, setScanDockBay] = useState("Dock Bay 01");
   const [scanQaStatus, setScanQaStatus] = useState("Pending Inspection");
+  const [allowOverReceive, setAllowOverReceive] = useState(false);
 
-  useEffect(() => {
-    warehouseService.getScannerStats().catch(() => null);
-    warehouseService.getPurchaseOrders().then((res) => {
+  const fetchOpenPos = useCallback(async () => {
+    try {
+      const res = await warehouseService.getPurchaseOrders();
       const data = res?.data || res;
       const list = Array.isArray(data?.purchaseOrders) ? data.purchaseOrders : (Array.isArray(data) ? data : []);
       const active = list.filter((p) => !["Received", "Cancelled", "Completed"].includes(p.status));
       setOpenPos(active);
-      if (active.length > 0) setSelectedPoNumber(active[0].poNumber);
-    }).catch(() => null);
+      setSelectedPoNumber((prev) => {
+        if (prev && active.some((p) => p.poNumber === prev)) return prev;
+        return active.length > 0 ? active[0].poNumber : "";
+      });
+    } catch {
+      // keep existing state on network error
+    }
   }, []);
+
+  useEffect(() => {
+    warehouseService.getScannerStats().catch(() => null);
+    fetchOpenPos();
+  }, [fetchOpenPos]);
+
+  const selectedPo = useMemo(
+    () => openPos.find((po) => po.poNumber === selectedPoNumber) || null,
+    [openPos, selectedPoNumber]
+  );
+
+  const selectedPoLines = useMemo(
+    () => (selectedPo && Array.isArray(selectedPo.lines) ? selectedPo.lines : []),
+    [selectedPo]
+  );
+
+  const selectedPoLine = selectedPoLines[selectedLineIndex] || selectedPoLines[0] || null;
+
+  useEffect(() => {
+    if (selectedPoLine) {
+      const rem = Number(selectedPoLine.outstandingQty ?? 0);
+      setScanReceivingQty(rem > 0 ? String(rem) : "");
+    }
+  }, [selectedPoNumber, selectedLineIndex, selectedPoLine?.outstandingQty]);
 
   // Audio Beep generator using Web Audio API
   const playScanBeep = () => {
@@ -182,48 +214,79 @@ export function BarcodeScan() {
   // Scanned History Logs
   const [scanHistory, setScanHistory] = useState([]);
 
-  // Execute a Scan Simulation or Manual Parse
+  // Execute Scan Decode + Backend Validation
   const triggerScan = async (preset = null) => {
     const selected = preset || (presetSamples.length > 0 ? presetSamples[Math.floor(Math.random() * presetSamples.length)] : null);
     if (!selected) {
       addToast("No preset barcode available. Enter or scan a Lot/SSCC code manually.", "info");
       return;
     }
+
     setScanning(true);
-
     try {
-      await warehouseService.scanBarcode(selected.rawBarcode || selected.lotCode);
-    } catch (err) {
-      console.warn("Backend scanBarcode sync:", err);
-    }
+      let backendRes = null;
+      try {
+        backendRes = await warehouseService.scanBarcode(selected.rawBarcode || selected.lotCode);
+      } catch (err) {
+        console.warn("Backend scanBarcode sync:", err);
+      }
 
-    setTimeout(() => {
-      setScanning(false);
-      setScannedData(selected);
+      const matchedLot = backendRes?.lot || null;
+      const scanRec = backendRes?.scanRecord || null;
+      const normalizedItem = {
+        ...selected,
+        symbology: scanRec?.symbology || selected.symbology,
+        lotCode: matchedLot?.lotNumber || scanRec?.lotCode || selected.lotCode,
+        gtin: matchedLot?.skuCode || scanRec?.skuCode || selected.gtin,
+        materialName: matchedLot?.skuName || selected.materialName,
+        category: matchedLot?.lotType === "PACKAGING" ? "Packaging Material" : selected.category,
+        supplier: matchedLot?.supplierName || selected.supplier,
+        serialNo: matchedLot?.supplierLotNumber || selected.serialNo,
+        quantity: matchedLot?.currentQuantity != null
+          ? `${Number(matchedLot.currentQuantity).toLocaleString()} ${matchedLot.uom || selected.unit}`
+          : selected.quantity,
+        qtyNum: matchedLot?.currentQuantity != null ? Number(matchedLot.currentQuantity) : selected.qtyNum,
+        unit: matchedLot?.uom || selected.unit,
+        qaStatus: matchedLot?.status || selected.qaStatus,
+        matchedInDb: Boolean(backendRes?.matched),
+      };
+
+      setScannedData(normalizedItem);
+      setScanLotNumber(normalizedItem.lotCode || "");
+      if (normalizedItem.qtyNum) {
+        setScanReceivingQty((prev) => prev || String(normalizedItem.qtyNum));
+      }
       playScanBeep();
 
       const newScanLog = {
-        id: `SCN-${Math.floor(1093 + scanHistory.length)}`,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-        symbology: selected.symbology,
-        rawCode: selected.rawBarcode,
-        lotCode: selected.lotCode,
-        materialName: selected.materialName,
-        supplier: selected.supplier,
-        poNumber: selected.poNumber,
-        quantity: selected.quantity,
-        dockBay: selected.dockBay,
-        qaStatus: "PASSED",
-        wmsStatus: "Scanned"
+        id: scanRec?.id || `SCN-${Math.floor(1093 + scanHistory.length)}`,
+        time: scanRec?.scannedAt || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        symbology: normalizedItem.symbology,
+        rawCode: normalizedItem.rawBarcode,
+        lotCode: normalizedItem.lotCode,
+        materialName: normalizedItem.materialName,
+        supplier: normalizedItem.supplier,
+        poNumber: normalizedItem.poNumber,
+        quantity: normalizedItem.quantity,
+        dockBay: normalizedItem.dockBay,
+        qaStatus: normalizedItem.qaStatus,
+        wmsStatus: normalizedItem.matchedInDb ? "Matched in DB" : "Scanned"
       };
 
       setScanHistory((prev) => [newScanLog, ...prev]);
-      addToast(`Decoded ${selected.symbology}: ${selected.lotCode} (${selected.materialName})`, "success");
-    }, 400);
+      addToast(
+        normalizedItem.isImageSubmission
+          ? `Image submitted (${normalizedItem.imageFileName || normalizedItem.lotCode}). Review details & click 'Submit to WMS'.`
+          : `Decoded ${normalizedItem.symbology}: ${normalizedItem.lotCode} (${normalizedItem.materialName})`,
+        "success"
+      );
+    } finally {
+      setScanning(false);
+    }
   };
 
-  // Handle Manual Barcode Submit (Handheld scanner gun or manual keyboard input)
-  const processScannedBarcode = async (rawCode) => {
+  // Handle Manual / Camera / Image Barcode Submit
+  const processScannedBarcode = async (rawCode, previewImageUrl = null, options = {}) => {
     const code = String(rawCode || "").trim();
     if (!code) return;
 
@@ -235,137 +298,276 @@ export function BarcodeScan() {
     );
 
     if (match) {
-      await triggerScan(match);
+      await triggerScan(previewImageUrl ? { ...match, previewImageUrl, ...options } : match);
       return;
     }
 
+    const lowerCode = code.toLowerCase();
+    let matchedPo = null;
+    let matchedLineIdx = 0;
+    for (const po of openPos) {
+      const lines = Array.isArray(po.lines) ? po.lines : [];
+      if ((po.poNumber || "").toLowerCase() === lowerCode) {
+        matchedPo = po;
+        matchedLineIdx = 0;
+        break;
+      }
+      const lineIdx = lines.findIndex(
+        (l) =>
+          (l.skuCode || "").toLowerCase() === lowerCode ||
+          (l.itemName || "").toLowerCase().includes(lowerCode)
+      );
+      if (lineIdx !== -1) {
+        matchedPo = po;
+        matchedLineIdx = lineIdx;
+        break;
+      }
+    }
+
+    const activePo = matchedPo || selectedPo;
+    const activeLine = activePo?.lines?.[matchedLineIdx] || activePo?.lines?.[0] || null;
+    if (matchedPo) {
+      setSelectedPoNumber(matchedPo.poNumber);
+      setSelectedLineIndex(matchedLineIdx);
+    }
+
+    const isImgOnly = Boolean(options.isImageSubmission);
     const customItem = {
-      id: `CUSTOM-${Date.now()}`,
-      name: `Scanned Inbound Item (${code})`,
-      symbology: code.startsWith("(00)") ? "SSCC-18" : code.startsWith("(01)") ? "GS1-128" : "Code 128",
+      id: `SCAN-${Date.now()}`,
+      name: activeLine?.itemName || `Scanned Inbound Item (${code})`,
+      symbology: isImgOnly ? "Image Intake" : code.startsWith("(00)") ? "SSCC-18" : code.startsWith("(01)") ? "GS1-128" : "Code 128",
       rawBarcode: code,
-      gtin: "00890281949999",
-      lotCode: code.startsWith("LOT-") ? code : `LOT-INB-${code.slice(0, 8)}`,
+      gtin: activeLine?.skuCode || "",
+      ingested: false,
+      ingestedGrn: "",
+      lotCode: code.startsWith("LOT-") ? code : `LOT-${isImgOnly ? "IMG" : "INB"}-${code.replace(/[^A-Za-z0-9]/g, "").slice(0, 10) || Date.now().toString().slice(-6)}`,
       serialNo: `SN-${Math.floor(100000 + Math.random() * 900000)}`,
-      materialName: "Scanned Inbound Material Lot",
+      materialName: activeLine?.itemName || "Scanned Inbound Material Lot",
       category: "Raw Material",
-      supplier: "Vendor Direct Logistics",
-      poNumber: "PO-SUP-2026-AUTO",
-      quantity: "1,000 units",
-      qtyNum: 1000,
-      unit: "units",
-      dockBay: "Dock Bay 01",
+      supplier: activePo?.supplierName || "Pending PO Selection",
+      poNumber: activePo?.poNumber || "Select Open PO",
+      quantity: activeLine?.outstandingQty != null
+        ? `${Number(activeLine.outstandingQty).toLocaleString()} ${activeLine.unit || "units"}`
+        : "1,000 units",
+      qtyNum: activeLine?.outstandingQty != null ? Number(activeLine.outstandingQty) : 1000,
+      unit: activeLine?.unit || "units",
+      dockBay: scanDockBay || "Dock Bay 01",
       tempCheck: "Ambient Inspected",
-      targetBin: "Ambient Bay 1 - Bin A-02",
+      targetBin: "Inbound Staging - Bay 01",
       expiryDate: "2027-12-31",
-      qaStatus: "CoA Verified - PASSED",
-      confidence: "99.5%"
+      qaStatus: scanQaStatus || "Pending Inspection",
+      confidence: isImgOnly ? "IMAGE ATTACHED" : "99.5%",
+      previewImageUrl: previewImageUrl || null,
+      isImageSubmission: isImgOnly,
+      imageFileName: options.imageFileName || null
     };
     await triggerScan(customItem);
   };
 
-  const handleManualSubmit = (e) => {
+  const handleImageFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      addToast("Please select a valid image file (PNG, JPG, WEBP).", "warning");
+      return;
+    }
+    if (cameraActive) {
+      await stopCamera();
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setUploadedImageFile(file);
+      setUploadedImageUrl(String(reader.result || ""));
+      addToast("Image loaded. Click 'Submit Image' to scan & decode.", "info");
+    };
+    reader.onerror = () => {
+      addToast("Failed to read selected image.", "error");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCaptureCameraImage = async () => {
+    const videoEl = document.querySelector("#wms-qr-reader video");
+    if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) {
+      addToast("Camera video stream is not ready yet.", "warning");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = videoEl.videoWidth;
+    canvas.height = videoEl.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/png");
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return;
+    const capturedFile = new File([blob], `camera-capture-${Date.now()}.png`, { type: "image/png" });
+    await stopCamera();
+    setUploadedImageFile(capturedFile);
+    setUploadedImageUrl(dataUrl);
+    addToast("Frame captured. Click 'Submit Image' to decode.", "info");
+  };
+
+  const handleClearUploadedImage = () => {
+    setUploadedImageFile(null);
+    setUploadedImageUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleSubmitImage = async () => {
+    if (!uploadedImageFile) {
+      addToast("Please upload or capture an image first.", "warning");
+      return;
+    }
+    if (cameraActive) {
+      await stopCamera();
+    }
+    setScanning(true);
+    let decodedText = "";
+    try {
+      const fileScanner = new Html5Qrcode("wms-qr-file-reader");
+      try {
+        decodedText = await fileScanner.scanFile(uploadedImageFile, false);
+      } catch {
+        decodedText = "";
+      } finally {
+        try {
+          fileScanner.clear();
+        } catch {}
+      }
+
+      if (!decodedText && typeof window !== "undefined" && "BarcodeDetector" in window) {
+        try {
+          const detector = new window.BarcodeDetector();
+          const bitmap = await createImageBitmap(uploadedImageFile);
+          const detected = await detector.detect(bitmap);
+          bitmap.close?.();
+          if (Array.isArray(detected) && detected[0]?.rawValue) {
+            decodedText = detected[0].rawValue;
+          }
+        } catch {
+          // BarcodeDetector unavailable or could not decode
+        }
+      }
+
+      if (decodedText) {
+        setManualInput(decodedText);
+        await processScannedBarcode(decodedText, uploadedImageUrl, {
+          imageFileName: uploadedImageFile.name
+        });
+      } else {
+        const manualOrRefCode =
+          manualInput.trim() ||
+          `IMG-${Date.now().toString().slice(-6)}`;
+        await processScannedBarcode(manualOrRefCode, uploadedImageUrl, {
+          isImageSubmission: true,
+          imageFileName: uploadedImageFile.name
+        });
+      }
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleManualSubmit = async (e) => {
     e.preventDefault();
-    if (!manualInput.trim()) return;
-    processScannedBarcode(manualInput);
-    setManualInput("");
+    const trimmed = manualInput.trim();
+    if (trimmed) {
+      await processScannedBarcode(trimmed, uploadedImageUrl || null);
+      setManualInput("");
+      return;
+    }
+    if (uploadedImageFile) {
+      await handleSubmitImage();
+      return;
+    }
+    addToast("Please enter a Lot / Barcode code or upload an image first.", "warning");
+    inputRef.current?.focus();
   };
 
   // Ingest Lot into live Inventory via the same PO-driven receiving workflow
   const handleIngestIntoWms = async () => {
     if (!scannedData) return;
     if (!selectedPoNumber) {
-      addToast("Please select an open Purchase Order before receiving.", "warning");
+      addToast("Please select an open Purchase Order before submitting.", "warning");
       return;
     }
 
-    const po = openPos.find((p) => p.poNumber === selectedPoNumber);
-    const line = po?.lines?.[selectedLineIndex] || po?.lines?.[0];
+    const line = selectedPoLine;
+    if (!line) {
+      addToast("Selected Purchase Order has no line items.", "warning");
+      return;
+    }
+
     const qtyToReceive = Number(scanReceivingQty || scannedData.qtyNum || line?.outstandingQty || 0);
-    if (!qtyToReceive || qtyToReceive <= 0) {
+    if (!Number.isFinite(qtyToReceive) || qtyToReceive <= 0) {
       addToast("Receiving Quantity must be greater than zero.", "warning");
       return;
     }
 
+    const finalLotNumber = (scanLotNumber || scannedData.lotCode || "").trim();
+    if (!finalLotNumber) {
+      addToast("Lot Number is required.", "warning");
+      return;
+    }
+
+    setIsIngesting(true);
     try {
       const res = await warehouseService.receiveMaterial({
         poNumber: selectedPoNumber,
         lineIndex: line?.lineIndex ?? selectedLineIndex,
-        skuId: line?.skuId,
-        skuCode: line?.skuCode || scannedData.gtin,
+        skuId: line?.skuId || undefined,
+        skuCode: line?.skuCode || scannedData.gtin || "",
         itemName: line?.itemName || scannedData.materialName,
         receivingQuantity: qtyToReceive,
-        lotNumber: scannedData.lotCode,
+        lotNumber: finalLotNumber,
         supplierLot: scannedData.serialNo,
+        dockBay: scanDockBay,
         qaStatus: scanQaStatus,
+        allowOverReceive,
         barcode: scannedData.rawBarcode
       });
-      addToast(res?.data?.message || res?.message || `Lot ${scannedData.lotCode} received against ${selectedPoNumber}.`, "success");
+
+      const grnNumber = res?.data?.grnNumber || res?.grnNumber || "";
+
+      setScannedData((prev) =>
+        prev
+          ? {
+              ...prev,
+              lotCode: finalLotNumber,
+              poNumber: selectedPoNumber,
+              materialName: line?.itemName || prev.materialName,
+              supplier: selectedPo?.supplierName || prev.supplier,
+              quantity: `${qtyToReceive.toLocaleString()} ${line?.unit || prev.unit}`,
+              dockBay: scanDockBay,
+              qaStatus: scanQaStatus,
+              ingested: true,
+              ingestedGrn: grnNumber,
+            }
+          : prev
+      );
+
+      setScanHistory((prev) =>
+        prev.map((s, idx) => (idx === 0 ? { ...s, lotCode: finalLotNumber, poNumber: selectedPoNumber, wmsStatus: "Ingested" } : s))
+      );
+
+      await fetchOpenPos();
+      try {
+        await syncWithBackend?.();
+      } catch {}
+
+      addToast(
+        res?.data?.message || res?.message || `Lot ${finalLotNumber} submitted & received against ${selectedPoNumber}!`,
+        "success"
+      );
     } catch (err) {
-      addToast(err?.response?.data?.message || err.message || "Receiving failed.", "error");
-      return;
+      addToast(err?.response?.data?.message || err?.data?.message || err.message || "Receiving failed.", "error");
+    } finally {
+      setIsIngesting(false);
     }
-
-    addLot && addLot({
-      lotNumber: scannedData.lotCode,
-      materialCode: scannedData.gtin || "RM-GEN-01",
-      materialName: scannedData.materialName,
-      category: scannedData.category,
-      quantity: scannedData.qtyNum || 1000,
-      unit: scannedData.unit || "kg",
-      location: scannedData.targetBin,
-      supplier: scannedData.supplier,
-      supplierLot: scannedData.serialNo,
-      qaStatus: "Released",
-      barcode: scannedData.rawBarcode
-    });
-
-    // Update history log status
-    setScanHistory((prev) =>
-      prev.map((s, idx) => (idx === 0 ? { ...s, wmsStatus: "Ingested" } : s))
-    );
-
-    addToast(`Lot ${scannedData.lotCode} officially ingested into WMS & allocated to ${scannedData.targetBin}!`, "success");
   };
-
-  // Export Scan Log to CSV
-  const handleExportCsv = () => {
-    const headers = ["Scan ID", "Time", "Symbology", "Lot Number", "Material Name", "Supplier", "PO Number", "Quantity", "Dock Bay", "QA Status", "WMS Status"];
-    const rows = scanHistory.map((s) => [
-      s.id,
-      s.time,
-      s.symbology,
-      s.lotCode,
-      `"${s.materialName}"`,
-      `"${s.supplier}"`,
-      s.poNumber,
-      `"${s.quantity}"`,
-      s.dockBay,
-      s.qaStatus,
-      s.wmsStatus
-    ]);
-
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `wms_inbound_scans_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    addToast("Scan history exported to CSV.", "info");
-  };
-
-  // Filter history
-  const filteredHistory = scanHistory.filter((item) => {
-    const matchesSearch =
-      item.lotCode.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      item.materialName.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      item.supplier.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      item.poNumber.toLowerCase().includes(searchFilter.toLowerCase());
-    const matchesSymbology = symbologyFilter === "ALL" || item.symbology === symbologyFilter;
-    return matchesSearch && matchesSymbology;
-  });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px", width: "100%", maxWidth: "1400px", margin: "0 auto", minWidth: 0 }}>
@@ -578,8 +780,40 @@ export function BarcodeScan() {
               }}
             />
 
-            {/* Viewfinder Target Brackets / Reticle (shown when camera is off) */}
-            {!cameraActive && (
+            {/* Hidden container for file/image decoding */}
+            <div id="wms-qr-file-reader" style={{ display: "none" }} />
+
+            {/* Uploaded / Captured Image Preview inside Viewfinder */}
+            {!cameraActive && uploadedImageUrl && (
+              <div
+                style={{
+                  position: "relative",
+                  zIndex: 2,
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "16px"
+                }}
+              >
+                <img
+                  src={uploadedImageUrl}
+                  alt="Scanned barcode preview"
+                  style={{
+                    maxWidth: "100%",
+                    maxHeight: "100%",
+                    objectFit: "contain",
+                    borderRadius: "8px",
+                    border: "2px solid #C89547",
+                    backgroundColor: "#FFFFFF"
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Viewfinder Target Brackets / Reticle (shown when camera is off and no image loaded) */}
+            {!cameraActive && !uploadedImageUrl && (
               <div
                 className="scanner-hud-reticle"
                 style={{
@@ -689,19 +923,87 @@ export function BarcodeScan() {
             </div>
           </div>
 
-          {/* Trigger Scan Button */}
-          <div style={{ display: "flex", gap: "10px" }}>
+          {/* Hidden file input for barcode/QR image upload */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileSelected}
+            style={{ display: "none" }}
+          />
+
+          {/* Trigger Scan & Image Upload Controls */}
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <Button
               variant={cameraActive ? "danger" : "primary"}
               size="lg"
               icon={scanning ? Sparkles : Camera}
               onClick={() => (cameraActive ? stopCamera() : setCameraActive(true))}
               disabled={scanning}
-              style={{ flex: 1, padding: "12px", fontSize: "14px", fontWeight: 700 }}
+              style={{ flex: 1, minWidth: "160px", padding: "12px", fontSize: "14px", fontWeight: 700 }}
             >
               {scanning ? "Decoding..." : cameraActive ? "Stop Camera" : "Start Camera Scan"}
             </Button>
+
+            {cameraActive && (
+              <Button
+                variant="secondary"
+                size="lg"
+                icon={Camera}
+                onClick={handleCaptureCameraImage}
+                disabled={scanning}
+                style={{ padding: "12px 16px", fontSize: "13px", fontWeight: 700 }}
+              >
+                Capture Image
+              </Button>
+            )}
+
+            <Button
+              variant="secondary"
+              size="lg"
+              icon={UploadCloud}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={scanning}
+              style={{ padding: "12px 16px", fontSize: "13px", fontWeight: 700 }}
+            >
+              Upload Image
+            </Button>
           </div>
+
+          {/* Submit button appears right after image is loaded/captured */}
+          {uploadedImageUrl && !cameraActive && (
+            <div
+              style={{
+                display: "flex",
+                gap: "10px",
+                alignItems: "center",
+                padding: "10px 12px",
+                borderRadius: "8px",
+                backgroundColor: "rgba(200, 149, 71, 0.08)",
+                border: "1px solid rgba(200, 149, 71, 0.35)"
+              }}
+            >
+              <Button
+                variant="primary"
+                size="md"
+                icon={Send}
+                onClick={handleSubmitImage}
+                disabled={scanning}
+                style={{ flex: 1, fontWeight: 700 }}
+              >
+                {scanning ? "Decoding Image..." : "Submit Image"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="md"
+                icon={X}
+                onClick={handleClearUploadedImage}
+                disabled={scanning}
+              >
+                Clear
+              </Button>
+            </div>
+          )}
 
           {/* Handheld Gun / Manual Keyboard Wedge Entry */}
           <form onSubmit={handleManualSubmit} style={{ marginTop: "4px" }}>
@@ -733,8 +1035,8 @@ export function BarcodeScan() {
                   }}
                 />
               </div>
-              <Button variant="secondary" size="sm" type="submit">
-                Submit
+              <Button variant="primary" size="sm" type="submit" disabled={scanning}>
+                {scanning ? "Decoding..." : "Submit"}
               </Button>
             </div>
             <span style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginTop: "4px" }}>
@@ -797,6 +1099,48 @@ export function BarcodeScan() {
 
           {scannedData ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              {/* Scanned Image / Visual Barcode Preview */}
+              {scannedData.previewImageUrl && (
+                <div
+                  style={{
+                    padding: "12px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(200, 149, 71, 0.35)",
+                    backgroundColor: "var(--bg-card-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "14px"
+                  }}
+                >
+                  <img
+                    src={scannedData.previewImageUrl}
+                    alt="Submitted preview"
+                    style={{
+                      width: "96px",
+                      height: "96px",
+                      objectFit: "contain",
+                      borderRadius: "8px",
+                      backgroundColor: "#FFFFFF",
+                      border: "1px solid var(--border-color)",
+                      flexShrink: 0
+                    }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#8C5B23", textTransform: "uppercase" }}>
+                      Submitted Image Preview
+                    </div>
+                    {scannedData.imageFileName && (
+                      <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)", marginTop: "2px", wordBreak: "break-word" }}>
+                        {scannedData.imageFileName}
+                      </div>
+                    )}
+                    <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "4px", wordBreak: "break-all" }}>
+                      Ref: <strong style={{ fontFamily: "var(--font-mono)" }}>{scannedData.rawBarcode}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Raw Barcode String Container */}
               <div
                 style={{
@@ -967,15 +1311,221 @@ export function BarcodeScan() {
                 <Badge variant="emerald">SLOTTING VERIFIED</Badge>
               </div>
 
+              {/* Inbound Receiving Controls (PO, Line, Quantity, Lot, QA) */}
+              <div
+                style={{
+                  padding: "14px",
+                  borderRadius: "10px",
+                  border: "1px solid var(--border-subtle)",
+                  backgroundColor: "var(--bg-card-subtle)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "10px"
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontSize: "12px", fontWeight: 800, color: "var(--text-primary)", textTransform: "uppercase" }}>
+                    Receiving &amp; PO Intake Details
+                  </span>
+                  <button
+                    type="button"
+                    onClick={fetchOpenPos}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      border: "none",
+                      background: "transparent",
+                      color: "#8C5B23",
+                      fontSize: "11px",
+                      fontWeight: 700,
+                      cursor: "pointer"
+                    }}
+                  >
+                    <RefreshCw size={12} /> Refresh POs
+                  </button>
+                </div>
+
+                {scannedData.ingested && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#065F46",
+                      backgroundColor: "#D1FAE5",
+                      border: "1px solid #6EE7B7",
+                      padding: "8px 10px",
+                      borderRadius: "6px"
+                    }}
+                  >
+                    <CheckCircle2 size={15} color="#059669" />
+                    <span>
+                      Submitted &amp; recorded in WMS ({scannedData.lotCode}
+                      {scannedData.ingestedGrn ? ` • ${scannedData.ingestedGrn}` : ""}) under {scannedData.poNumber}.
+                    </span>
+                  </div>
+                )}
+
+                {openPos.length === 0 ? (
+                  !scannedData.ingested && (
+                    <div style={{ fontSize: "12px", color: "#B45309", backgroundColor: "#FEF3C7", padding: "8px 10px", borderRadius: "6px" }}>
+                      No open Purchase Orders found. Create/issue a PO in Purchasing before submitting receiving.
+                    </div>
+                  )
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: "10px" }}>
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          Purchase Order *
+                        </label>
+                        <select
+                          value={selectedPoNumber}
+                          onChange={(e) => {
+                            const nextPoNum = e.target.value;
+                            const nextPo = openPos.find((p) => p.poNumber === nextPoNum);
+                            const nextLines = Array.isArray(nextPo?.lines) ? nextPo.lines : [];
+                            const firstOpenIdx = Math.max(0, nextLines.findIndex((l) => Number(l.outstandingQty) > 0));
+                            setSelectedPoNumber(nextPoNum);
+                            setSelectedLineIndex(firstOpenIdx);
+                            setScannedData((prev) => (prev?.ingested ? { ...prev, ingested: false, ingestedGrn: "" } : prev));
+                          }}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        >
+                          {openPos.map((po) => (
+                            <option key={po.id || po.poNumber} value={po.poNumber}>
+                              {po.poNumber} — {po.supplierName}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          PO Item Line *
+                        </label>
+                        <select
+                          value={selectedLineIndex}
+                          onChange={(e) => {
+                            setSelectedLineIndex(Number(e.target.value));
+                            setScannedData((prev) => (prev?.ingested ? { ...prev, ingested: false, ingestedGrn: "" } : prev));
+                          }}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        >
+                          {selectedPoLines.map((line, idx) => (
+                            <option key={idx} value={idx}>
+                              {line.skuCode ? `${line.skuCode} — ` : ""}{line.itemName} (Rem: {line.outstandingQty} {line.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          Receiving Qty *
+                        </label>
+                        <input
+                          type="number"
+                          min="0.0001"
+                          step="any"
+                          value={scanReceivingQty}
+                          onChange={(e) => {
+                            setScanReceivingQty(e.target.value);
+                            setScannedData((prev) => (prev?.ingested ? { ...prev, ingested: false, ingestedGrn: "" } : prev));
+                          }}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          Lot Number *
+                        </label>
+                        <input
+                          type="text"
+                          value={scanLotNumber}
+                          onChange={(e) => {
+                            setScanLotNumber(e.target.value);
+                            setScannedData((prev) => (prev?.ingested ? { ...prev, ingested: false, ingestedGrn: "" } : prev));
+                          }}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          Dock Bay
+                        </label>
+                        <select
+                          value={scanDockBay}
+                          onChange={(e) => setScanDockBay(e.target.value)}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        >
+                          <option value="Dock Bay 01">Dock Bay 01</option>
+                          <option value="Dock Bay 02">Dock Bay 02</option>
+                          <option value="Dock Bay 03">Dock Bay 03</option>
+                          <option value="Cold Dock A">Cold Dock A</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-secondary)", display: "block", marginBottom: "4px" }}>
+                          QA Status
+                        </label>
+                        <select
+                          value={scanQaStatus}
+                          onChange={(e) => setScanQaStatus(e.target.value)}
+                          className="form-input"
+                          style={{ padding: "6px 10px", fontSize: "12px" }}
+                        >
+                          <option value="Pending Inspection">Pending Inspection</option>
+                          <option value="Released">Released</option>
+                          <option value="QA Hold">QA Hold</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <label
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                        color: "var(--text-secondary)",
+                        cursor: "pointer",
+                        userSelect: "none"
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={allowOverReceive}
+                        onChange={(e) => setAllowOverReceive(e.target.checked)}
+                      />
+                      Allow over-receiving (exceed remaining PO quantity)
+                    </label>
+                  </div>
+                )}
+              </div>
+
               {/* Action Toolbar */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "4px" }}>
                 <Button
                   variant="primary"
-                  icon={ArrowDownToLine}
+                  icon={scannedData.ingested ? CheckCircle2 : ArrowDownToLine}
                   onClick={handleIngestIntoWms}
+                  disabled={isIngesting || scannedData.ingested || openPos.length === 0 || !selectedPoLine}
                   style={{ flex: 1, minWidth: "160px" }}
                 >
-                  Ingest into WMS
+                  {isIngesting ? "Submitting..." : scannedData.ingested ? "Submitted to WMS" : "Submit to WMS"}
                 </Button>
                 <Button
                   variant="secondary"
@@ -985,6 +1535,19 @@ export function BarcodeScan() {
                 >
                   Print LPN Tag
                 </Button>
+                {scannedData.ingested && (
+                  <Button
+                    variant="ghost"
+                    icon={RefreshCw}
+                    onClick={() => {
+                      setScannedData(null);
+                      setScanLotNumber("");
+                      handleClearUploadedImage();
+                    }}
+                  >
+                    Next Intake
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -1016,177 +1579,6 @@ export function BarcodeScan() {
           )}
         </Card>
       </div>
-
-      {/* RECENT INBOUND SCANS AUDIT LOG TABLE */}
-      <Card style={{ padding: "20px", width: "100%", boxSizing: "border-box" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
-          <div>
-            <h3 style={{ fontSize: "16px", fontWeight: 800, margin: 0, color: "var(--text-primary)" }}>
-              Recent Inbound Scans Audit Log
-            </h3>
-            <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-              Real-time audit record of all decoded barcodes, SSCC license plates, and supplier shipments.
-            </span>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            {/* Search Input */}
-            <div style={{ position: "relative" }}>
-              <Search
-                size={15}
-                color="var(--text-muted)"
-                style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)" }}
-              />
-              <input
-                type="text"
-                placeholder="Search Lot, PO, Material..."
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                style={{
-                  padding: "6px 12px 6px 30px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-color)",
-                  backgroundColor: "var(--bg-input, #fff)",
-                  color: "var(--text-primary)",
-                  fontSize: "12px"
-                }}
-              />
-            </div>
-
-            {/* Symbology Filter */}
-            <select
-              value={symbologyFilter}
-              onChange={(e) => setSymbologyFilter(e.target.value)}
-              style={{
-                padding: "6px 10px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-color)",
-                backgroundColor: "var(--bg-input, #fff)",
-                color: "var(--text-primary)",
-                fontSize: "12px"
-              }}
-            >
-              <option value="ALL">All Symbologies</option>
-              <option value="GS1-128">GS1-128</option>
-              <option value="SSCC-18">SSCC-18</option>
-              <option value="DataMatrix">DataMatrix</option>
-              <option value="QR Code">QR Code</option>
-            </select>
-
-            {/* Export CSV Button */}
-            <Button variant="secondary" size="sm" icon={Download} onClick={handleExportCsv}>
-              Export CSV
-            </Button>
-          </div>
-        </div>
-
-        {/* Responsive Table */}
-        <div className="data-table-container" style={{ width: "100%", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-          <table className="data-table" style={{ width: "100%", minWidth: "900px" }}>
-            <thead>
-              <tr>
-                <th style={{ whiteSpace: "nowrap" }}>Scan ID</th>
-                <th style={{ whiteSpace: "nowrap" }}>Time</th>
-                <th style={{ whiteSpace: "nowrap" }}>Symbology</th>
-                <th style={{ whiteSpace: "nowrap" }}>Lot Number</th>
-                <th style={{ whiteSpace: "nowrap" }}>Material Item</th>
-                <th style={{ whiteSpace: "nowrap" }}>Supplier & PO</th>
-                <th style={{ whiteSpace: "nowrap" }}>Quantity</th>
-                <th style={{ whiteSpace: "nowrap" }}>Dock Location</th>
-                <th style={{ whiteSpace: "nowrap" }}>QA Verification</th>
-                <th style={{ whiteSpace: "nowrap" }}>Status</th>
-                <th style={{ whiteSpace: "nowrap", textAlign: "center" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredHistory.map((scan) => (
-                <tr key={scan.id}>
-                  <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700, color: "#8C5B23" }}>{scan.id}</td>
-                  <td style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--text-secondary)" }}>{scan.time}</td>
-                  <td>
-                    <Badge variant={scan.symbology === "GS1-128" ? "blue" : scan.symbology === "SSCC-18" ? "purple" : "amber"}>
-                      {scan.symbology}
-                    </Badge>
-                  </td>
-                  <td style={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>{scan.lotCode}</td>
-                  <td style={{ fontWeight: 600 }}>{scan.materialName}</td>
-                  <td>
-                    <div>{scan.supplier}</div>
-                    <span style={{ fontSize: "11px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>{scan.poNumber}</span>
-                  </td>
-                  <td style={{ fontWeight: 700 }}>{scan.quantity}</td>
-                  <td>
-                    <Badge variant="cyan">{scan.dockBay}</Badge>
-                  </td>
-                  <td>
-                    <span style={{ color: "#10B981", fontWeight: 700, fontSize: "12px", display: "flex", alignItems: "center", gap: "4px" }}>
-                      <CheckCircle2 size={13} /> {scan.qaStatus}
-                    </span>
-                  </td>
-                  <td>
-                    <Badge variant={scan.wmsStatus === "Ingested" ? "emerald" : "amber"}>
-                      {scan.wmsStatus}
-                    </Badge>
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    <div style={{ display: "flex", justifyContent: "center", gap: "6px" }}>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          const matched = presetSamples.find((p) => p.lotCode === scan.lotCode) || {
-                            id: scan.id,
-                            name: scan.materialName,
-                            symbology: scan.symbology,
-                            rawBarcode: scan.rawCode,
-                            lotCode: scan.lotCode,
-                            materialName: scan.materialName,
-                            category: "Raw Material",
-                            supplier: scan.supplier,
-                            poNumber: scan.poNumber,
-                            quantity: scan.quantity,
-                            dockBay: scan.dockBay,
-                            tempCheck: "3.2°C Inspected",
-                            targetBin: "Cold Zone A - Rack R04-B2",
-                            expiryDate: "2026-12-31",
-                            qaStatus: "CoA Verified - PASSED",
-                            confidence: "99.8%"
-                          };
-                          setScannedData(matched);
-                          setIsLpnModalOpen(true);
-                        }}
-                        style={{ fontSize: "11px", padding: "4px 8px" }}
-                        title="View & Print Pallet LPN Tag"
-                      >
-                        <Printer size={14} /> LPN
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* SUPPORTED SYMBOLOGY SPECIFICATION GUIDE */}
-      <Card style={{ padding: "16px 20px", backgroundColor: "var(--bg-card-subtle)", border: "1px solid var(--border-subtle)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={18} color="#C89547" />
-            <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-primary)" }}>
-              Supported Enterprise Auto-ID Symbologies:
-            </span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-            <Badge variant="blue">GS1-128 (Application Identifiers)</Badge>
-            <Badge variant="purple">SSCC-18 (Serial Shipping Container Code)</Badge>
-            <Badge variant="emerald">GS1 DataMatrix (ISO/IEC 16022)</Badge>
-            <Badge variant="amber">ISO 18004 QR Code 2D</Badge>
-            <Badge variant="slate">Code 39 & Code 128</Badge>
-          </div>
-        </div>
-      </Card>
 
       {/* INDUSTRIAL PALLET LICENSE PLATE (LPN) PRINT MODAL */}
       <Modal

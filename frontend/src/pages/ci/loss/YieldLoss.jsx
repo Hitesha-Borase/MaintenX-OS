@@ -570,7 +570,7 @@ export function YieldLoss() {
                 <label className="form-label">Reason for Yield Loss *</label>
                 <textarea
                   rows={2}
-                  placeholder="Describe why material or product was lost (e.g., Overfill on rotary filler or smokehouse shrink loss)"
+                  placeholder="Describe why material or product was lost (e.g., Smokehouse shrink loss or slicer trim waste)"
                   value={formData.eventName}
                   onChange={(e) => {
                     setFormData({ ...formData, eventName: e.target.value });

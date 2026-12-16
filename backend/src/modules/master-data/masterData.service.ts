@@ -3244,7 +3244,7 @@ export class MasterDataService {
               b.name, b.version, b.batch_size, b.batch_uom, b.yield_percent,
               b.is_default, b.status, COALESCE(b.approval_status, 'Draft') AS approval_status,
               b.effective_date, b.created_by, b.created_at, b.updated_at,
-              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom
+              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom, s.plant_id AS sku_plant_id
             FROM public.boms b
             LEFT JOIN public.skus s ON b.sku_id = s.id
             WHERE b.tenant_id = ${validTenant}
@@ -3256,7 +3256,7 @@ export class MasterDataService {
               b.name, b.version, b.batch_size, b.batch_uom, b.yield_percent,
               b.is_default, b.status, COALESCE(b.approval_status, 'Draft') AS approval_status,
               b.effective_date, b.created_by, b.created_at, b.updated_at,
-              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom
+              s.id AS sku_id, s.sku_code, s.name AS sku_name, s.uom AS sku_uom, s.plant_id AS sku_plant_id
             FROM public.boms b
             LEFT JOIN public.skus s ON b.sku_id = s.id
             ORDER BY b.created_at DESC
@@ -3328,6 +3328,9 @@ export class MasterDataService {
           id: String(r.id),
           bomId: String(r.id),
           bomNumber: r.bom_number,
+          name: r.name || r.bom_number,
+          skuId: r.sku_id ? String(r.sku_id) : "",
+          plantId: r.sku_plant_id ? String(r.sku_plant_id) : "",
           finishedSkuId: r.sku_id ? String(r.sku_id) : "",
           finishedSkuCode: r.sku_code || "",
           finishedSkuName: r.sku_name || r.name || "Finished Product",
